@@ -16,8 +16,12 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ Text                  UTF-8 sanitising
      ├─ Reads                 exact reads and little/big-endian fields
      ├─ PCM                   PCM sample decoding into buffers
-     ├─ Containers            abstract container reader; WAV
-     └─ Codecs                abstract packet decoder; PCM
+     ├─ CRC                   CRC-8, CRC-16 (FLAC) and CRC-32 (Ogg), table-driven
+     ├─ MSB_Bits              MSB-first bit reader with an overrun flag, unary codes
+     ├─ FLAC                  STREAMINFO, frame headers, subframes, residuals, decorrelation
+     ├─ Vorbis_Comments       Vorbis comment blocks into tags and a channel mask
+     ├─ Containers            abstract container reader; WAV; native FLAC
+     └─ Codecs                abstract packet decoder; PCM; FLAC
 ```
 
 **Readers.** `Readers.Open` validates the limits, checks the source size against `Max_Input_Bytes`, detects
@@ -33,5 +37,11 @@ videolib joins audiolib without either crate depending on the other.
 reused across calls. Conversions to the output layouts are exact where the target is wider and rounded and
 clamped where it is narrower (`docs/API.md`).
 
-Planned (M2, M3): an MSB-first bit reader, CRC-8/16, the native FLAC container and FLAC decoder; an LSB-first
-bit reader, CRC-32, the Ogg container, and the Vorbis decoder (codebooks, floors, residues, inverse MDCT).
+**FLAC.** `Internal.FLAC` decodes one frame from bytes into a work area of 64-bit samples, checking every
+range; the native reader (`Containers.FLAC`) keeps a bounded read cache, finds frames by sync code and
+CRC-8, delivers at most one block per read, folds the samples into the MD5 while decoding linearly and seeks
+by seek table or bisection. The packet decoder (`Codecs.FLAC`) decodes one frame per packet against the
+STREAMINFO of the configuration bytes.
+
+Planned (M3): an LSB-first bit reader, the Ogg container, and the Vorbis decoder (codebooks, floors,
+residues, inverse MDCT).

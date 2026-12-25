@@ -1,6 +1,8 @@
 with Ada.Unchecked_Deallocation;
 with Interfaces;
+with Audiolib.Internal.Codecs.FLAC;
 with Audiolib.Internal.Codecs.PCM;
+with Audiolib.Internal.FLAC;
 with Audiolib.Internal.Containers.WAV;
 with Audiolib.Internal.Reads;
 
@@ -8,6 +10,7 @@ package body Audiolib.Decoders is
 
    use type Byte;
    use type Byte_Offset;
+   use type Byte_Array;
 
    use Interfaces;
    use type PCM_Layouts.Encoding;
@@ -20,8 +23,7 @@ package body Audiolib.Decoders is
 
    --  The codec a known but unsupported identifier names, or Unknown_Codec.
    function Recognised (Identifier : String) return Codec_Id is
-     (if Identifier in "A_FLAC" | "fLaC" then FLAC
-      elsif Identifier in "A_VORBIS" then Vorbis
+     (if Identifier in "A_VORBIS" then Vorbis
       elsif Identifier in "A_OPUS" | "Opus" then Opus
       elsif Identifier in "A_AAC" | "A_AAC/MPEG2/LC" | "A_AAC/MPEG2/MAIN" | "A_AAC/MPEG2/SSR"
                         | "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/LC" | "A_AAC/MPEG4/MAIN" | "A_AAC/MPEG4/SSR"
@@ -152,6 +154,49 @@ package body Audiolib.Decoders is
                Integer_Layout (Order, Size, False);
             end if;
          end;
+      elsif Identifier in "A_FLAC" | "fLaC" then
+         --  A_FLAC: "fLaC" and the metadata blocks (RFC 9639 §10.2). fLaC: the dfLa payload, a version byte 0,
+         --  three flag bytes, then the metadata blocks. Both are kept as the blocks alone.
+         declare
+            Skip : constant Byte_Offset := 4;
+            Info : Internal.FLAC.Stream_Info;
+            Comment_At     : Byte_Offset;
+            Comment_Length : Natural;
+         begin
+            Result.Codec := FLAC;
+            if Private_Data'Length < Skip
+              or else (Identifier = "A_FLAC"
+                       and then Private_Data (Private_Data'First .. Private_Data'First + 3)
+                                /= [16#66#, 16#4C#, 16#61#, 16#43#])
+              or else (Identifier = "fLaC" and then Private_Data (Private_Data'First) /= 0)
+            then
+               D.Add (Diags, D.Config_Bad_Private, D.Error,
+                      (if Identifier = "A_FLAC" then "A_FLAC CodecPrivate must start with fLaC"
+                       else "dfLa must be version 0"));
+               Status := Malformed;
+               return;
+            end if;
+            declare
+               Blocks : constant Byte_Array := Private_Data (Private_Data'First + Skip .. Private_Data'Last);
+            begin
+               Internal.Codecs.FLAC.Find_Streaminfo
+                 (Blocks, Limits.Default, Info, Comment_At, Comment_Length, Diags, Status);
+               if Status /= Ok then
+                  return;
+               end if;
+               if (Sample_Rate /= 0 and then Sample_Rate /= Info.Sample_Rate)
+                 or else (Channels /= 0 and then Channels /= Info.Channels)
+                 or else (Bits /= 0 and then Bits /= Info.Bits)
+               then
+                  D.Add (Diags, D.Config_Mismatch, D.Warning,
+                         "STREAMINFO disagrees with the container; STREAMINFO is used");
+               end if;
+               Result.Sample_Rate := Info.Sample_Rate;
+               Result.Channels := Info.Channels;
+               Result.Setup := Byte_Holders.To_Holder (Blocks);
+            end;
+         end;
+         return;
       elsif Identifier in "A_MS/ACM" | "WAVEFORMATEX" then
          declare
             Format : Internal.Containers.WAV.Format_Info;
@@ -207,6 +252,8 @@ package body Audiolib.Decoders is
       case Config.Codec is
          when PCM =>
             Item.Impl := new Internal.Codecs.PCM.PCM_Decoder;
+         when FLAC =>
+            Item.Impl := new Internal.Codecs.FLAC.FLAC_Decoder;
          when others =>
             D.Add (Item.Diags, D.Generic_Unsupported, D.Error, Codec_Image (Config.Codec) & " is not supported");
             Item.Info.Codec := Config.Codec;

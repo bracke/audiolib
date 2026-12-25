@@ -17,3 +17,8 @@ material (the FLAC testbench, from M2) is never committed and is listed in `docs
 | ext_s24in32_51.wav | 57712 | fd0d1d1e2c8b84428e0f01fc620b0d95b728e6c124087999a55a7f0de625a575 | extensible, 24 valid bits of 32, 5.1 | MIT (generated) |
 | ext_s16_71.wav | 35360 | a61ba4bfb2ba8f3402c374cb6cefad20d3ab7818c1d3c3b3222afc02ee4bf642 | extensible 16-bit 7.1 | MIT (generated) |
 | ext_f32_quad.wav | 25712 | 03b018d15720c096def667f9995b15cf6a71fa8dbedec9d2586ec9a2a5bb4850 | extensible IEEE float 32-bit quadraphonic | MIT (generated) |
+| flac_s16_stereo.flac | 58219 | ddebc74a6adba9a6830ffd8bc9d5c9218ba55406b20f30f64ca16ca551e7c778 | FLAC 16-bit stereo, fixed predictors, seek table and comments | MIT (generated) |
+| flac_s24_51_lpc.flac | 121277 | aa5c1c37fe934a8dabb6491839274421dd572afa1edd01bf8fddcaca960f5ce7 | FLAC 24-bit 5.1, order-12 LPC, 5-bit Rice parameters, channel mask | MIT (generated) |
+| flac_mid_side_variable.flac | 56824 | 1ad0bfc4c31bd47ce48c7213168ae6c923ddd7d8b36d4eaa8a3c766840c89d17 | FLAC mid-side stereo, variable blocks, escaped partitions | MIT (generated) |
+| flac_s8_mono_wasted.flac | 3576 | 9da2834ec1531207866d8034ec2b994792efdf6480c557fb866a0d1f801619ec | FLAC 8-bit mono, wasted bits, constant and silent blocks | MIT (generated) |
+| flac_s32_side_verbatim.flac | 24449 | cdfa94a1de9eb41293390c89a298777e13eaef722074c969b6e573ad7806410d | FLAC 32-bit left-side stereo, verbatim subframes | MIT (generated) |

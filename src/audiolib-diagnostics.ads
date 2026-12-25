@@ -50,6 +50,24 @@ is
    --  @enum Config_Unknown_Identifier A container codec identifier without a mapping.
    --  @enum Config_Bad_Private Codec configuration bytes are invalid.
    --  @enum Config_Mismatch The configuration contradicts the container description.
+   --  @enum Comment_Malformed A Vorbis comment block or field is malformed.
+   --  @enum Flac_Missing_Streaminfo A FLAC stream without STREAMINFO first, or without any.
+   --  @enum Flac_Bad_Streaminfo A STREAMINFO block with invalid values.
+   --  @enum Flac_Bad_Metadata A FLAC metadata block that leaves its bytes, is forbidden or is repeated.
+   --  @enum Flac_Bad_Frame_Header A FLAC frame header with a reserved or invalid field.
+   --  @enum Flac_Header_Crc A FLAC frame header whose CRC-8 differs.
+   --  @enum Flac_Frame_Crc A FLAC frame whose CRC-16 differs.
+   --  @enum Flac_Bad_Subframe A FLAC subframe with a reserved or invalid field.
+   --  @enum Flac_Bad_Residual A FLAC residual with a reserved method, partition order or value.
+   --  @enum Flac_Sample_Overflow A FLAC sample outside the range of its bit depth.
+   --  @enum Flac_Property_Change FLAC channels, bit depth or rate differing from STREAMINFO.
+   --  @enum Flac_Block_Size A FLAC block size outside the STREAMINFO bounds.
+   --  @enum Flac_Frame_Size A FLAC frame larger than the STREAMINFO maximum or the packet limit.
+   --  @enum Flac_Total_Mismatch FLAC frames holding more or fewer samples than STREAMINFO states.
+   --  @enum Flac_Md5_Mismatch Decoded FLAC audio differing from the STREAMINFO MD5.
+   --  @enum Flac_Md5_Unchecked The FLAC MD5 was absent or could not be checked.
+   --  @enum Flac_Lost_Sync Bytes skipped to the next FLAC frame header.
+   --  @enum Flac_Bad_Seek_Table An ignored FLAC seek table.
    --  @enum Seek_Out_Of_Range A seek target beyond the end of the stream.
    type Diagnostic_Code is
      (No_Diagnostic,
@@ -67,6 +85,13 @@ is
       Pcm_Bad_Layout, Pcm_Partial_Frame, Pcm_Padding_Not_Zero, Pcm_Non_Finite,
       --  Configuration.
       Config_Unknown_Identifier, Config_Bad_Private, Config_Mismatch,
+      --  Vorbis comments (FLAC and, from M3, Vorbis).
+      Comment_Malformed,
+      --  FLAC.
+      Flac_Missing_Streaminfo, Flac_Bad_Streaminfo, Flac_Bad_Metadata, Flac_Bad_Frame_Header,
+      Flac_Header_Crc, Flac_Frame_Crc, Flac_Bad_Subframe, Flac_Bad_Residual, Flac_Sample_Overflow,
+      Flac_Property_Change, Flac_Block_Size, Flac_Frame_Size, Flac_Total_Mismatch, Flac_Md5_Mismatch,
+      Flac_Md5_Unchecked, Flac_Lost_Sync, Flac_Bad_Seek_Table,
       --  Seeking.
       Seek_Out_Of_Range);
 

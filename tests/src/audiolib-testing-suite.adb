@@ -1,4 +1,5 @@
 with AUnit.Test_Cases;
+with Audiolib.Testing.Test_FLAC;
 with Audiolib.Testing.Test_Foundation;
 with Audiolib.Testing.Test_WAV;
 
@@ -14,6 +15,7 @@ package body Audiolib.Testing.Suite is
    begin
       Add (Result, new Audiolib.Testing.Test_Foundation.Test);
       Add (Result, new Audiolib.Testing.Test_WAV.Test);
+      Add (Result, new Audiolib.Testing.Test_FLAC.Test);
       return Result;
    end All_Tests;
 

@@ -1,3 +1,4 @@
+with Ada.Finalization;
 with Audiolib.Buffers;
 with Audiolib.Descriptions;
 with Audiolib.Diagnostics;
@@ -7,16 +8,18 @@ with Audiolib.Sources;
 --  The interface every container reader implements.
 package Audiolib.Internal.Containers is
 
-   --  A reader of one container format.
-   type Container_Reader is abstract tagged limited null record;
+   --  A reader of one container format; controlled, so a reader can release what it allocates.
+   type Container_Reader is abstract new Ada.Finalization.Limited_Controlled with null record;
 
    --  A reader allocated for a stream.
    type Reader_Access is access Container_Reader'Class;
 
-   --  Parse the headers of Source and describe the stream.
+   --  Parse the headers of Source, whose container starts at byte Start (after an ID3v2 tag or junk that
+   --  detection skipped), and describe the stream.
    procedure Open
      (Item   : in out Container_Reader;
       Source : not null Sources.Source_Access;
+      Start  : Byte_Count;
       Bounds : Limits.Limits;
       Info   : out Descriptions.Description;
       Diags  : in out Diagnostics.Diagnostic_List;

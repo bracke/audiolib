@@ -15,12 +15,12 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `ok` | Success. |
 | `end_of_stream` | No more frames; stable on repetition. |
 | `unknown_format` | The bytes match no known container. |
-| `unsupported_container` | A recognised container that is not supported (RF64, AIFF, MPEG audio; FLAC and Ogg until M2 and M3). |
+| `unsupported_container` | A recognised container that is not supported (RF64, AIFF, MPEG audio; Ogg until M3). |
 | `unsupported_codec` | A codec that is not supported (a compressed WAV format tag, a known non-PCM identifier). |
-| `unsupported_feature` | A supported codec using an unsupported feature (non-interleaved `lpcm`). |
+| `unsupported_feature` | A supported codec using an unsupported feature (non-interleaved `lpcm`; a FLAC stream whose channels, bit depth or rate change). |
 | `malformed` | The input violates its specification. |
 | `truncated` | The input ends inside a structure. |
-| `integrity_error` | A normative checksum does not match (from M2). |
+| `integrity_error` | A normative checksum does not match: a FLAC frame header CRC-8 or frame CRC-16 (that read only; decoding continues at the next frame), or the STREAMINFO MD5 at the end of the stream. |
 | `over_limit` | A limit of the limit set was reached; nothing was allocated for it. |
 | `out_of_memory` | An allocation failed. |
 | `io_error` | The source reported an error, or a file could not be opened. |
@@ -61,6 +61,24 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `pcm_padding_not_zero` | warning | The padding bits below the valid bits are not zero; they were discarded. |
 | `pcm_non_finite` | warning | A float sample was NaN or infinite; it was replaced by 0.0. |
 | `config_unknown_identifier` | `unsupported_codec` | The container codec identifier is not known. |
-| `config_bad_private` | `malformed` | The configuration bytes of an identifier are malformed (`enda`, `pcmC`, WAVEFORMATEX). |
-| `config_mismatch` | warning | Configuration bytes disagree with the container's channels, rate or bits; the bytes win. |
+| `config_bad_private` | `malformed` | The configuration bytes of an identifier are malformed (`enda`, `pcmC`, WAVEFORMATEX; an `A_FLAC` CodecPrivate without `fLaC`, a `dfLa` payload other than version 0). |
+| `config_mismatch` | warning | Configuration bytes (a WAVEFORMATEX, a FLAC STREAMINFO) disagree with the container's channels, rate or bits; the bytes win. |
+| `comment_malformed` | `malformed`, warning | A Vorbis comment block whose vendor, field count or field lengths leave the block (error); a field without a valid `NAME=` or an unreadable `WAVEFORMATEXTENSIBLE_CHANNEL_MASK` is skipped (warning). |
+| `flac_missing_streaminfo` | `malformed`, warning | The first metadata block is not STREAMINFO, or there is none (error); a stream that starts at a frame header has no STREAMINFO and no MD5 (warning), and is malformed when its frames do not state bit depth and rate. |
+| `flac_bad_streaminfo` | `malformed` | STREAMINFO is not 34 bytes, a second STREAMINFO, block sizes outside 16 to 65535 or minimum over maximum, minimum frame size over maximum, zero rate, bits outside 4 to 32. |
+| `flac_bad_metadata` | `malformed`, warning | A metadata block leaves the file or the configuration bytes, or has the forbidden type 127 (errors); a further Vorbis comment block is ignored (warning). |
+| `flac_bad_frame_header` | `malformed`, warning | A frame header with a reserved bit, block size, rate, channel or bit depth code, or an invalid coded number; neither `fLaC` nor a frame header at the start (errors); bytes after the frame in a packet (warning). |
+| `flac_header_crc` | `integrity_error` | The frame header CRC-8 differs; decoding continues at the next frame. |
+| `flac_frame_crc` | `integrity_error` | The frame CRC-16 differs; decoding continues at the next frame. |
+| `flac_bad_subframe` | `malformed` | A nonzero padding bit, a reserved subframe type, a predictor order above the block size, the reserved LPC precision code (16 bits) or a negative shift, wasted bits not below the sample size. |
+| `flac_bad_residual` | `malformed` | A reserved residual coding method, a partition order the block size does not allow, a Rice value over 2^32 − 2. |
+| `flac_sample_overflow` | `malformed` | A predicted, decorrelated or shifted sample outside the range of its bit depth. |
+| `flac_property_change` | `unsupported_feature` | The channels, bit depth or sample rate of a frame differ from STREAMINFO (or from the first frame); the reader stops. |
+| `flac_block_size` | `malformed` | A block larger than the STREAMINFO maximum or of 65536 samples, or smaller than the minimum before the last frame; the reader stops. |
+| `flac_frame_size` | `malformed`, `over_limit` | A frame larger than the STREAMINFO maximum frame size (malformed, the reader stops) or than `Max_Packet_Bytes` (limit). |
+| `flac_total_mismatch` | `malformed`, `truncated` | The frames hold more samples than STREAMINFO states (malformed, the reader stops); the stream ends before the STREAMINFO total (truncated). |
+| `flac_md5_mismatch` | `integrity_error` | The decoded audio does not match the STREAMINFO MD5. |
+| `flac_md5_unchecked` | information | The stream has no MD5, or it was not decoded linearly from its first frame (after a seek). |
+| `flac_lost_sync` | warning, `malformed` | Bytes between frames, or before the first frame of a stream without metadata, were skipped to the next frame header (warning); no frame header where one must start (error). |
+| `flac_bad_seek_table` | warning | A seek table whose length is not a multiple of 18, a second one, or one that is not ascending, is ignored; seeking bisects instead. |
 | `seek_out_of_range` | `invalid_argument` | The seek target is past the last frame. |

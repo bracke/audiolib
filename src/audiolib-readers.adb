@@ -1,5 +1,6 @@
 with Ada.Unchecked_Deallocation;
 with Audiolib.Formats;
+with Audiolib.Internal.Containers.FLAC;
 with Audiolib.Internal.Containers.WAV;
 
 package body Audiolib.Readers is
@@ -44,6 +45,8 @@ package body Audiolib.Readers is
       case Kind is
          when WAV =>
             Item.Impl := new Internal.Containers.WAV.WAV_Reader;
+         when FLAC_Stream =>
+            Item.Impl := new Internal.Containers.FLAC.FLAC_Reader;
          when Unknown_Container =>
             D.Add (Item.Diags, D.Detect_Need_More, D.Error, "no known container signature");
             Status := Unknown_Format;
@@ -54,7 +57,7 @@ package body Audiolib.Readers is
             Status := Unsupported_Container;
             return;
       end case;
-      Item.Impl.Open (Source, Bounds, Item.Info, Item.Diags, Status);
+      Item.Impl.Open (Source, Start, Bounds, Item.Info, Item.Diags, Status);
       if Status = Ok then
          Item.Open_Now := True;
       end if;

@@ -6,20 +6,21 @@ package Audiolib.Formats is
    --  Container detection from leading bytes.
    --  @description
    --  Detection looks only at signatures: RIFF/WAVE, RF64/BW64, "fLaC", "OggS", FORM/AIFF or AIFC, an ID3v2
-   --  tag or an MPEG audio frame header. An ID3v2 tag in front of "fLaC" (which RFC 9639 does not allow but
-   --  writers produce) is skipped by Detect_Source. A recognised container is not necessarily a supported
-   --  one: see Audiolib.Supported_Container.
+   --  tag, an MPEG audio frame header, or a FLAC frame header that passes its CRC-8 (a stream without
+   --  metadata). An ID3v2 tag in front of "fLaC" (which RFC 9639 does not allow but writers produce) is skipped
+   --  by Detect_Source, which also finds a FLAC frame header after other bytes within the first 64 KiB. A
+   --  recognised container is not necessarily a supported one: see Audiolib.Supported_Container.
 
    --  The bytes Detect needs to decide.
-   Signature_Bytes : constant := 12;
+   Signature_Bytes : constant := 16;
 
    --  The container a prefix of a stream starts.
    --  @param Prefix The first bytes of the stream (at least Signature_Bytes to recognise every format).
    --  @return The container, or Unknown_Container.
    function Detect (Prefix : Byte_Array) return Container_Kind;
 
-   --  The container a source holds, skipping an ID3v2 tag. Start is the offset of the container after the
-   --  tag (0 without one).
+   --  The container a source holds, skipping an ID3v2 tag before "fLaC" or bytes before a FLAC frame header.
+   --  Start is the offset of the container (0 without such a prefix).
    --  @param Source The source.
    --  @param Kind The container.
    --  @param Start The offset of the container.

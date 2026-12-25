@@ -26,8 +26,11 @@ package Audiolib.Decoders is
    --  (Private_Data is the 32-bit big-endian formatSpecificFlags of the version 2 sound description and Bits
    --  its constBitsPerChannel), ipcm and fpcm (Private_Data is the pcmC box payload).
    --  WAVEFORMATEX: Private_Data is a complete WAVEFORMATEX or WAVEFORMATEXTENSIBLE (an AVI "strf" chunk).
-   --  Other identifiers of known codecs (A_FLAC, A_VORBIS, fLaC, A_OPUS, Opus, A_AAC, mp4a, A_MPEG/L3,
-   --  .mp3 and more) are recognised and reported with Unsupported_Codec until the codec is supported.
+   --  FLAC: A_FLAC (Private_Data is the CodecPrivate: "fLaC" and the metadata blocks) and fLaC (Private_Data
+   --  is the dfLa box payload: version 0, flags, the metadata blocks); every packet is one FLAC frame, and the
+   --  rate, channels and bits come from STREAMINFO.
+   --  Other identifiers of known codecs (A_VORBIS, A_OPUS, Opus, A_AAC, mp4a, A_MPEG/L3, .mp3 and more) are
+   --  recognised and reported with Unsupported_Codec until the codec is supported.
 
    --  Codec configuration bytes.
    package Byte_Holders is new Ada.Containers.Indefinite_Holders (Byte_Array, Ada.Streams."=");

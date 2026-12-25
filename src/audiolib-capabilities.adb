@@ -4,8 +4,8 @@ package body Audiolib.Capabilities is
 
    function Container_Support (Kind : Container_Kind) return Support_Level is
      (case Kind is
-         when WAV                         => Verified,
-         when FLAC_Stream | Ogg           => Planned,
+         when WAV | FLAC_Stream           => Verified,
+         when Ogg                         => Planned,
          when RF64 | AIFF | MP3_Stream    => Unsupported,
          when Unknown_Container           => Unsupported);
 
@@ -14,16 +14,16 @@ package body Audiolib.Capabilities is
          when WAV | Unknown_Container =>
            (case Codec is
                when PCM            => Verified,
-               when FLAC | Vorbis  => (if Kind = Unknown_Container then Planned else Unsupported),
+               when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
+               when Vorbis         => (if Kind = Unknown_Container then Planned else Unsupported),
                when others         => Unsupported),
-         when FLAC_Stream => (if Codec = FLAC then Planned else Unsupported),
+         when FLAC_Stream => (if Codec = FLAC then Verified else Unsupported),
          when Ogg         => (if Codec in FLAC | Vorbis then Planned else Unsupported),
          when others      => Unsupported);
 
    function Feature_Support (Item : Feature) return Support_Level is
      (case Item is
-         when Exact_Seeking | Packet_Decoding | Tags | Interleaving => Verified,
-         when Integrity_Checks => Planned);
+         when Exact_Seeking | Packet_Decoding | Tags | Interleaving | Integrity_Checks => Verified);
 
    function Verified_Profile (Kind : Container_Kind; Codec : Codec_Id) return String is
      (if Kind = WAV and then Codec = PCM then
@@ -31,6 +31,11 @@ package body Audiolib.Capabilities is
       elsif Kind = Unknown_Container and then Codec = PCM then
          "Matroska A_PCM and A_MS/ACM, ISO BMFF and QuickTime sowt, twos, raw, in24, in32, fl32, fl64, lpcm,"
          & " ipcm, fpcm, and WAVEFORMATEX"
+      elsif Kind = FLAC_Stream and then Codec = FLAC then
+         "RFC 9639 streamable and non-subset streams: 4 to 32 bits, 1 to 8 channels, fixed and variable blocks,"
+         & " CRC and MD5 checked, seek tables, Vorbis comments, streams without metadata"
+      elsif Kind = Unknown_Container and then Codec = FLAC then
+         "Matroska A_FLAC and ISO BMFF fLaC (dfLa): one FLAC frame per packet"
       else "");
 
    function Level_Image (Level : Support_Level) return String is

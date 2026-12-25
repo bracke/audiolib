@@ -12,8 +12,11 @@ packet-level decoder interface, and neither crate depends on the other.
 - **WAV**: PCM, IEEE float and extensible; unsigned 8-bit, signed up to 32-bit, float 32 and 64-bit; up to 8
   channels by default; LIST/INFO tags; exact seeking.
 - **PCM packets** from Matroska, ISO BMFF/QuickTime and WAVEFORMATEX codec identifiers.
+- **FLAC** (RFC 9639): every coding tool, 4 to 32 bits, 1 to 8 channels, CRC and MD5 checks, seek tables and
+  exact seeking, Vorbis comments, streams without metadata; verified against the IETF CELLAR testbench.
+- **FLAC packets** from Matroska `A_FLAC` and ISO BMFF `fLaC`/`dfLa`.
 
-Planned: FLAC (M2) and Ogg Vorbis (M3). Not planned without an owner decision: Opus, AAC. Device output is
+Planned: Ogg with FLAC and Vorbis (M3). Not planned without an owner decision: Opus, AAC. Device output is
 the caller's: audiolib delivers decoded samples.
 
 ## Use

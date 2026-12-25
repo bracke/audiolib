@@ -10,6 +10,7 @@ package Audiolib.Internal.Containers.WAV is
    overriding procedure Open
      (Item   : in out WAV_Reader;
       Source : not null Sources.Source_Access;
+      Start  : Byte_Count;
       Bounds : Limits.Limits;
       Info   : out Descriptions.Description;
       Diags  : in out Diagnostics.Diagnostic_List;

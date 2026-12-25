@@ -2,6 +2,7 @@ with Ada.Command_Line;
 with Ada.Directories;
 with Ada.Exceptions;
 with Ada.Real_Time;
+with Ada.Strings.Unbounded;
 with Ada.Streams;
 with Ada.Text_IO;
 with Interfaces;
@@ -11,14 +12,16 @@ with Audiolib.Decoders;
 with Audiolib.Diagnostics;
 with Audiolib.Limits;
 with Audiolib_Fixtures.Catalogue;
+with Audiolib_Fixtures.FLAC;
 with Audiolib_Tool_Support;
 
 --  Deterministic mutation fuzzing of every catalogue fixture through the reader (read, seek, read) and of
---  PCM packets through the packet decoder under small limits. A run fails when any input raises an exception
---  or takes longer than the per-input time bound; the failing input is written to tests/fixtures/generated/
---  for reproduction.
+--  PCM and FLAC packets through the packet decoder under small limits; with --flac DIR, the .flac files of
+--  DIR and its subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors) are seeds too.
+--  A run fails when any input raises an exception or takes longer than the per-input time bound; the failing
+--  input is written to tests/fixtures/generated/ for reproduction.
 --
---     alr --chdir=tools exec -- ./bin/fuzz_audio [--iterations N] [--seed S]
+--     alr --chdir=tools exec -- ./bin/fuzz_audio [--iterations N] [--seed S] [--flac DIR]
 --
 --  Mutations: bit flips, byte overwrites with boundary values, truncation, insertion, deletion, chunk
 --  duplication and size-field corruption (32-bit words set to 0, 1, 2**31 and 2**32 - 1).
@@ -38,6 +41,7 @@ procedure Fuzz_Audio is
    Bound      : constant Ada.Real_Time.Time_Span := Ada.Real_Time.Seconds (5);
    Failures   : Natural := 0;
    Runs       : Natural := 0;
+   Decoded    : Long_Long_Integer := 0;
 
    --  Small limits, so that limit paths are exercised too.
    Fuzz_Limits : constant Audiolib.Limits.Limits :=
@@ -131,7 +135,11 @@ procedure Fuzz_Audio is
       Ada.Text_IO.Put_Line ("  input saved as tests/fixtures/generated/" & Name);
    end Save;
 
-   --  Decode Input as packets of every PCM identifier.
+   --  The FLAC configuration packets are decoded against: a 16-bit stereo STREAMINFO.
+   FLAC_Private : constant Byte_Array :=
+     Byte_Array'([16#66#, 16#4C#, 16#61#, 16#43#]) & Audiolib_Fixtures.FLAC.Metadata_Of ((others => <>));
+
+   --  Decode Input as packets of every PCM identifier and as a FLAC frame.
    procedure Exercise_Packets (Input : Byte_Array) is
       use type Audiolib.Status_Code;
       type Text_Access is access constant String;
@@ -155,7 +163,18 @@ procedure Fuzz_Audio is
             end if;
          end if;
       end loop;
+      Audiolib.Decoders.From_Container ("A_FLAC", FLAC_Private, 0, 0, 0, Config, Diags, S);
+      if S = Audiolib.Ok then
+         Dec.Configure (Config, S, Fuzz_Limits);
+         if S = Audiolib.Ok then
+            Dec.Decode (Input, Buffer, S);
+            Dec.Decode (Input (Input'First .. Input'First + Input'Length / 2 - 1), Buffer, S);
+         end if;
+      end if;
    end Exercise_Packets;
+
+   --  Fuzz every .flac file of Folder and its subdirectories up to 512 KiB.
+   procedure Fuzz_Directory (Folder : String);
 
    procedure Fuzz_Seed (Name : String; Original : Byte_Array) is
       Frames : Natural;
@@ -172,6 +191,7 @@ procedure Fuzz_Audio is
             Runs := Runs + 1;
             begin
                Audiolib_Tool_Support.Decode_All (Input, Fuzz_Limits, Frames, Status);
+               Decoded := Decoded + Long_Long_Integer (Frames);
                Exercise_Packets (Input);
                if Ada.Real_Time.Clock - Start > Bound then
                   Ada.Text_IO.Put_Line ("SLOW " & Case_Name);
@@ -188,17 +208,45 @@ procedure Fuzz_Audio is
       end loop;
    end Fuzz_Seed;
 
-   Index : Positive := 1;
+   procedure Fuzz_Directory (Folder : String) is
+      use Ada.Directories;
+      Search : Search_Type;
+      Item   : Directory_Entry_Type;
+   begin
+      Start_Search (Search, Folder, "", [Directory => True, Ordinary_File => True, Special_File => False]);
+      while More_Entries (Search) loop
+         Get_Next_Entry (Search, Item);
+         declare
+            Name : constant String := Simple_Name (Item);
+            Path : constant String := Full_Name (Item);
+         begin
+            if Kind (Item) = Ada.Directories.Directory then
+               if Name /= "." and then Name /= ".." and then Name /= ".git" then
+                  Fuzz_Directory (Path);
+               end if;
+            elsif Extension (Name) = "flac" and then Size (Item) <= 512 * 1_024 then
+               Fuzz_Seed (Name, Audiolib_Tool_Support.Read_Bytes (Path));
+            end if;
+         end;
+      end loop;
+      End_Search (Search);
+   end Fuzz_Directory;
+
+   FLAC_Directory : Ada.Strings.Unbounded.Unbounded_String;
+   Index          : Positive := 1;
 begin
    while Index <= Ada.Command_Line.Argument_Count loop
       if Ada.Command_Line.Argument (Index) = "--iterations" and then Index < Ada.Command_Line.Argument_Count then
          Iterations := Natural'Value (Ada.Command_Line.Argument (Index + 1));
          Index := Index + 2;
+      elsif Ada.Command_Line.Argument (Index) = "--flac" and then Index < Ada.Command_Line.Argument_Count then
+         FLAC_Directory := Ada.Strings.Unbounded.To_Unbounded_String (Ada.Command_Line.Argument (Index + 1));
+         Index := Index + 2;
       elsif Ada.Command_Line.Argument (Index) = "--seed" and then Index < Ada.Command_Line.Argument_Count then
          Seed := Unsigned_64'Value (Ada.Command_Line.Argument (Index + 1));
          Index := Index + 2;
       else
-         Ada.Text_IO.Put_Line ("usage: fuzz_audio [--iterations N] [--seed S]");
+         Ada.Text_IO.Put_Line ("usage: fuzz_audio [--iterations N] [--seed S] [--flac DIR]");
          Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
          return;
       end if;
@@ -206,7 +254,17 @@ begin
    for Fixture in 1 .. Audiolib_Fixtures.Catalogue.Count loop
       Fuzz_Seed (Audiolib_Fixtures.Catalogue.Name (Fixture), Audiolib_Fixtures.Catalogue.Build (Fixture));
    end loop;
-   Ada.Text_IO.Put_Line ("fuzz_audio:" & Runs'Image & " inputs," & Failures'Image & " failures");
+   if Ada.Strings.Unbounded.Length (FLAC_Directory) > 0 then
+      if not Ada.Directories.Exists (Ada.Strings.Unbounded.To_String (FLAC_Directory)) then
+         Ada.Text_IO.Put_Line ("fuzz_audio: " & Ada.Strings.Unbounded.To_String (FLAC_Directory)
+                               & " is missing (run fetch_vectors)");
+         Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
+         return;
+      end if;
+      Fuzz_Directory (Ada.Strings.Unbounded.To_String (FLAC_Directory));
+   end if;
+   Ada.Text_IO.Put_Line ("fuzz_audio:" & Runs'Image & " inputs," & Decoded'Image & " frames decoded,"
+                         & Failures'Image & " failures");
    if Failures > 0 then
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
    end if;

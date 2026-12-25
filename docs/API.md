@@ -53,7 +53,8 @@ Decoder.Reset;                                    --  after a seek
 ```
 
 `From_Container` knows the Matroska, ISO BMFF/QuickTime and WAVEFORMATEX identifiers of
-`docs/FORMAT_SUPPORT.md`. Configuration bytes win over the container's numbers when they disagree
+`docs/FORMAT_SUPPORT.md`. For FLAC, `A_FLAC` takes the Matroska CodecPrivate (`fLaC` and the metadata
+blocks) and `fLaC` the `dfLa` box payload; each packet is then one FLAC frame. Configuration bytes win over the container's numbers when they disagree
 (`config_mismatch` warning).
 
 ## Capabilities

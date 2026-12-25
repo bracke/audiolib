@@ -8,7 +8,7 @@ or pinned Git revisions in place of the path pins.
 
 | Crate | Version | Reviewed revision | Licence | Used for | Review |
 |---|---|---|---|---|---|
-| `gnat_native` | =15.2.1 | Alire toolchain | GPL-3.0 with GCC runtime exception | compiler, Ada runtime, `GNAT.SHA256` in the tools, `GNAT.MD5` from M2 | toolchain |
+| `gnat_native` | =15.2.1 | Alire toolchain | GPL-3.0 with GCC runtime exception | compiler, Ada runtime, `GNAT.SHA256` in the tools, `GNAT.MD5` in the library (the FLAC MD5) and the FLAC fixture encoder | toolchain |
 
 The library has no other dependency. It contains no foreign source and imports no foreign symbol.
 

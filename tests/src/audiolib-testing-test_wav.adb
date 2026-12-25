@@ -548,7 +548,7 @@ package body Audiolib.Testing.Test_WAV is
          Audiolib.Decoders.From_Container ("A_XYZ", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
          Check (S = Unsupported_Codec and then DG.Contains (Diags, DG.Config_Unknown_Identifier),
                 "an unknown identifier");
-         for Id of String_Array'[new String'("A_FLAC"), new String'("A_VORBIS"), new String'("A_OPUS"),
+         for Id of String_Array'[new String'("Opus"), new String'("A_VORBIS"), new String'("A_OPUS"),
                                  new String'("mp4a"), new String'("A_MPEG/L3"), new String'("A_AC3")]
          loop
             Audiolib.Decoders.From_Container (Id.all, [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);

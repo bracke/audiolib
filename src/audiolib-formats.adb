@@ -1,6 +1,12 @@
+with Audiolib.Diagnostics;
+with Audiolib.Internal.FLAC;
+
 package body Audiolib.Formats is
 
    use type Byte;
+
+   --  The bytes searched for a FLAC frame header when no signature is found.
+   Scan_Bytes : constant := 64 * 1024;
    use type Byte_Offset;
 
    function Text (Prefix : Byte_Array; At_Byte : Natural; Length : Positive) return String is
@@ -30,6 +36,19 @@ package body Audiolib.Formats is
       end;
    end MPEG_Header;
 
+   --  Whether a FLAC frame header that passes its CRC-8 starts at From.
+   function FLAC_Frame (Prefix : Byte_Array; From : Byte_Offset) return Boolean is
+      Header : Internal.FLAC.Frame_Header;
+      Code   : Diagnostics.Diagnostic_Code;
+      Status : Status_Code;
+   begin
+      if not Internal.FLAC.Is_Sync (Prefix, From) then
+         return False;
+      end if;
+      Internal.FLAC.Parse_Header (Prefix, From, Header, Code, Status);
+      return Status = Ok;
+   end FLAC_Frame;
+
    function Detect (Prefix : Byte_Array) return Container_Kind is
       Head : constant String := Text (Prefix, 0, 4);
    begin
@@ -47,6 +66,10 @@ package body Audiolib.Formats is
          return AIFF;
       elsif Text (Prefix, 0, 3) = "ID3" or else MPEG_Header (Prefix) then
          return MP3_Stream;
+      elsif FLAC_Frame (Prefix, Prefix'First) then
+         --  A FLAC stream that starts at a frame header (RFC 9639 §9). 16#FFF8# and 16#FFF9# have the reserved
+         --  MPEG layer 0, so they are never an MPEG audio header.
+         return FLAC_Stream;
       else
          return Unknown_Container;
       end if;
@@ -88,6 +111,24 @@ package body Audiolib.Formats is
                Kind := FLAC_Stream;
                Start := After;
             end if;
+         end;
+      elsif Kind = Unknown_Container then
+         --  A FLAC stream joined mid-way (multicast): bytes that are not a frame, then frame headers. The first
+         --  header within Scan_Bytes that passes its CRC-8 is taken; the reader then verifies the frames.
+         declare
+            Window : Byte_Array (0 .. Scan_Bytes - 1);
+         begin
+            Source.Read_At (0, Window, Last, Status);
+            if Status /= Ok then
+               return;
+            end if;
+            for K in 1 .. Last - 1 loop
+               if FLAC_Frame (Window (0 .. Last), K) then
+                  Kind := FLAC_Stream;
+                  Start := Byte_Count (K);
+                  return;
+               end if;
+            end loop;
          end;
       end if;
    end Detect_Source;

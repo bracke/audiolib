@@ -29,11 +29,11 @@ procedure Check_All is
    Pending  : Natural := 0;
 
    --  The milestones whose acceptance criteria are implemented and evidenced by named tests or lanes.
-   Completed : constant String := "M0 M1";
+   Completed : constant String := "M0 M1 M2";
 
    --  The remaining milestones of the first release (docs/ROADMAP.md).
    Open_Milestones : constant array (Positive range <>) of Unbounded_String :=
-     [A ("M2 FLAC"), A ("M3 Ogg and Vorbis"), A ("M4 integration and release qualification")];
+     [A ("M3 Ogg and Vorbis"), A ("M4 integration and release qualification")];
 
    procedure Report (Lane : String; Passed : Boolean) is
    begin
@@ -105,6 +105,8 @@ procedure Check_All is
       Alr_Lane ("M0-01 library builds (validation, relocatable)", Root,
                 [A ("-n"), A ("build"), A ("--"), A ("-XAUDIOLIB_LIBRARY_KIND=relocatable")]);
       Alr_Lane ("M0-01 test suite builds", Root & "/tests", [A ("-n"), A ("build")]);
+      Report ("M2-01 the FLAC testbench is fetched at its pinned commit and matches its digests",
+              Run ("fetch_vectors", Root, Tool ("fetch_vectors"), [1 .. 0 => <>]));
       Report ("M0-01 test suite passes (a failure exits nonzero)",
               Run ("tests", Root & "/tests", Exe (Root & "/tests/bin/audiolib_tests"), [1 .. 0 => <>]));
       Alr_Lane ("M0-01 public API smoke crate builds", Root & "/public_api_smoke", [A ("-n"), A ("build")]);
@@ -302,11 +304,15 @@ procedure Check_All is
                        Weakened);
    end Check_Checks_Kept;
 
-   --  M1-06: mutated inputs never raise.
+   --  M1-06 and M2-06: mutated inputs never raise.
    procedure Check_Fuzz is
    begin
       Report ("M1-06 fuzz smoke: mutated fixtures never raise",
               Run ("fuzz", Root, Tool ("fuzz_audio"), [A ("--iterations"), A ((if Release then "400" else "40"))]));
+      Report ("M2-06 fuzz: mutated FLAC fixtures and testbench files never raise",
+              Run ("fuzz FLAC", Root, Tool ("fuzz_audio"),
+                   [A ("--iterations"), A ((if Release then "40" else "5")), A ("--flac"),
+                    A (Root & "/tests/fixtures/external/flac-test-files")]));
    end Check_Fuzz;
 
    procedure Check_Coverage is

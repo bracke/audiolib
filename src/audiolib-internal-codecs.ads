@@ -1,3 +1,4 @@
+with Ada.Finalization;
 with Audiolib.Buffers;
 with Audiolib.Descriptions;
 with Audiolib.Diagnostics;
@@ -17,7 +18,7 @@ package Audiolib.Internal.Codecs is
    end record;
 
    --  A decoder of one codec.
-   type Packet_Decoder is abstract tagged limited null record;
+   type Packet_Decoder is abstract new Ada.Finalization.Limited_Controlled with null record;
 
    --  A decoder allocated for a stream.
    type Decoder_Access is access Packet_Decoder'Class;

@@ -179,11 +179,13 @@ package body Audiolib.Internal.Containers.WAV is
    overriding procedure Open
      (Item   : in out WAV_Reader;
       Source : not null Sources.Source_Access;
+      Start  : Byte_Count;
       Bounds : Limits.Limits;
       Info   : out Descriptions.Description;
       Diags  : in out Diagnostics.Diagnostic_List;
       Status : out Status_Code)
    is
+      pragma Unreferenced (Start);  --  Detection finds WAV only at the start of the source.
       Header     : Byte_Array (0 .. 11);
       Got        : Natural;
       Riff_End   : Byte_Count;
