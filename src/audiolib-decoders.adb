@@ -1,0 +1,259 @@
+with Ada.Unchecked_Deallocation;
+with Interfaces;
+with Audiolib.Internal.Codecs.PCM;
+with Audiolib.Internal.Containers.WAV;
+with Audiolib.Internal.Reads;
+
+package body Audiolib.Decoders is
+
+   use type Byte;
+   use type Byte_Offset;
+
+   use Interfaces;
+   use type PCM_Layouts.Encoding;
+   use type Internal.Codecs.Decoder_Access;
+
+   package D renames Audiolib.Diagnostics;
+
+   procedure Free is new Ada.Unchecked_Deallocation
+     (Internal.Codecs.Packet_Decoder'Class, Internal.Codecs.Decoder_Access);
+
+   --  The codec a known but unsupported identifier names, or Unknown_Codec.
+   function Recognised (Identifier : String) return Codec_Id is
+     (if Identifier in "A_FLAC" | "fLaC" then FLAC
+      elsif Identifier in "A_VORBIS" then Vorbis
+      elsif Identifier in "A_OPUS" | "Opus" then Opus
+      elsif Identifier in "A_AAC" | "A_AAC/MPEG2/LC" | "A_AAC/MPEG2/MAIN" | "A_AAC/MPEG2/SSR"
+                        | "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/LC" | "A_AAC/MPEG4/MAIN" | "A_AAC/MPEG4/SSR"
+                        | "A_AAC/MPEG4/LTP" | "A_AAC/MPEG4/LC/SBR" | "mp4a"
+      then AAC
+      elsif Identifier in "A_MPEG/L1" | "A_MPEG/L2" | "A_MPEG/L3" | ".mp3" then MPEG_Audio
+      elsif Identifier in "A_AC3" | "A_EAC3" | "A_DTS" | "A_TRUEHD" | "A_ALAC" | "A_WAVPACK4" | "A_TTA1"
+                        | "A_QUICKTIME" | "A_REAL/14_4" | "A_REAL/28_8" | "A_REAL/COOK" | "A_REAL/SIPR"
+                        | "A_REAL/RALF" | "A_REAL/ATRC" | "A_MLP" | "A_MPC" | "ac-3" | "ec-3" | "alac"
+                        | "dtsc" | "ulaw" | "alaw" | "ima4"
+      then Other_Codec
+      else Unknown_Codec);
+
+   --  The container width of a bit depth: whole bytes.
+   function Container_Of (Bits : Positive) return Positive is ((Bits + 7) / 8 * 8);
+
+   procedure From_Container
+     (Identifier   : String;
+      Private_Data : Byte_Array;
+      Sample_Rate  : Natural;
+      Channels     : Natural;
+      Bits         : Natural;
+      Result       : out Configuration;
+      Diags        : out Audiolib.Diagnostics.Diagnostic_List;
+      Status       : out Status_Code)
+   is
+      procedure Integer_Layout (Order : PCM_Layouts.Byte_Order; Width : Natural; Unsigned_Eight : Boolean) is
+      begin
+         if Width not in 1 .. 32 then
+            D.Add (Diags, D.Pcm_Bad_Layout, D.Error, "an integer bit depth outside 1 .. 32");
+            Status := (if Width = 0 then Invalid_Argument else Unsupported_Feature);
+            return;
+         end if;
+         Result.Layout :=
+           (Kind           => (if Unsigned_Eight and then Container_Of (Width) = 8 then PCM_Layouts.Unsigned_Integer
+                               else PCM_Layouts.Signed_Integer),
+            Container_Bits => Container_Of (Width),
+            Valid_Bits     => Width,
+            Order          => Order);
+      end Integer_Layout;
+
+      procedure Float_Layout (Order : PCM_Layouts.Byte_Order; Width : Natural) is
+      begin
+         if Width not in 32 | 64 then
+            D.Add (Diags, D.Pcm_Bad_Layout, D.Error, "a float bit depth other than 32 or 64");
+            Status := (if Width = 0 then Invalid_Argument else Unsupported_Feature);
+            return;
+         end if;
+         Result.Layout :=
+           (Kind => PCM_Layouts.IEEE_Float, Container_Bits => Width, Valid_Bits => Width, Order => Order);
+      end Float_Layout;
+
+      --  The byte order of in24, in32, fl32 and fl64: big-endian unless an "enda" payload says otherwise.
+      function Enda_Order return PCM_Layouts.Byte_Order is
+        (if Private_Data'Length >= 2 and then Internal.Reads.U16_BE (Private_Data, 0) = 1 then PCM_Layouts.Little_Endian
+         else PCM_Layouts.Big_Endian);
+   begin
+      Result := (others => <>);
+      Diags := D.Empty;
+      Status := Ok;
+      Result.Codec := PCM;
+      Result.Sample_Rate := Sample_Rate;
+      Result.Channels := Channel_Count (Natural'Min (Channels, Max_Format_Channels));
+      if Identifier = "A_PCM/INT/LIT" then
+         Integer_Layout (PCM_Layouts.Little_Endian, Bits, True);
+      elsif Identifier = "A_PCM/INT/BIG" then
+         Integer_Layout (PCM_Layouts.Big_Endian, Bits, True);
+      elsif Identifier = "A_PCM/FLOAT/IEEE" then
+         Float_Layout (PCM_Layouts.Little_Endian, Bits);
+      elsif Identifier = "sowt" then
+         Integer_Layout (PCM_Layouts.Little_Endian, (if Bits in 8 | 24 | 32 then Bits else 16), False);
+      elsif Identifier = "twos" then
+         Integer_Layout (PCM_Layouts.Big_Endian, (if Bits = 8 then 8 else 16), False);
+      elsif Identifier = "raw " then
+         Integer_Layout (PCM_Layouts.Little_Endian, 8, True);
+      elsif Identifier = "in24" then
+         Integer_Layout (Enda_Order, 24, False);
+      elsif Identifier = "in32" then
+         Integer_Layout (Enda_Order, 32, False);
+      elsif Identifier = "fl32" then
+         Float_Layout (Enda_Order, 32);
+      elsif Identifier = "fl64" then
+         Float_Layout (Enda_Order, 64);
+      elsif Identifier = "lpcm" then
+         if Private_Data'Length < 4 then
+            D.Add (Diags, D.Config_Bad_Private, D.Error, "lpcm needs its 32-bit formatSpecificFlags");
+            Status := Malformed;
+            return;
+         end if;
+         declare
+            Flags : constant Unsigned_32 := Internal.Reads.U32_BE (Private_Data, 0);
+            Order : constant PCM_Layouts.Byte_Order :=
+              (if (Flags and 2) /= 0 then PCM_Layouts.Big_Endian else PCM_Layouts.Little_Endian);
+         begin
+            if (Flags and 32) /= 0 then
+               D.Add (Diags, D.Pcm_Bad_Layout, D.Error, "non-interleaved lpcm");
+               Status := Unsupported_Feature;
+               return;
+            elsif (Flags and 1) /= 0 then
+               Float_Layout (Order, Bits);
+            else
+               Integer_Layout (Order, Bits, False);
+               if Status = Ok and then (Flags and 4) = 0 then
+                  Result.Layout.Kind := PCM_Layouts.Unsigned_Integer;
+               end if;
+               if Status = Ok and then Bits mod 8 /= 0 and then (Flags and 16) = 0 then
+                  D.Add (Diags, D.Pcm_Bad_Layout, D.Error, "lpcm samples aligned low in their container");
+                  Status := Unsupported_Feature;
+                  return;
+               end if;
+            end if;
+         end;
+      elsif Identifier in "ipcm" | "fpcm" then
+         if Private_Data'Length < 6 then
+            D.Add (Diags, D.Config_Bad_Private, D.Error, "pcmC needs six bytes");
+            Status := Malformed;
+            return;
+         end if;
+         declare
+            Order : constant PCM_Layouts.Byte_Order :=
+              (if (Private_Data (Private_Data'First + 4) and 1) /= 0 then PCM_Layouts.Little_Endian
+               else PCM_Layouts.Big_Endian);
+            Size  : constant Natural := Natural (Private_Data (Private_Data'First + 5));
+         begin
+            if Identifier = "fpcm" then
+               Float_Layout (Order, Size);
+            else
+               Integer_Layout (Order, Size, False);
+            end if;
+         end;
+      elsif Identifier in "A_MS/ACM" | "WAVEFORMATEX" then
+         declare
+            Format : Internal.Containers.WAV.Format_Info;
+         begin
+            Internal.Containers.WAV.Parse_Format (Private_Data, Limits.Default, Format, Diags, Status);
+            Result.Codec := Format.Codec;
+            if Status /= Ok then
+               return;
+            end if;
+            if (Sample_Rate /= 0 and then Sample_Rate /= Format.Sample_Rate)
+              or else (Channels /= 0 and then Channels /= Format.Channels)
+            then
+               D.Add (Diags, D.Config_Mismatch, D.Warning,
+                      "the WAVEFORMATEX disagrees with the container; the WAVEFORMATEX is used");
+            end if;
+            Result.Sample_Rate := Format.Sample_Rate;
+            Result.Channels := Format.Channels;
+            Result.Layout := Format.Layout;
+         end;
+      else
+         Result.Codec := Recognised (Identifier);
+         if Result.Codec = Unknown_Codec then
+            D.Add (Diags, D.Config_Unknown_Identifier, D.Error, "no mapping for this codec identifier");
+         else
+            D.Add (Diags, D.Generic_Unsupported, D.Error, Codec_Image (Result.Codec) & " is not supported");
+         end if;
+         Status := Unsupported_Codec;
+         return;
+      end if;
+      if Status = Ok and then (Result.Sample_Rate = 0 or else Result.Channels = 0) then
+         D.Add (Diags, D.Pcm_Bad_Layout, D.Error, "PCM needs a sample rate and a channel count");
+         Status := Invalid_Argument;
+      end if;
+   end From_Container;
+
+   procedure Configure
+     (Item   : in out Decoder;
+      Config : Configuration;
+      Status : out Status_Code;
+      Bounds : Limits.Limits := Limits.Default)
+   is
+      Setup_Bytes : constant Byte_Array :=
+        (if Config.Setup.Is_Empty then Byte_Array'(1 .. 0 => 0) else Config.Setup.Element);
+   begin
+      Free (Item.Impl);
+      Item.Diags := D.Empty;
+      Item.Info := (others => <>);
+      if not Limits.Valid (Bounds) then
+         D.Add (Item.Diags, D.Generic_Limit, D.Error, "the limit set is invalid");
+         Status := Invalid_Argument;
+         return;
+      end if;
+      case Config.Codec is
+         when PCM =>
+            Item.Impl := new Internal.Codecs.PCM.PCM_Decoder;
+         when others =>
+            D.Add (Item.Diags, D.Generic_Unsupported, D.Error, Codec_Image (Config.Codec) & " is not supported");
+            Item.Info.Codec := Config.Codec;
+            Status := Unsupported_Codec;
+            return;
+      end case;
+      Item.Impl.Configure
+        ((Setup_Length => Setup_Bytes'Length, Codec => Config.Codec, Sample_Rate => Config.Sample_Rate,
+          Channels => Config.Channels, Layout => Config.Layout, Data => Setup_Bytes),
+         Bounds, Item.Info, Item.Diags, Status);
+      if Status /= Ok then
+         Free (Item.Impl);
+      end if;
+   end Configure;
+
+   function Is_Configured (Item : Decoder) return Boolean is (Item.Impl /= null);
+
+   function Description (Item : Decoder) return Descriptions.Description is (Item.Info);
+
+   procedure Decode
+     (Item   : in out Decoder;
+      Packet : Byte_Array;
+      Into   : in out Buffers.Buffer;
+      Status : out Status_Code) is
+   begin
+      Item.Diags := D.Empty;
+      if Item.Impl = null then
+         Into.Clear;
+         Status := Invalid_State;
+         return;
+      end if;
+      Item.Impl.Decode (Packet, Into, Item.Diags, Status);
+   end Decode;
+
+   procedure Reset (Item : in out Decoder) is
+   begin
+      Item.Diags := D.Empty;
+      if Item.Impl /= null then
+         Item.Impl.Reset;
+      end if;
+   end Reset;
+
+   function Diagnostics (Item : Decoder) return Audiolib.Diagnostics.Diagnostic_List is (Item.Diags);
+
+   overriding procedure Finalize (Item : in out Decoder) is
+   begin
+      Free (Item.Impl);
+   end Finalize;
+
+end Audiolib.Decoders;

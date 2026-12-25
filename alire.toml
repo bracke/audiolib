@@ -1,0 +1,30 @@
+name = "audiolib"
+description = "Native Ada read-only audio decoding: PCM, FLAC and Vorbis"
+version = "0.1.0-dev"
+
+authors = ["Bent Bracke"]
+maintainers = ["Bent Bracke <bent@bracke.dk>"]
+maintainers-logins = ["bracke"]
+licenses = "MIT"
+website = ""
+long-description = "audiolib is a native Ada 2022 library for reading audio: it detects and inspects WAV, native FLAC and Ogg files, decodes uncompressed PCM, FLAC and Vorbis to planar samples, interleaves them for output, seeks to exact frames and decodes packets carried by other containers. It is read-only, executes no scripts, makes no network requests and binds no foreign codec."
+tags = ["audio", "codec", "flac", "vorbis", "wav", "decoder"]
+
+[[depends-on]]
+gnat_native = "=15.2.1"
+
+[gpr-externals]
+AUDIOLIB_LIBRARY_KIND = ["static", "static-pic", "relocatable"]
+AUDIOLIB_BUILD_MODE = ["validation", "release", "coverage"]
+
+[build-profiles]
+"*" = "development"
+
+# alr test builds the AUnit suite and runs it; a failing test makes the runner exit nonzero, which alr propagates.
+[[actions]]
+type = "test"
+command = ["alr", "--chdir=tests", "build"]
+
+[[actions]]
+type = "test"
+command = ["tests/bin/audiolib_tests"]

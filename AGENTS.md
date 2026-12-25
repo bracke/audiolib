@@ -1,0 +1,55 @@
+# Agent instructions — audiolib
+
+Native Ada 2022, read-only audio library. The normative specification is `docs/IMPLEMENTATION_PLAN.md`
+(§ numbers below refer to it); `docs/SPECIFICATION.md` records the decisions taken while implementing it,
+and `docs/FORMAT_SUPPORT.md` what is verified today.
+
+## Rules (§1.1, permanent)
+
+- Ada 2022 only, for the library, tools, test generators and fixtures written as code. No C/C++/Rust/Python/
+  shell programs or scripts are committed. Alire, GNAT tools, GPR and CI YAML files are allowed; CI steps
+  are single commands that run the Ada tools.
+- No third-party codec source, translations of existing implementations, bindings, platform decoders,
+  plugins or subprocesses. Codec behaviour comes from the normative specifications in `docs/STANDARDS.md`.
+- Correctness and security before speed. Never remove assertion, range, validity or overflow checks.
+- Public specs carry GNATdoc comments in the leading style (`@summary`, `@description`, `@param`, `@return`,
+  `@field`, `@enum`); zero GNATdoc and compiler warnings. Lines at most 120 characters.
+- Every failure is an `Audiolib.Status_Code` plus bounded diagnostics. Programming errors may raise; they are
+  never converted into apparent success. `docs/ERRORS.md` lists every status and diagnostic code.
+- Nothing is advertised in `Audiolib.Capabilities`, `docs/FORMAT_SUPPORT.md` or the README without passing
+  tests; `check_support` keeps the documentation equal to the capability table.
+- audiolib does not depend on videolib, and videolib's core does not depend on audiolib.
+
+## Layout
+
+| Path | Content |
+|---|---|
+| `src/` | library: public packages `Audiolib.*`, private implementation `Audiolib.Internal.*` |
+| `tests/` | crate `audiolib_tests`: AUnit suite; test packages are `Audiolib.Testing.*` |
+| `tests/src/shared/` | fixture generators (`Audiolib_Fixtures`), shared with the tools |
+| `tests/fixtures/` | `MANIFEST.md`: size, SHA-256 and licence of every generated fixture |
+| `tools/` | crate `audiolib_tools`: `check_all`, `generate_fixtures`, `check_fixtures`, `check_support`, `fuzz_audio`, `check_coverage` |
+| `public_api_smoke/` | external consumer using only public packages |
+| `examples/` | headless examples (`inspect_audio`) |
+| `docs/` | specification companions; `public_docs.gpr` drives GNATdoc |
+
+## Commands (alr 2.1.0, gnat_native 15.2.1)
+
+```sh
+alr build
+alr test                                        # builds tests/ and runs the suite; nonzero on failure
+alr --chdir=tests exec -- ./bin/audiolib_tests M1-03   # only routines whose name contains M1-03
+alr --chdir=public_api_smoke build && public_api_smoke/bin/public_api_smoke
+alr --chdir=examples build && examples/bin/inspect_audio --self-test
+alr --chdir=tools build
+alr --chdir=tools exec -- ./bin/check_all       # the gate; --release also fails on PENDING lanes
+alr --chdir=tools exec -- ./bin/generate_fixtures   # after changing a generator; update MANIFEST.md
+alr --chdir=tools exec -- ./bin/check_support --write  # after changing Audiolib.Capabilities
+```
+
+## Milestone acceptance
+
+Work milestone by milestone (§9). A milestone is complete only when each of its acceptance IDs (M<n>-<k>)
+is named by a passing test or `check_all` lane (`check_all` verifies the names), `docs/FORMAT_SUPPORT.md`
+and `docs/ROADMAP.md` state the status truthfully, and `check_all` passes. Add the milestone to `Completed`
+in `tools/src/check_all.adb` and remove it from the pending list.

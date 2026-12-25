@@ -1,0 +1,20 @@
+with AUnit.Test_Cases;
+with Audiolib.Testing.Test_Foundation;
+with Audiolib.Testing.Test_WAV;
+
+package body Audiolib.Testing.Suite is
+
+   procedure Add (Suite : AUnit.Test_Suites.Access_Test_Suite; Item : AUnit.Test_Cases.Test_Case_Access) is
+   begin
+      Suite.Add_Test (Item);
+   end Add;
+
+   function All_Tests return AUnit.Test_Suites.Access_Test_Suite is
+      Result : constant AUnit.Test_Suites.Access_Test_Suite := AUnit.Test_Suites.New_Suite;
+   begin
+      Add (Result, new Audiolib.Testing.Test_Foundation.Test);
+      Add (Result, new Audiolib.Testing.Test_WAV.Test);
+      return Result;
+   end All_Tests;
+
+end Audiolib.Testing.Suite;

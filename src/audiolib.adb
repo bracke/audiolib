@@ -1,0 +1,30 @@
+with Ada.Characters.Handling;
+
+package body Audiolib is
+
+   function Status_Image (Status : Status_Code) return String is
+     (Ada.Characters.Handling.To_Lower (Status_Code'Image (Status)));
+
+   function Container_Image (Kind : Container_Kind) return String is
+     (case Kind is
+         when Unknown_Container => "unknown",
+         when WAV               => "wav",
+         when FLAC_Stream       => "flac",
+         when Ogg               => "ogg",
+         when RF64              => "rf64",
+         when AIFF              => "aiff",
+         when MP3_Stream        => "mpeg-audio");
+
+   function Codec_Image (Codec : Codec_Id) return String is
+     (case Codec is
+         when Unknown_Codec => "unknown",
+         when PCM           => "pcm",
+         when FLAC          => "flac",
+         when Vorbis        => "vorbis",
+         when Opus          => "opus",
+         when Speex         => "speex",
+         when AAC           => "aac",
+         when MPEG_Audio    => "mpeg-audio",
+         when Other_Codec   => "other");
+
+end Audiolib;

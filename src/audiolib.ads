@@ -1,0 +1,121 @@
+with Ada.Streams;
+
+package Audiolib
+  with Preelaborate
+is
+
+   --  @summary
+   --  Common types of the audio library: bytes, counts, status codes, containers and codecs.
+   --  @description
+   --  audiolib reads, inspects, decodes and seeks audio: uncompressed PCM (WAV and packets), FLAC and Ogg
+   --  Vorbis. It is read-only, native Ada and binds no foreign codec. Every operation reports a Status_Code;
+   --  a failure carries bounded diagnostics (Audiolib.Diagnostics). Damaged input never raises an exception:
+   --  an exception is a programming error and is never turned into apparent success.
+
+   --  One byte of input.
+   subtype Byte is Ada.Streams.Stream_Element;
+
+   --  A sequence of bytes.
+   subtype Byte_Array is Ada.Streams.Stream_Element_Array;
+
+   --  An index into a Byte_Array.
+   subtype Byte_Offset is Ada.Streams.Stream_Element_Offset;
+
+   --  A size or a position in a source, in bytes.
+   type Byte_Count is range 0 .. 2 ** 63 - 1;
+
+   --  A number of sample frames (one sample of every channel), or a frame position.
+   type Frame_Count is range 0 .. 2 ** 63 - 1;
+
+   --  The outcome of an operation.
+   --  @enum Ok The operation succeeded.
+   --  @enum End_Of_Stream No more audio: the stream ended normally.
+   --  @enum Unknown_Format The input is not a recognised container.
+   --  @enum Unsupported_Container The container was recognised but is not supported.
+   --  @enum Unsupported_Codec The codec was recognised but is not supported.
+   --  @enum Unsupported_Feature A feature of a supported format outside the supported subset.
+   --  @enum Malformed The input violates its format.
+   --  @enum Truncated The input ends inside a structure.
+   --  @enum Integrity_Error A checksum or signature of the input does not match its content.
+   --  @enum Over_Limit The input exceeds a limit of the limit set.
+   --  @enum Out_Of_Memory An allocation failed.
+   --  @enum Io_Error The source could not be opened or read.
+   --  @enum Not_Seekable The stream cannot be positioned as requested.
+   --  @enum Invalid_Argument An argument is outside its documented range.
+   --  @enum Invalid_State The object is not in a state that allows the operation.
+   type Status_Code is
+     (Ok,
+      End_Of_Stream,
+      Unknown_Format,
+      Unsupported_Container,
+      Unsupported_Codec,
+      Unsupported_Feature,
+      Malformed,
+      Truncated,
+      Integrity_Error,
+      Over_Limit,
+      Out_Of_Memory,
+      Io_Error,
+      Not_Seekable,
+      Invalid_Argument,
+      Invalid_State);
+
+   --  The statuses that say the input uses something outside the supported subset.
+   subtype Unsupported_Status is Status_Code range Unsupported_Container .. Unsupported_Feature;
+
+   --  The statuses that say the input is damaged.
+   subtype Damage_Status is Status_Code range Malformed .. Integrity_Error;
+
+   --  The lower-case name of a status, as docs/ERRORS.md lists it.
+   --  @param Status The status.
+   --  @return Its name, such as "malformed".
+   function Status_Image (Status : Status_Code) return String;
+
+   --  The containers audiolib recognises.
+   --  @enum Unknown_Container Not recognised.
+   --  @enum WAV RIFF WAVE.
+   --  @enum FLAC_Stream A native FLAC stream ("fLaC").
+   --  @enum Ogg An Ogg bitstream.
+   --  @enum RF64 RF64 or BW64 (64-bit RIFF): recognised, not supported.
+   --  @enum AIFF AIFF or AIFF-C: recognised, not supported.
+   --  @enum MP3_Stream An MPEG audio stream or ID3-tagged file: recognised, not supported.
+   type Container_Kind is (Unknown_Container, WAV, FLAC_Stream, Ogg, RF64, AIFF, MP3_Stream);
+
+   --  The containers audiolib reads.
+   subtype Supported_Container is Container_Kind range WAV .. Ogg;
+
+   --  The codecs audiolib recognises.
+   --  @enum Unknown_Codec Not recognised.
+   --  @enum PCM Uncompressed linear PCM, integer or float.
+   --  @enum FLAC Free Lossless Audio Codec.
+   --  @enum Vorbis Vorbis I.
+   --  @enum Opus Opus: recognised, not supported.
+   --  @enum Speex Speex: recognised, not supported.
+   --  @enum AAC Advanced Audio Coding: recognised, not supported.
+   --  @enum MPEG_Audio MPEG-1/2 audio layers I to III: recognised, not supported.
+   --  @enum Other_Codec Another identified format (such as a compressed WAVE format tag).
+   type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, Speex, AAC, MPEG_Audio, Other_Codec);
+
+   --  The codecs audiolib decodes.
+   subtype Supported_Codec is Codec_Id range PCM .. Vorbis;
+
+   --  The lower-case name of a container.
+   --  @param Kind The container.
+   --  @return Its name, such as "wav".
+   function Container_Image (Kind : Container_Kind) return String;
+
+   --  The lower-case name of a codec.
+   --  @param Codec The codec.
+   --  @return Its name, such as "flac".
+   function Codec_Image (Codec : Codec_Id) return String;
+
+   --  The largest channel count any supported format can describe (Vorbis allows 255).
+   Max_Format_Channels : constant := 255;
+
+   --  A channel count.
+   subtype Channel_Count is Natural range 0 .. Max_Format_Channels;
+
+   --  A channel number, from 1.
+   subtype Channel_Index is Positive range 1 .. Max_Format_Channels;
+
+end Audiolib;

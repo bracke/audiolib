@@ -1,0 +1,95 @@
+package body Audiolib.Formats is
+
+   use type Byte;
+   use type Byte_Offset;
+
+   function Text (Prefix : Byte_Array; At_Byte : Natural; Length : Positive) return String is
+      Result : String (1 .. Length) := [others => ' '];
+   begin
+      for K in 1 .. Length loop
+         exit when At_Byte + K - 1 >= Prefix'Length;
+         Result (K) := Character'Val (Prefix (Prefix'First + Byte_Offset (At_Byte + K - 1)));
+      end loop;
+      return Result;
+   end Text;
+
+   --  Whether the four bytes at Prefix'First are a plausible MPEG audio frame header: the 11-bit sync, a
+   --  defined version and layer, a bit rate index other than 15 and a defined sample rate.
+   function MPEG_Header (Prefix : Byte_Array) return Boolean is
+   begin
+      if Prefix'Length < 4 then
+         return False;
+      end if;
+      declare
+         B1 : constant Byte := Prefix (Prefix'First + 1);
+         B2 : constant Byte := Prefix (Prefix'First + 2);
+      begin
+         return Prefix (Prefix'First) = 16#FF# and then B1 >= 16#E0#
+           and then (B1 / 8) mod 4 /= 1 and then (B1 / 2) mod 4 /= 0
+           and then B2 / 16 /= 15 and then (B2 / 4) mod 4 /= 3;
+      end;
+   end MPEG_Header;
+
+   function Detect (Prefix : Byte_Array) return Container_Kind is
+      Head : constant String := Text (Prefix, 0, 4);
+   begin
+      if Prefix'Length < 4 then
+         return Unknown_Container;
+      elsif Head = "fLaC" then
+         return FLAC_Stream;
+      elsif Head = "OggS" then
+         return Ogg;
+      elsif Prefix'Length >= 12 and then Head = "RIFF" and then Text (Prefix, 8, 4) = "WAVE" then
+         return WAV;
+      elsif Prefix'Length >= 12 and then Head in "RF64" | "BW64" and then Text (Prefix, 8, 4) = "WAVE" then
+         return RF64;
+      elsif Prefix'Length >= 12 and then Head = "FORM" and then Text (Prefix, 8, 4) in "AIFF" | "AIFC" then
+         return AIFF;
+      elsif Text (Prefix, 0, 3) = "ID3" or else MPEG_Header (Prefix) then
+         return MP3_Stream;
+      else
+         return Unknown_Container;
+      end if;
+   end Detect;
+
+   procedure Detect_Source
+     (Source : in out Sources.Source'Class;
+      Kind   : out Container_Kind;
+      Start  : out Byte_Count;
+      Status : out Status_Code)
+   is
+      Prefix : Byte_Array (0 .. Signature_Bytes - 1) := [others => 0];
+      Last   : Byte_Offset;
+   begin
+      Start := 0;
+      Source.Read_At (0, Prefix, Last, Status);
+      if Status /= Ok then
+         Kind := Unknown_Container;
+         return;
+      end if;
+      Kind := Detect (Prefix (0 .. Last));
+      --  An ID3v2 tag: a ten-byte header whose size is four 7-bit bytes, then an optional ten-byte footer.
+      if Kind = MP3_Stream and then Last >= 9 and then Text (Prefix, 0, 3) = "ID3"
+        and then (for all K in 6 .. 9 => Prefix (Byte_Offset (K)) < 16#80#)
+      then
+         declare
+            Size : constant Byte_Count :=
+              Byte_Count (Prefix (6)) * 2 ** 21 + Byte_Count (Prefix (7)) * 2 ** 14
+              + Byte_Count (Prefix (8)) * 2 ** 7 + Byte_Count (Prefix (9));
+            After : constant Byte_Count := 10 + Size + (if (Prefix (5) and 16#10#) /= 0 then 10 else 0);
+            Next  : Byte_Array (0 .. 3) := [others => 0];
+         begin
+            Source.Read_At (After, Next, Last, Status);
+            if Status /= Ok then
+               Kind := Unknown_Container;
+               return;
+            end if;
+            if Last = 3 and then Text (Next, 0, 4) = "fLaC" then
+               Kind := FLAC_Stream;
+               Start := After;
+            end if;
+         end;
+      end if;
+   end Detect_Source;
+
+end Audiolib.Formats;

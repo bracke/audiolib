@@ -1,0 +1,21 @@
+name = "public_api_smoke"
+description = "Public API smoke test for audiolib"
+version = "0.1.0-dev"
+executables = ["public_api_smoke"]
+project-files = ["public_api_smoke.gpr"]
+authors = ["Bent Bracke"]
+maintainers = ["Bent Bracke <bent@bracke.dk>"]
+maintainers-logins = ["bracke"]
+licenses = "MIT"
+
+[[depends-on]]
+gnat_native = "=15.2.1"
+
+[[depends-on]]
+audiolib = "*"
+
+[[pins]]
+audiolib = { path = ".." }
+
+[build-profiles]
+"*" = "development"

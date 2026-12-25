@@ -1,0 +1,62 @@
+# API
+
+The public packages and their contracts (plan §5). Every operation returns an `Audiolib.Status_Code`;
+diagnostics explain failures and warnings (`docs/ERRORS.md`). GNATdoc of the specs is the reference.
+
+## Reading a file
+
+```ada
+Reader : Audiolib.Readers.Reader;
+Buffer : Audiolib.Buffers.Buffer;
+Status : Audiolib.Status_Code;
+
+Reader.Open_File ("tone.wav", Status);            --  or Open_Memory, or Open with a caller source
+if Status = Audiolib.Ok then
+   Info := Reader.Description;                    --  container, codec, rate, channels, positions, tags
+   loop
+      Reader.Read (Buffer, 4_096, Status);        --  up to 4096 frames
+      exit when Status /= Audiolib.Ok;            --  End_Of_Stream at the end
+      Buffer.Interleave (Signed_16, Bytes (1 .. Buffer.Interleaved_Bytes (Signed_16)));  --  use Audiolib.Buffers
+   end loop;
+end if;
+Reader.Seek (48_000, Status);                     --  exact: the next Read starts at frame 48000
+```
+
+`Open` takes `Audiolib.Limits.Default` unless limits are given. `Description` is valid while the reader is
+open; `Position` is the next frame. `Diagnostics` describes the last operation only.
+
+## Sources
+
+`Sources.Source` is an interface: `Size_Known`, `Size` and `Read_At (Offset, Into, Last, Status)`. A read
+that returns fewer bytes than asked marks the end of data; `Io_Error` reports a failure. `Memory_Source`
+copies its data; `File_Source` reads a file through `Ada.Streams.Stream_IO`. The reader does not own a
+caller's source, which must outlive it.
+
+## Buffers and conversions
+
+A buffer holds planar samples of 1 to `Max_Channels` channels, either integers with `Bits` significant bits
+or IEEE doubles nominally in -1.0 .. 1.0. `Normalised_Sample` divides an integer exactly by 2**(Bits - 1).
+`Interleave` writes little-endian frames in one of the output layouts:
+
+| Layout | From integers | From floats |
+|---|---|---|
+| `Signed_16`, `Signed_24`, `Signed_32` | widening shifts left (exact); narrowing rounds to nearest, ties up, and clamps | scaled by 2**(n - 1), rounded with floor (x + 0.5), clamped to the range |
+| `Float_32` | exact division by 2**(Bits - 1), rounded to binary32 | rounded to binary32; only values beyond the binary32 range are clamped |
+
+## Packet decoding
+
+```ada
+Audiolib.Decoders.From_Container ("A_PCM/INT/LIT", Codec_Private, Rate, Channels, Bits, Config, Diags, Status);
+Decoder.Configure (Config, Status);
+Decoder.Decode (Packet, Buffer, Status);          --  one packet to one buffer
+Decoder.Reset;                                    --  after a seek
+```
+
+`From_Container` knows the Matroska, ISO BMFF/QuickTime and WAVEFORMATEX identifiers of
+`docs/FORMAT_SUPPORT.md`. Configuration bytes win over the container's numbers when they disagree
+(`config_mismatch` warning).
+
+## Capabilities
+
+`Capabilities.Container_Support`, `Binding_Support` and `Feature_Support` report `verified`, `planned` or
+`unsupported`; `docs/FORMAT_SUPPORT.md` is generated from them.

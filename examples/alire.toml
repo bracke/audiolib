@@ -1,0 +1,21 @@
+name = "audiolib_examples"
+description = "Headless examples for audiolib"
+version = "0.1.0-dev"
+executables = ["inspect_audio"]
+project-files = ["audiolib_examples.gpr"]
+authors = ["Bent Bracke"]
+maintainers = ["Bent Bracke <bent@bracke.dk>"]
+maintainers-logins = ["bracke"]
+licenses = "MIT"
+
+[[depends-on]]
+gnat_native = "=15.2.1"
+
+[[depends-on]]
+audiolib = "*"
+
+[[pins]]
+audiolib = { path = ".." }
+
+[build-profiles]
+"*" = "development"

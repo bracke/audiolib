@@ -1,0 +1,23 @@
+# Dependencies
+
+Reviewed on 2026-12-25 for the 0.1.0-dev foundation. During development the owner's crates are pinned by
+path to sibling checkouts; the revisions below are the reviewed ones. Publication needs released versions
+or pinned Git revisions in place of the path pins.
+
+## Runtime closure (from `alr show --tree`)
+
+| Crate | Version | Reviewed revision | Licence | Used for | Review |
+|---|---|---|---|---|---|
+| `gnat_native` | =15.2.1 | Alire toolchain | GPL-3.0 with GCC runtime exception | compiler, Ada runtime, `GNAT.SHA256` in the tools, `GNAT.MD5` from M2 | toolchain |
+
+The library has no other dependency. It contains no foreign source and imports no foreign symbol.
+
+## Development only
+
+| Crate | Version | Reviewed revision | Licence | Used for |
+|---|---|---|---|---|
+| `aunit` | ^26.0.0 | Alire index | GPL-3.0 with GCC runtime exception | test framework (`tests/`) |
+| `project_tools` | 0.1.0 | e10adc26e2ef1ece624a9341f837e29567a21b72 | MIT | gate helpers: processes, files, gcov parsing (`tools/`) |
+
+`gnatdoc` and `gcov` come with the toolchain. FFmpeg is used only by the offline Vorbis oracle tool of M3
+(plan §8.2), never by the gate or the library.

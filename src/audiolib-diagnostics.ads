@@ -1,0 +1,171 @@
+package Audiolib.Diagnostics
+  with Preelaborate
+is
+
+   --  @summary
+   --  Bounded diagnostics with stable machine-readable codes.
+   --  @description
+   --  A diagnostic says what was found, where, and how serious it is. Its Code is stable across releases and
+   --  documented in docs/ERRORS.md; consumers localise from the code. A Diagnostic_List holds at most
+   --  Max_Diagnostics entries and counts the ones it had to drop, so hostile input cannot grow it. Details are
+   --  bounded text written by the library; no raw input bytes or unbounded metadata are copied into one.
+
+   --  How serious a diagnostic is.
+   --  @enum Information A note that does not change the result.
+   --  @enum Warning Something unusual was tolerated as the format allows.
+   --  @enum Error The operation failed for this reason.
+   type Severity_Level is (Information, Warning, Error);
+
+   --  Stable diagnostic codes. docs/ERRORS.md lists every code with its meaning.
+   --  @enum No_Diagnostic No condition (the default value of a record).
+   --  @enum Generic_Malformed The input violates its format in a way no specific code describes.
+   --  @enum Generic_Truncated The input ends inside a structure.
+   --  @enum Generic_Unsupported A feature outside the supported subset.
+   --  @enum Generic_Limit A bound of the limit set was exceeded.
+   --  @enum Out_Of_Memory_Condition An allocation failed.
+   --  @enum Invalid_Utf8_Replaced Invalid UTF-8 in a text field was replaced by U+FFFD (warning).
+   --  @enum Field_Truncated A tag was cut at Max_Tag_Bytes (warning).
+   --  @enum Tag_Limit More tags than Max_Tags, or more tag bytes than Max_Metadata_Bytes; the rest were skipped
+   --  (warning).
+   --  @enum Source_Open_Failed The file could not be opened.
+   --  @enum Source_Read_Failed The source reported a read error.
+   --  @enum Source_Short_Read Fewer bytes than required were available.
+   --  @enum Source_Too_Large The source is larger than Max_Input_Bytes.
+   --  @enum Detect_Need_More Too few bytes to decide the format.
+   --  @enum Detect_Recognised_Unsupported The container was recognised but is not supported.
+   --  @enum Wav_Bad_Chunk A RIFF chunk header is invalid.
+   --  @enum Wav_Chunk_Overflow A chunk extends beyond the RIFF form or the source.
+   --  @enum Wav_Missing_Format No "fmt " chunk.
+   --  @enum Wav_Missing_Data No "data" chunk.
+   --  @enum Wav_Duplicate_Chunk A second "fmt " or "data" chunk (the first is used; warning).
+   --  @enum Wav_Bad_Format The format chunk is inconsistent (block align, byte rate, sizes, valid bits).
+   --  @enum Wav_Unsupported_Format A format tag or subformat outside the supported subset.
+   --  @enum Wav_Partial_Frame The data chunk ends with a partial frame, which is ignored (warning).
+   --  @enum Wav_Size_Mismatch The RIFF size disagrees with the source; the smaller is used (warning).
+   --  @enum Pcm_Bad_Layout A PCM layout (bits, container size, encoding) is invalid.
+   --  @enum Pcm_Partial_Frame A PCM packet is not a whole number of frames.
+   --  @enum Pcm_Padding_Not_Zero The padding bits below the valid bits of a sample are not zero; they were
+   --  dropped (warning).
+   --  @enum Pcm_Non_Finite A float sample is a NaN or an infinity; it was replaced by 0.0 (warning).
+   --  @enum Config_Unknown_Identifier A container codec identifier without a mapping.
+   --  @enum Config_Bad_Private Codec configuration bytes are invalid.
+   --  @enum Config_Mismatch The configuration contradicts the container description.
+   --  @enum Seek_Out_Of_Range A seek target beyond the end of the stream.
+   type Diagnostic_Code is
+     (No_Diagnostic,
+      --  General.
+      Generic_Malformed, Generic_Truncated, Generic_Unsupported, Generic_Limit, Out_Of_Memory_Condition,
+      Invalid_Utf8_Replaced, Field_Truncated, Tag_Limit,
+      --  Sources.
+      Source_Open_Failed, Source_Read_Failed, Source_Short_Read, Source_Too_Large,
+      --  Detection.
+      Detect_Need_More, Detect_Recognised_Unsupported,
+      --  WAV.
+      Wav_Bad_Chunk, Wav_Chunk_Overflow, Wav_Missing_Format, Wav_Missing_Data, Wav_Duplicate_Chunk,
+      Wav_Bad_Format, Wav_Unsupported_Format, Wav_Partial_Frame, Wav_Size_Mismatch,
+      --  PCM.
+      Pcm_Bad_Layout, Pcm_Partial_Frame, Pcm_Padding_Not_Zero, Pcm_Non_Finite,
+      --  Configuration.
+      Config_Unknown_Identifier, Config_Bad_Private, Config_Mismatch,
+      --  Seeking.
+      Seek_Out_Of_Range);
+
+   --  The longest detail text, in bytes.
+   Max_Detail : constant := 160;
+
+   --  A bounded detail length.
+   subtype Detail_Length is Natural range 0 .. Max_Detail;
+
+   --  One diagnostic.
+   --  @field Code The stable code.
+   --  @field Severity How serious it is.
+   --  @field Offset_Known Whether Offset is a source offset.
+   --  @field Offset The source byte offset when Offset_Known.
+   --  @field Frame_Known Whether Frame is meaningful.
+   --  @field Frame A sample frame position when Frame_Known.
+   --  @field Length The number of valid bytes of Detail.
+   --  @field Detail Library-written context (chunk names, expected values).
+   type Diagnostic is record
+      Code         : Diagnostic_Code := No_Diagnostic;
+      Severity     : Severity_Level := Information;
+      Offset_Known : Boolean := False;
+      Offset       : Byte_Count := 0;
+      Frame_Known  : Boolean := False;
+      Frame        : Frame_Count := 0;
+      Length       : Detail_Length := 0;
+      Detail       : String (1 .. Max_Detail) := [others => ' '];
+   end record;
+
+   --  The detail text of a diagnostic.
+   --  @param Item The diagnostic.
+   --  @return Its detail.
+   function Detail_Text (Item : Diagnostic) return String is (Item.Detail (1 .. Item.Length));
+
+   --  A diagnostic with a detail truncated to Max_Detail bytes at a UTF-8 boundary.
+   --  @param Code The code.
+   --  @param Severity The severity.
+   --  @param Detail The detail text (library-written).
+   --  @param Offset The source offset, or negative for none.
+   --  @param Frame The frame position, or negative for none.
+   --  @return The diagnostic.
+   function Make
+     (Code     : Diagnostic_Code;
+      Severity : Severity_Level := Error;
+      Detail   : String := "";
+      Offset   : Long_Long_Integer := -1;
+      Frame    : Long_Long_Integer := -1) return Diagnostic;
+
+   --  The most diagnostics a list keeps.
+   Max_Diagnostics : constant := 32;
+
+   --  A position in a list.
+   subtype Diagnostic_Index is Positive range 1 .. Max_Diagnostics;
+
+   --  The kept diagnostics.
+   type Diagnostic_Array is array (Diagnostic_Index) of Diagnostic;
+
+   --  A bounded list of diagnostics.
+   --  @field Count The number of kept diagnostics.
+   --  @field Dropped How many were added after the list was full.
+   --  @field Items The kept diagnostics, Items (1 .. Count).
+   type Diagnostic_List is record
+      Count   : Natural range 0 .. Max_Diagnostics := 0;
+      Dropped : Natural := 0;
+      Items   : Diagnostic_Array;
+   end record;
+
+   --  An empty list.
+   Empty : constant Diagnostic_List := (Count => 0, Dropped => 0, Items => <>);
+
+   --  Add a diagnostic, or count it as dropped when the list is full.
+   --  @param List The list.
+   --  @param Item The diagnostic.
+   procedure Add (List : in out Diagnostic_List; Item : Diagnostic);
+
+   --  Add a diagnostic built by Make.
+   --  @param List The list.
+   --  @param Code The code.
+   --  @param Severity The severity.
+   --  @param Detail The detail text.
+   --  @param Offset The source offset, or negative for none.
+   --  @param Frame The frame position, or negative for none.
+   procedure Add
+     (List     : in out Diagnostic_List;
+      Code     : Diagnostic_Code;
+      Severity : Severity_Level := Error;
+      Detail   : String := "";
+      Offset   : Long_Long_Integer := -1;
+      Frame    : Long_Long_Integer := -1);
+
+   --  Whether the list holds a diagnostic with Code.
+   --  @param List The list.
+   --  @param Code The code.
+   --  @return True when one of the kept diagnostics has the code.
+   function Contains (List : Diagnostic_List; Code : Diagnostic_Code) return Boolean;
+
+   --  The lower-case name of a code, as docs/ERRORS.md lists it.
+   --  @param Code The code.
+   --  @return Its name, such as "wav_bad_chunk".
+   function Code_Image (Code : Diagnostic_Code) return String;
+
+end Audiolib.Diagnostics;

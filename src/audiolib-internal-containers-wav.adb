@@ -1,0 +1,473 @@
+with Audiolib.Internal.PCM;
+with Audiolib.Internal.Reads;
+with Audiolib.Internal.Text;
+
+package body Audiolib.Internal.Containers.WAV is
+
+   use type Byte_Offset;
+   use type Byte_Array;
+
+   use Interfaces;
+   use Audiolib.Internal.Reads;
+   use type Audiolib.PCM_Layouts.Encoding;
+   use type Descriptions.Sample_Kind;
+
+   package D renames Audiolib.Diagnostics;
+
+   --  The most chunks one file may have; a longer list is treated as damage.
+   Max_Chunks : constant := 65_536;
+
+   --  The longest "fmt " chunk read; the bytes past it carry no field audiolib uses.
+   Max_Format_Bytes : constant := 256;
+
+   --  The tail shared by the KSDATAFORMAT subformat GUIDs of WAVE format tags (bytes 4 .. 15).
+   GUID_Tail : constant Byte_Array (0 .. 11) :=
+     [16#00#, 16#00#, 16#10#, 16#00#, 16#80#, 16#00#, 16#00#, 16#AA#, 16#00#, 16#38#, 16#9B#, 16#71#];
+
+   function Codec_Of_Tag (Tag : Natural) return Codec_Id is
+     (case Tag is
+         when 16#0001# | 16#0003# => Audiolib.PCM,
+         when 16#0050# | 16#0055# => MPEG_Audio,
+         when 16#00FF# | 16#1600# | 16#1610# | 16#4143# => AAC,
+         when 16#674F# | 16#6750# | 16#6751# | 16#676F# | 16#6770# | 16#6771# => Vorbis,
+         when 16#F1AC# => FLAC,
+         when 16#704F# | 16#7050# => Opus,
+         when 16#A109# => Speex,
+         when others => Other_Codec);
+
+   procedure Parse_Format
+     (Data   : Byte_Array;
+      Bounds : Limits.Limits;
+      Result : out Format_Info;
+      Diags  : in out Diagnostics.Diagnostic_List;
+      Status : out Status_Code;
+      Offset : Long_Long_Integer := -1)
+   is
+      procedure Fail (Code : D.Diagnostic_Code; With_Status : Status_Code; Detail : String) is
+      begin
+         D.Add (Diags, Code, D.Error, Detail, Offset);
+         Status := With_Status;
+      end Fail;
+
+      Tag       : Natural;
+      Channels  : Natural;
+      Rate      : Unsigned_32;
+      Byte_Rate : Unsigned_32;
+      Align     : Natural;
+      Bits      : Natural;
+      Valid     : Natural;
+      Sub_Tag   : Natural;
+   begin
+      Result := (others => <>);
+      if Data'Length < 16 then
+         Fail (D.Wav_Bad_Format, Malformed, "the format is shorter than 16 bytes");
+         return;
+      end if;
+      Tag := Natural (U16_LE (Data, 0));
+      Channels := Natural (U16_LE (Data, 2));
+      Rate := U32_LE (Data, 4);
+      Byte_Rate := U32_LE (Data, 8);
+      Align := Natural (U16_LE (Data, 12));
+      Bits := Natural (U16_LE (Data, 14));
+      Sub_Tag := Tag;
+      Valid := Bits;
+      Result.Format_Tag := Tag;
+      if Tag = 16#FFFE# then
+         if Data'Length < 40 or else Natural (U16_LE (Data, 16)) < 22 then
+            Fail (D.Wav_Bad_Format, Malformed, "an extensible format shorter than 40 bytes");
+            return;
+         end if;
+         Valid := Natural (U16_LE (Data, 18));
+         Result.Mask_Known := True;
+         Result.Mask := U32_LE (Data, 20);
+         if U32_LE (Data, 24) > 16#FFFF#
+           or else Data (Data'First + 28 .. Data'First + 39) /= GUID_Tail
+         then
+            Result.Codec := Other_Codec;
+            Fail (D.Wav_Unsupported_Format, Unsupported_Codec, "an extensible subformat other than a WAVE tag");
+            return;
+         end if;
+         Sub_Tag := Natural (U32_LE (Data, 24));
+         if Valid = 0 then
+            Valid := Bits;
+         end if;
+      end if;
+      Result.Codec := Codec_Of_Tag (Sub_Tag);
+      Result.Channels := Channel_Count (Natural'Min (Channels, Max_Format_Channels));
+      Result.Sample_Rate := (if Rate > Unsigned_32 (Natural'Last) then Natural'Last else Natural (Rate));
+      Result.Block_Align := Align;
+      if Sub_Tag not in 16#0001# | 16#0003# then
+         Fail (D.Wav_Unsupported_Format, Unsupported_Codec,
+               "format tag" & Sub_Tag'Image & " (" & Codec_Image (Result.Codec) & ")");
+         return;
+      end if;
+      if Channels = 0 then
+         Fail (D.Wav_Bad_Format, Malformed, "zero channels");
+         return;
+      elsif Channels > Bounds.Max_Channels then
+         Fail (D.Generic_Limit, Over_Limit, Channels'Image & " channels exceed Max_Channels");
+         return;
+      elsif Rate = 0 then
+         Fail (D.Wav_Bad_Format, Malformed, "a sample rate of zero");
+         return;
+      elsif Rate > Unsigned_32 (Bounds.Max_Sample_Rate) then
+         Fail (D.Generic_Limit, Over_Limit, "the sample rate exceeds Max_Sample_Rate");
+         return;
+      end if;
+      if Sub_Tag = 16#0003# then
+         if Bits not in 32 | 64 then
+            Fail (D.Wav_Unsupported_Format, Unsupported_Feature, Bits'Image & "-bit float samples");
+            return;
+         elsif Valid /= Bits then
+            Fail (D.Wav_Bad_Format, Malformed, "float samples with fewer valid bits than stored");
+            return;
+         end if;
+         Result.Layout := (Kind => Audiolib.PCM_Layouts.IEEE_Float, Container_Bits => Bits, Valid_Bits => Bits,
+                           Order => Audiolib.PCM_Layouts.Little_Endian);
+      else
+         declare
+            Container : constant Natural := (if Tag = 16#FFFE# then Bits else (Bits + 7) / 8 * 8);
+         begin
+            if Bits = 0 or else Valid = 0 then
+               Fail (D.Wav_Bad_Format, Malformed, "zero bits per sample");
+               return;
+            elsif Container > 32 or else Container mod 8 /= 0 then
+               Fail (D.Wav_Unsupported_Format, Unsupported_Feature, Bits'Image & "-bit integer containers");
+               return;
+            elsif Valid > Container then
+               Fail (D.Wav_Bad_Format, Malformed, "more valid bits than stored bits");
+               return;
+            end if;
+            Result.Layout :=
+              (Kind           => (if Container = 8 then Audiolib.PCM_Layouts.Unsigned_Integer
+                                  else Audiolib.PCM_Layouts.Signed_Integer),
+               Container_Bits => Container,
+               Valid_Bits     => Valid,
+               Order          => Audiolib.PCM_Layouts.Little_Endian);
+         end;
+      end if;
+      if Align /= Channels * Audiolib.PCM_Layouts.Sample_Bytes (Result.Layout) then
+         Fail (D.Wav_Bad_Format, Malformed, "block align" & Align'Image & " is not channels times sample bytes");
+         return;
+      end if;
+      if Unsigned_64 (Byte_Rate) /= Unsigned_64 (Rate) * Unsigned_64 (Align) then
+         D.Add (Diags, D.Wav_Bad_Format, D.Warning, "the byte rate is not the sample rate times block align",
+                Offset);
+      end if;
+      Status := Ok;
+   end Parse_Format;
+
+   --  The tag name of a LIST INFO identifier.
+   function Info_Name (Id : String) return String is
+     (if Id = "INAM" then "TITLE"
+      elsif Id = "IART" then "ARTIST"
+      elsif Id = "IPRD" then "ALBUM"
+      elsif Id = "ICMT" then "COMMENT"
+      elsif Id = "ICRD" then "DATE"
+      elsif Id = "IGNR" then "GENRE"
+      elsif Id = "ITRK" or else Id = "IPRT" then "TRACKNUMBER"
+      elsif Id = "ISFT" then "ENCODER"
+      elsif Id = "ICOP" then "COPYRIGHT"
+      elsif Id = "IENG" then "ENGINEER"
+      elsif Id = "ISBJ" then "SUBJECT"
+      elsif Id = "IKEY" then "KEYWORDS"
+      else Id);
+
+   function Printable (Id : String) return Boolean is
+     (for all C of Id => C in ' ' .. '~');
+
+   overriding procedure Open
+     (Item   : in out WAV_Reader;
+      Source : not null Sources.Source_Access;
+      Bounds : Limits.Limits;
+      Info   : out Descriptions.Description;
+      Diags  : in out Diagnostics.Diagnostic_List;
+      Status : out Status_Code)
+   is
+      Header     : Byte_Array (0 .. 11);
+      Got        : Natural;
+      Riff_End   : Byte_Count;
+      Pos        : Byte_Count := 12;
+      Have_Fmt   : Boolean := False;
+      Have_Data  : Boolean := False;
+      Data_Size  : Byte_Count := 0;
+      Chunks     : Natural := 0;
+      Tag_Bytes  : Natural := 0;
+      Tag_Full   : Boolean := False;
+      Format_Status : Status_Code := Ok;
+
+      procedure Add_Tag (Name : String; Raw : Byte_Array; Full_Length : Natural) is
+         Changed, Cut : Boolean;
+         Value : constant String := Text.Sanitise (Raw, Bounds.Max_Tag_Bytes, Changed, Cut);
+      begin
+         if Tag_Full then
+            return;
+         end if;
+         if Natural (Info.Tags.Length) >= Bounds.Max_Tags
+           or else Tag_Bytes + Value'Length > Bounds.Max_Metadata_Bytes
+         then
+            D.Add (Diags, D.Tag_Limit, D.Warning, "further INFO tags were skipped");
+            Tag_Full := True;
+            return;
+         end if;
+         if Changed then
+            D.Add (Diags, D.Invalid_Utf8_Replaced, D.Warning, "INFO " & Name);
+         end if;
+         if Cut or else Full_Length > Raw'Length then
+            D.Add (Diags, D.Field_Truncated, D.Warning, "INFO " & Name);
+         end if;
+         Info.Tags.Append (Descriptions.Make_Tag (Name, Value));
+         Tag_Bytes := Tag_Bytes + Value'Length;
+      end Add_Tag;
+
+      procedure Read_Info (First, Last : Byte_Count) is
+         At_Byte : Byte_Count := First;
+         Sub     : Byte_Array (0 .. 7);
+         Read_Status : Status_Code;
+      begin
+         while At_Byte + 8 <= Last and then not Tag_Full loop
+            Read_Exact (Source.all, At_Byte, Sub, Got, Diags, Read_Status);
+            exit when Read_Status /= Ok;
+            declare
+               Id   : constant String := Four_CC (Sub, 0);
+               Size : constant Byte_Count := Byte_Count (U32_LE (Sub, 4));
+            begin
+               exit when not Printable (Id) or else At_Byte + 8 + Size > Last;
+               declare
+                  Raw : Byte_Array (0 .. Byte_Offset (Byte_Count'Min (Size, Byte_Count (Bounds.Max_Tag_Bytes))) - 1);
+               begin
+                  Read_Exact (Source.all, At_Byte + 8, Raw, Got, Diags, Read_Status);
+                  exit when Read_Status /= Ok;
+                  Add_Tag (Info_Name (Id), Raw, Natural (Byte_Count'Min (Size, Byte_Count (Natural'Last))));
+               end;
+               At_Byte := At_Byte + 8 + Size + Size mod 2;
+            end;
+         end loop;
+      end Read_Info;
+   begin
+      Info := (others => <>);
+      Info.Container := Audiolib.WAV;
+      Item.Source := Source;
+      Read_Exact (Source.all, 0, Header, Got, Diags, Status);
+      if Status /= Ok then
+         return;
+      end if;
+      if Four_CC (Header, 0) in "RF64" | "BW64" then
+         D.Add (Diags, D.Detect_Recognised_Unsupported, D.Error, "RF64 and BW64 are not supported");
+         Status := Unsupported_Container;
+         return;
+      elsif Four_CC (Header, 0) /= "RIFF" or else Four_CC (Header, 8) /= "WAVE" then
+         D.Add (Diags, D.Wav_Bad_Chunk, D.Error, "not a RIFF WAVE file", 0);
+         Status := Malformed;
+         return;
+      end if;
+      Riff_End := 8 + Byte_Count (U32_LE (Header, 4));
+      if Source.Size_Known and then Riff_End > Source.Size then
+         D.Add (Diags, D.Wav_Size_Mismatch, D.Warning, "the RIFF size exceeds the source");
+         Riff_End := Source.Size;
+      end if;
+      if Source.Size_Known and then Source.Size > Bounds.Max_Input_Bytes then
+         D.Add (Diags, D.Source_Too_Large, D.Error, "the source exceeds Max_Input_Bytes");
+         Status := Over_Limit;
+         return;
+      end if;
+      while Pos + 8 <= Riff_End loop
+         Chunks := Chunks + 1;
+         if Chunks > Max_Chunks then
+            if Have_Fmt and then Have_Data then
+               D.Add (Diags, D.Generic_Limit, D.Warning, "chunks after the first 65536 were ignored");
+               exit;
+            end if;
+            D.Add (Diags, D.Generic_Limit, D.Error, "more than 65536 chunks");
+            Status := Over_Limit;
+            return;
+         end if;
+         declare
+            Chunk : Byte_Array (0 .. 7);
+            Id    : String (1 .. 4);
+            Size  : Byte_Count;
+         begin
+            Read_Exact (Source.all, Pos, Chunk, Got, Diags, Status);
+            if Status /= Ok then
+               return;
+            end if;
+            Id := Four_CC (Chunk, 0);
+            Size := Byte_Count (U32_LE (Chunk, 4));
+            if not Printable (Id) then
+               if Have_Fmt and then Have_Data then
+                  D.Add (Diags, D.Wav_Bad_Chunk, D.Warning, "an invalid chunk identifier ended the file",
+                         Long_Long_Integer (Pos));
+                  exit;
+               end if;
+               D.Add (Diags, D.Wav_Bad_Chunk, D.Error, "an invalid chunk identifier", Long_Long_Integer (Pos));
+               Status := Malformed;
+               return;
+            end if;
+            if Pos + 8 + Size > Riff_End then
+               if Id = "data" and then not Have_Data then
+                  D.Add (Diags, D.Wav_Chunk_Overflow, D.Warning, "the data chunk was cut at the end of the file",
+                         Long_Long_Integer (Pos));
+                  Size := Riff_End - Pos - 8;
+               elsif Have_Fmt and then Have_Data then
+                  D.Add (Diags, D.Wav_Chunk_Overflow, D.Warning, "chunk " & Id & " extends beyond the file",
+                         Long_Long_Integer (Pos));
+                  exit;
+               else
+                  D.Add (Diags, D.Wav_Chunk_Overflow, D.Error, "chunk " & Id & " extends beyond the file",
+                         Long_Long_Integer (Pos));
+                  Status := Malformed;
+                  return;
+               end if;
+            end if;
+            if Id = "fmt " then
+               if Have_Fmt then
+                  D.Add (Diags, D.Wav_Duplicate_Chunk, D.Warning, "a second fmt chunk", Long_Long_Integer (Pos));
+               else
+                  Have_Fmt := True;
+                  declare
+                     Body_Bytes : Byte_Array (0 .. Byte_Offset (Byte_Count'Min (Size, Max_Format_Bytes)) - 1);
+                  begin
+                     Read_Exact (Source.all, Pos + 8, Body_Bytes, Got, Diags, Status);
+                     if Status /= Ok then
+                        return;
+                     end if;
+                     Parse_Format (Body_Bytes, Bounds, Item.Format, Diags, Format_Status, Long_Long_Integer (Pos));
+                     if Format_Status in Malformed | Over_Limit then
+                        Status := Format_Status;
+                        return;
+                     end if;
+                  end;
+               end if;
+            elsif Id = "data" then
+               if Have_Data then
+                  D.Add (Diags, D.Wav_Duplicate_Chunk, D.Warning, "a second data chunk", Long_Long_Integer (Pos));
+               else
+                  Have_Data := True;
+                  Item.Data_Start := Pos + 8;
+                  Data_Size := Size;
+               end if;
+            elsif Id = "LIST" and then Size >= 4 then
+               declare
+                  List_Type : Byte_Array (0 .. 3);
+               begin
+                  Read_Exact (Source.all, Pos + 8, List_Type, Got, Diags, Status);
+                  if Status /= Ok then
+                     return;
+                  end if;
+                  if Four_CC (List_Type, 0) = "INFO" then
+                     Read_Info (Pos + 12, Pos + 8 + Size);
+                  end if;
+               end;
+            end if;
+            Pos := Pos + 8 + Size + Size mod 2;
+         end;
+      end loop;
+      if not Have_Fmt then
+         D.Add (Diags, D.Wav_Missing_Format, D.Error, "no fmt chunk");
+         Status := Malformed;
+         return;
+      elsif not Have_Data then
+         D.Add (Diags, D.Wav_Missing_Data, D.Error, "no data chunk");
+         Status := Malformed;
+         return;
+      end if;
+      Info.Codec := Item.Format.Codec;
+      Info.Sample_Rate := Item.Format.Sample_Rate;
+      Info.Channels := Item.Format.Channels;
+      if Format_Status /= Ok then
+         Status := Format_Status;
+         return;
+      end if;
+      Item.Frame_Bytes := Item.Format.Block_Align;
+      if Item.Frame_Bytes > Bounds.Max_Packet_Bytes then
+         D.Add (Diags, D.Generic_Limit, D.Error, "one frame exceeds Max_Packet_Bytes");
+         Status := Over_Limit;
+         return;
+      end if;
+      Item.Max_Block := Positive'Min (Bounds.Max_Block_Frames, Bounds.Max_Packet_Bytes / Item.Frame_Bytes);
+      Item.Total := Frame_Count (Data_Size / Byte_Count (Item.Frame_Bytes));
+      if Data_Size mod Byte_Count (Item.Frame_Bytes) /= 0 then
+         D.Add (Diags, D.Wav_Partial_Frame, D.Warning, "the data chunk ends with a partial frame");
+      end if;
+      Item.Next := 0;
+      Info.Kind := (if Item.Format.Layout.Kind = Audiolib.PCM_Layouts.IEEE_Float then Descriptions.Float_Samples
+                    else Descriptions.Integer_Samples);
+      Info.Bits_Per_Sample := Item.Format.Layout.Valid_Bits;
+      Info.Channel_Mask_Known := Item.Format.Mask_Known;
+      Info.Channel_Mask := Item.Format.Mask;
+      Info.Positions := (if Item.Format.Mask_Known
+                         then Descriptions.Positions_Of_Mask (Item.Format.Mask, Info.Channels)
+                         else Descriptions.Default_Positions (Info.Channels));
+      Info.Total_Known := True;
+      Info.Total_Frames := Item.Total;
+      Info.Seekable := True;
+      Status := Ok;
+   end Open;
+
+   overriding procedure Read
+     (Item       : in out WAV_Reader;
+      Into       : in out Buffers.Buffer;
+      Max_Frames : Positive;
+      Diags      : in out Diagnostics.Diagnostic_List;
+      Status     : out Status_Code)
+   is
+      Kind : constant Descriptions.Sample_Kind :=
+        (if Item.Format.Layout.Kind = Audiolib.PCM_Layouts.IEEE_Float then Descriptions.Float_Samples
+         else Descriptions.Integer_Samples);
+      Count : constant Natural :=
+        Natural (Frame_Count'Min (Frame_Count (Natural'Min (Max_Frames, Item.Max_Block)), Item.Total - Item.Next));
+   begin
+      Into.Prepare (Item.Format.Channels, Count, Kind, Item.Format.Layout.Valid_Bits, Status);
+      if Status /= Ok then
+         return;
+      end if;
+      if Count = 0 then
+         Status := End_Of_Stream;
+         return;
+      end if;
+      declare
+         Data : Byte_Array (0 .. Byte_Offset (Count * Item.Frame_Bytes) - 1);
+         Got  : Natural;
+         Read_Status : Status_Code;
+      begin
+         Read_Exact (Item.Source.all, Item.Data_Start + Byte_Count (Item.Next) * Byte_Count (Item.Frame_Bytes),
+                     Data, Got, Diags, Read_Status);
+         if Read_Status = Io_Error then
+            Status := Io_Error;
+            return;
+         end if;
+         declare
+            Whole : constant Natural := Got / Item.Frame_Bytes;
+         begin
+            if Whole = 0 then
+               Status := Truncated;
+               return;
+            end if;
+            Internal.PCM.Decode (Item.Format.Layout, Item.Format.Channels,
+                                 Data (0 .. Byte_Offset (Whole * Item.Frame_Bytes) - 1), Into, 0, Diags);
+            Into.Set_Frames (Whole);
+            Item.Next := Item.Next + Frame_Count (Whole);
+            Status := Ok;
+         end;
+      end;
+   end Read;
+
+   overriding procedure Seek
+     (Item   : in out WAV_Reader;
+      Frame  : Frame_Count;
+      Diags  : in out Diagnostics.Diagnostic_List;
+      Status : out Status_Code) is
+   begin
+      if Frame > Item.Total then
+         D.Add (Diags, D.Seek_Out_Of_Range, D.Error, "the target is beyond the end",
+                Frame => Long_Long_Integer (Frame));
+         Status := Invalid_Argument;
+         return;
+      end if;
+      Item.Next := Frame;
+      Status := Ok;
+   end Seek;
+
+   overriding function Position (Item : WAV_Reader) return Frame_Count is (Item.Next);
+
+end Audiolib.Internal.Containers.WAV;

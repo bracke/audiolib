@@ -1,0 +1,126 @@
+with Ada.Containers.Indefinite_Holders;
+with Ada.Streams;
+with Audiolib.Buffers;
+with Audiolib.Descriptions;
+with Audiolib.Diagnostics;
+with Audiolib.Limits;
+with Audiolib.PCM_Layouts;
+private with Ada.Finalization;
+private with Audiolib.Internal.Codecs;
+
+package Audiolib.Decoders is
+
+   --  @summary
+   --  Packet-level decoding of audio carried by other containers (Matroska, WebM, MP4, QuickTime, AVI).
+   --  @description
+   --  A demultiplexer such as videolib delivers an audio track as packets with a codec identifier and
+   --  configuration bytes. From_Container turns those into a Configuration; a Decoder configured with it
+   --  turns each packet into a buffer of decoded frames. Reset forgets the decoder's history after a seek.
+   --
+   --  Identifiers (Identifier is compared exactly):
+   --  Matroska: A_PCM/INT/LIT, A_PCM/INT/BIG (8 bits unsigned, otherwise signed), A_PCM/FLOAT/IEEE (Bits 32
+   --  or 64), A_MS/ACM (Private_Data is a WAVEFORMATEX).
+   --  ISO BMFF and QuickTime sample entries: sowt (signed little-endian, 16 bits unless Bits says 8, 24 or
+   --  32), twos (signed big-endian, 8 or 16 bits), raw (with its trailing space: 8-bit unsigned), in24,
+   --  in32, fl32, fl64 (big-endian unless Private_Data is an "enda" payload whose 16-bit value is 1), lpcm
+   --  (Private_Data is the 32-bit big-endian formatSpecificFlags of the version 2 sound description and Bits
+   --  its constBitsPerChannel), ipcm and fpcm (Private_Data is the pcmC box payload).
+   --  WAVEFORMATEX: Private_Data is a complete WAVEFORMATEX or WAVEFORMATEXTENSIBLE (an AVI "strf" chunk).
+   --  Other identifiers of known codecs (A_FLAC, A_VORBIS, fLaC, A_OPUS, Opus, A_AAC, mp4a, A_MPEG/L3,
+   --  .mp3 and more) are recognised and reported with Unsupported_Codec until the codec is supported.
+
+   --  Codec configuration bytes.
+   package Byte_Holders is new Ada.Containers.Indefinite_Holders (Byte_Array, Ada.Streams."=");
+
+   --  What a decoder is configured from.
+   --  @field Codec The codec.
+   --  @field Sample_Rate Frames per second.
+   --  @field Channels The channel count.
+   --  @field Layout The PCM sample layout (PCM only).
+   --  @field Setup The codec configuration bytes (empty for PCM).
+   type Configuration is record
+      Codec       : Codec_Id := Unknown_Codec;
+      Sample_Rate : Natural := 0;
+      Channels    : Channel_Count := 0;
+      Layout      : PCM_Layouts.Layout;
+      Setup       : Byte_Holders.Holder;
+   end record;
+
+   --  A configuration from a container's codec identifier and configuration bytes.
+   --  @param Identifier The codec identifier (see the package description).
+   --  @param Private_Data The configuration bytes (CodecPrivate, an extension atom, a WAVEFORMATEX).
+   --  @param Sample_Rate The container's sample rate, or 0 when unknown.
+   --  @param Channels The container's channel count, or 0 when unknown.
+   --  @param Bits The container's bit depth, or 0 when unknown.
+   --  @param Result The configuration; Codec names the recognised codec even when it is not supported.
+   --  @param Diags Why the configuration failed, and warnings.
+   --  @param Status Ok; Unsupported_Codec; Unsupported_Feature; Malformed (bad configuration bytes);
+   --  Invalid_Argument (a required rate, channel count or bit depth is missing).
+   procedure From_Container
+     (Identifier   : String;
+      Private_Data : Byte_Array;
+      Sample_Rate  : Natural;
+      Channels     : Natural;
+      Bits         : Natural;
+      Result       : out Configuration;
+      Diags        : out Audiolib.Diagnostics.Diagnostic_List;
+      Status       : out Status_Code);
+
+   --  A packet decoder.
+   type Decoder is tagged limited private;
+
+   --  Configure the decoder; a configured decoder is reconfigured.
+   --  @param Item The decoder.
+   --  @param Config The configuration.
+   --  @param Status Ok; Unsupported_Codec; Unsupported_Feature; Malformed; Over_Limit; Invalid_Argument.
+   --  @param Bounds The limits.
+   procedure Configure
+     (Item   : in out Decoder;
+      Config : Configuration;
+      Status : out Status_Code;
+      Bounds : Limits.Limits := Limits.Default);
+
+   --  Whether the decoder is configured.
+   --  @param Item The decoder.
+   --  @return True after a successful Configure.
+   function Is_Configured (Item : Decoder) return Boolean;
+
+   --  The description of the configured stream.
+   --  @param Item The decoder.
+   --  @return The description.
+   function Description (Item : Decoder) return Descriptions.Description;
+
+   --  Decode one packet.
+   --  @param Item The decoder.
+   --  @param Packet The packet.
+   --  @param Into The buffer, refilled with the decoded frames (possibly none).
+   --  @param Status Ok; a damage status (Into empty); Over_Limit; Integrity_Error (Into holds the frames);
+   --  Invalid_State when not configured.
+   procedure Decode
+     (Item   : in out Decoder;
+      Packet : Byte_Array;
+      Into   : in out Buffers.Buffer;
+      Status : out Status_Code);
+
+   --  Forget the decoder's history, keeping its configuration.
+   --  @param Item The decoder.
+   procedure Reset (Item : in out Decoder);
+
+   --  The diagnostics of the last operation.
+   --  @param Item The decoder.
+   --  @return The bounded list.
+   function Diagnostics (Item : Decoder) return Audiolib.Diagnostics.Diagnostic_List;
+
+private
+
+   type Decoder is new Ada.Finalization.Limited_Controlled with record
+      Impl  : Internal.Codecs.Decoder_Access;
+      Info  : Descriptions.Description;
+      Diags : Audiolib.Diagnostics.Diagnostic_List;
+   end record;
+
+   --  Release the codec state.
+   --  @param Item The object being finalised.
+   overriding procedure Finalize (Item : in out Decoder);
+
+end Audiolib.Decoders;
