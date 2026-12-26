@@ -16,3 +16,6 @@
   residue (0, 1, 2), mapping and coupling, window and inverse MDCT, in Ogg and as `A_VORBIS` packets; Ogg
   FLAC with CRC and MD5 checks; a Vorbis fixture writer and an Ogg page writer in the suite; the offline
   libvorbis oracle (`make_vorbis_oracle`, 17 committed cases); Ogg and Vorbis fuzzing.
+- M4: the `decode_audio` example (any supported input to WAV, extensible with the channel mask); both
+  examples self-test on generated files and the Vorbis oracle streams; the release gate passes with no
+  pending lane.

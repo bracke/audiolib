@@ -22,7 +22,10 @@ end if;
 Reader.Seek (48_000, Status);                     --  exact: the next Read starts at frame 48000
 ```
 
-`Open` takes `Audiolib.Limits.Default` unless limits are given. `Description` is valid while the reader is
+`Open` takes `Audiolib.Limits.Default` unless limits are given. Vorbis is decoded to float samples
+(`Kind = Float_Samples`, `Bits_Per_Sample = 0`), PCM and FLAC to integers; `Positions` gives each channel's
+speaker in the codec's own order (Vorbis I §4.3.9 for Vorbis). `examples/src/decode_audio.adb` turns a
+reader into a WAV file, reordering channels into channel-mask order. `Description` is valid while the reader is
 open; `Position` is the next frame. `Diagnostics` describes the last operation only.
 
 ## Sources
@@ -54,7 +57,10 @@ Decoder.Reset;                                    --  after a seek
 
 `From_Container` knows the Matroska, ISO BMFF/QuickTime and WAVEFORMATEX identifiers of
 `docs/FORMAT_SUPPORT.md`. For FLAC, `A_FLAC` takes the Matroska CodecPrivate (`fLaC` and the metadata
-blocks) and `fLaC` the `dfLa` box payload; each packet is then one FLAC frame. Configuration bytes win over the container's numbers when they disagree
+blocks) and `fLaC` the `dfLa` box payload; each packet is then one FLAC frame. `A_VORBIS` takes the
+Matroska CodecPrivate (the identification, comment and setup headers, Xiph-laced); each packet is then one
+Vorbis audio packet, and the first packet after `Configure` or `Reset` yields no frames (it primes the
+overlap). Configuration bytes win over the container's numbers when they disagree
 (`config_mismatch` warning).
 
 ## Capabilities

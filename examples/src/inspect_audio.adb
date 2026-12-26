@@ -12,11 +12,14 @@ with Audiolib.Readers;
 --  Print what an audio file holds and decode it to the end.
 --
 --     inspect_audio FILE
---     inspect_audio --self-test     write a small WAV file, inspect it and check the result
+--     inspect_audio --self-test [ORACLE_DIR]   write a small WAV file and inspect it, then inspect the Vorbis
+--                                              oracle streams (ORACLE_DIR: tests/fixtures/oracle), checking
+--                                              descriptions and frame counts
 procedure Inspect_Audio is
    use type Audiolib.Status_Code;
    use type Audiolib.Frame_Count;
    use type Audiolib.Descriptions.Sample_Kind;
+   use type Audiolib.Codec_Id;
    use Ada.Text_IO;
 
    --  Inspect Name; return the frames decoded and the final status.
@@ -62,7 +65,7 @@ procedure Inspect_Audio is
       Put_Line ("decoded:  " & Frames'Image & " frames, " & Audiolib.Status_Image (Status));
    end Inspect;
 
-   procedure Self_Test is
+   procedure Self_Test (Oracle : String) is
       use type Audiolib.Byte_Offset;
       Path  : constant String := Ada.Directories.Compose (Ada.Directories.Current_Directory, "inspect_audio_test.wav");
       Wav   : Audiolib.Byte_Array (1 .. 44 + 400) := [others => 0];
@@ -102,19 +105,59 @@ procedure Inspect_Audio is
       Inspect (Path, Frames, Status);
       Ada.Directories.Delete_File (Path);
       if Status /= Audiolib.End_Of_Stream or else Frames /= 100 then
-         Put_Line ("inspect_audio: self-test failed");
+         Put_Line ("inspect_audio: self-test failed on the generated WAV file");
          Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
       end if;
+      --  The oracle streams: name, channels, rate and frames.
+      declare
+         type Text is access constant String;
+         type Case_Info is record
+            Name     : Text;
+            Channels : Positive;
+            Rate     : Positive;
+            Frames   : Audiolib.Frame_Count;
+         end record;
+         Cases : constant array (1 .. 3) of Case_Info :=
+           [(new String'("vorbis_qm1_mono_8000"), 1, 8_000, 8_000),
+            (new String'("vorbis_q6_51_48000"), 6, 48_000, 14_400),
+            (new String'("vorbis_q4_71_48000"), 8, 48_000, 12_000)];
+      begin
+         if not Ada.Directories.Exists (Oracle) then
+            Put_Line ("inspect_audio: self-test failed: the oracle directory " & Oracle & " is missing");
+            Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
+            return;
+         end if;
+         for C of Cases loop
+            declare
+               Name   : constant String := Oracle & "/" & C.Name.all & ".ogg";
+               Reader : Audiolib.Readers.Reader;
+            begin
+               Inspect (Name, Frames, Status);
+               Reader.Open_File (Name, Status);
+               if Status /= Audiolib.Ok
+                 or else Reader.Description.Codec /= Audiolib.Vorbis
+                 or else Reader.Description.Channels /= C.Channels
+                 or else Reader.Description.Sample_Rate /= C.Rate
+                 or else Reader.Description.Total_Frames /= C.Frames
+                 or else Frames /= C.Frames
+               then
+                  Put_Line ("inspect_audio: self-test failed on " & C.Name.all);
+                  Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
+               end if;
+            end;
+         end loop;
+      end;
    end Self_Test;
 
    Frames : Audiolib.Frame_Count;
    Status : Audiolib.Status_Code;
 begin
-   if Ada.Command_Line.Argument_Count /= 1 then
-      Put_Line ("usage: inspect_audio FILE | --self-test");
+   if Ada.Command_Line.Argument_Count in 1 .. 2 and then Ada.Command_Line.Argument (1) = "--self-test" then
+      Self_Test (if Ada.Command_Line.Argument_Count = 2 then Ada.Command_Line.Argument (2)
+                 else "../tests/fixtures/oracle");
+   elsif Ada.Command_Line.Argument_Count /= 1 then
+      Put_Line ("usage: inspect_audio FILE | --self-test [ORACLE_DIR]");
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
-   elsif Ada.Command_Line.Argument (1) = "--self-test" then
-      Self_Test;
    else
       Inspect (Ada.Command_Line.Argument (1), Frames, Status);
       if Status /= Audiolib.End_Of_Stream then

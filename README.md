@@ -37,7 +37,17 @@ loop
 end loop;
 ```
 
-See `docs/API.md` and `examples/src/inspect_audio.adb`.
+See `docs/API.md`. Two headless examples show the whole path:
+
+```sh
+alr --chdir=examples build
+examples/bin/inspect_audio song.ogg            # description, tags, and a decode to the end
+examples/bin/decode_audio song.ogg song.wav    # any supported input to a WAV file
+```
+
+`decode_audio` writes integer samples at 16, 24 or 32 bits and float samples as 32-bit float, with
+WAVE_FORMAT_EXTENSIBLE and the channel mask when the channels have speaker positions (Vorbis 5.1 is
+reordered into mask order).
 
 ## Build and test
 

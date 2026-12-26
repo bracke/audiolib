@@ -6,7 +6,7 @@
 | M1 PCM and WAV | complete |
 | M2 FLAC | complete |
 | M3 Ogg and Vorbis | complete |
-| M4 Integration and release qualification | pending: the next milestone |
+| M4 Integration and release qualification | complete |
 
 ## Known limits
 

@@ -8,7 +8,10 @@ alr --chdir=tools exec -- ./bin/fetch_vectors          # the FLAC testbench, nee
 alr --chdir=tools exec -- ./bin/check_all              # the gate
 alr --chdir=tools exec -- ./bin/check_all --release    # also fails on pending lanes and runs coverage
 alr --chdir=tools exec -- ./bin/fuzz_audio --iterations 400
-alr --chdir=tools exec -- ./bin/fuzz_audio --iterations 40 --flac tests/fixtures/external/flac-test-files
+alr --chdir=tools exec -- ./bin/fuzz_audio --iterations 40 --corpus tests/fixtures/external/flac-test-files
+alr --chdir=tools exec -- ./bin/fuzz_audio --iterations 200 --corpus tests/fixtures/oracle
+alr --chdir=tools exec -- ./bin/make_vorbis_oracle --check   # the committed oracle files (FFmpeg: without --check)
+examples/bin/inspect_audio --self-test && examples/bin/decode_audio --self-test   # M4-01, from examples/
 ```
 
 Each test routine and gate lane is named by the acceptance IDs (M<n>-<k>) it evidences; `check_all` checks

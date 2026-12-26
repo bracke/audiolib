@@ -29,11 +29,11 @@ procedure Check_All is
    Pending  : Natural := 0;
 
    --  The milestones whose acceptance criteria are implemented and evidenced by named tests or lanes.
-   Completed : constant String := "M0 M1 M2 M3";
+   Completed : constant String := "M0 M1 M2 M3 M4";
 
    --  The remaining milestones of the first release (docs/ROADMAP.md).
    Open_Milestones : constant array (Positive range <>) of Unbounded_String :=
-     [1 => A ("M4 integration and release qualification")];
+     [1 .. 0 => Null_Unbounded_String];
 
    procedure Report (Lane : String; Passed : Boolean) is
    begin
@@ -116,8 +116,12 @@ procedure Check_All is
               Run ("smoke", Root & "/public_api_smoke", Exe (Root & "/public_api_smoke/bin/public_api_smoke"),
                    [1 .. 0 => <>]));
       Alr_Lane ("M0-01 examples build", Root & "/examples", [A ("-n"), A ("build")]);
-      Report ("M0-01 headless example inspects a generated file",
-              Run ("example", Root & "/examples", Exe (Root & "/examples/bin/inspect_audio"), [A ("--self-test")]));
+      Report ("M0-01 M4-01 inspect_audio self-test on a generated file and the Vorbis oracle streams",
+              Run ("inspect_audio", Root & "/examples", Exe (Root & "/examples/bin/inspect_audio"),
+                   [A ("--self-test"), A (Root & "/tests/fixtures/oracle")]));
+      Report ("M4-01 decode_audio self-test: generated WAV files and the Vorbis oracle streams to WAV",
+              Run ("decode_audio", Root & "/examples", Exe (Root & "/examples/bin/decode_audio"),
+                   [A ("--self-test"), A (Root & "/tests/fixtures/oracle")]));
    end Check_Builds;
 
    --  M0-02: every check rejects its mutations; the tree holds no foreign source or script.
@@ -350,6 +354,13 @@ begin
       Ada.Text_IO.Put_Line ("PENDING " & To_String (Milestone));
       Pending := Pending + 1;
    end loop;
+   --  M4-02: the release run is complete: every lane above passed (coverage included) and nothing is pending.
+   if Release then
+      Report ("M4-02 release qualification: every lane passed, coverage at or above the minimum, none pending",
+              Failures = 0 and then Pending = 0);
+   else
+      Ada.Text_IO.Put_Line ("SKIP    M4-02 release qualification (runs with --release)");
+   end if;
    Ada.Text_IO.Put_Line ("check_all:" & Failures'Image & " failed," & Pending'Image & " pending");
    if Failures > 0 or else (Release and then Pending > 0) then
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);

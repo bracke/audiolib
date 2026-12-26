@@ -28,9 +28,9 @@ and `docs/FORMAT_SUPPORT.md` what is verified today.
 | `tests/` | crate `audiolib_tests`: AUnit suite; test packages are `Audiolib.Testing.*` |
 | `tests/src/shared/` | fixture generators (`Audiolib_Fixtures`), shared with the tools |
 | `tests/fixtures/` | `MANIFEST.md`: size, SHA-256 and licence of every generated fixture |
-| `tools/` | crate `audiolib_tools`: `check_all`, `generate_fixtures`, `check_fixtures`, `check_support`, `fuzz_audio`, `check_coverage` |
+| `tools/` | crate `audiolib_tools`: `check_all`, `generate_fixtures`, `check_fixtures`, `check_support`, `fuzz_audio`, `check_coverage`, `fetch_vectors`, `make_vorbis_oracle` |
 | `public_api_smoke/` | external consumer using only public packages |
-| `examples/` | headless examples (`inspect_audio`) |
+| `examples/` | headless examples (`inspect_audio`, `decode_audio`) |
 | `docs/` | specification companions; `public_docs.gpr` drives GNATdoc |
 
 ## Commands (alr 2.1.0, gnat_native 15.2.1)
@@ -40,7 +40,7 @@ alr build
 alr test                                        # builds tests/ and runs the suite; nonzero on failure
 alr --chdir=tests exec -- ./bin/audiolib_tests M1-03   # only routines whose name contains M1-03
 alr --chdir=public_api_smoke build && public_api_smoke/bin/public_api_smoke
-alr --chdir=examples build && examples/bin/inspect_audio --self-test
+alr --chdir=examples build && examples/bin/inspect_audio --self-test && examples/bin/decode_audio --self-test
 alr --chdir=tools build
 alr --chdir=tools exec -- ./bin/check_all       # the gate; --release also fails on PENDING lanes
 alr --chdir=tools exec -- ./bin/generate_fixtures   # after changing a generator; update MANIFEST.md
