@@ -13,13 +13,13 @@ with Audiolib.Readers;
 --
 --     inspect_audio FILE
 --     inspect_audio --self-test [ORACLE_DIR]   write a small WAV file and inspect it, then inspect the Vorbis
---                                              oracle streams (ORACLE_DIR: tests/fixtures/oracle), checking
+--                                              and Opus oracle streams (ORACLE_DIR: tests/fixtures/oracle), checking
 --                                              descriptions and frame counts
 procedure Inspect_Audio is
    use type Audiolib.Status_Code;
    use type Audiolib.Frame_Count;
-   use type Audiolib.Descriptions.Sample_Kind;
    use type Audiolib.Codec_Id;
+   use type Audiolib.Descriptions.Sample_Kind;
    use Ada.Text_IO;
 
    --  Inspect Name; return the frames decoded and the final status.
@@ -108,19 +108,22 @@ procedure Inspect_Audio is
          Put_Line ("inspect_audio: self-test failed on the generated WAV file");
          Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
       end if;
-      --  The oracle streams: name, channels, rate and frames.
+      --  The oracle streams: file name, codec, channels, rate and frames.
       declare
          type Text is access constant String;
          type Case_Info is record
             Name     : Text;
+            Codec    : Audiolib.Codec_Id;
             Channels : Positive;
             Rate     : Positive;
             Frames   : Audiolib.Frame_Count;
          end record;
-         Cases : constant array (1 .. 3) of Case_Info :=
-           [(new String'("vorbis_qm1_mono_8000"), 1, 8_000, 8_000),
-            (new String'("vorbis_q6_51_48000"), 6, 48_000, 14_400),
-            (new String'("vorbis_q4_71_48000"), 8, 48_000, 12_000)];
+         Cases : constant array (1 .. 5) of Case_Info :=
+           [(new String'("vorbis_qm1_mono_8000.ogg"), Audiolib.Vorbis, 1, 8_000, 8_000),
+            (new String'("vorbis_q6_51_48000.ogg"), Audiolib.Vorbis, 6, 48_000, 14_400),
+            (new String'("vorbis_q4_71_48000.ogg"), Audiolib.Vorbis, 8, 48_000, 12_000),
+            (new String'("opus_silk_mono_voip.opus"), Audiolib.Opus, 1, 48_000, 43_311),
+            (new String'("opus_51_family1.opus"), Audiolib.Opus, 6, 48_000, 28_811)];
       begin
          if not Ada.Directories.Exists (Oracle) then
             Put_Line ("inspect_audio: self-test failed: the oracle directory " & Oracle & " is missing");
@@ -129,13 +132,13 @@ procedure Inspect_Audio is
          end if;
          for C of Cases loop
             declare
-               Name   : constant String := Oracle & "/" & C.Name.all & ".ogg";
+               Name   : constant String := Oracle & "/" & C.Name.all;
                Reader : Audiolib.Readers.Reader;
             begin
                Inspect (Name, Frames, Status);
                Reader.Open_File (Name, Status);
                if Status /= Audiolib.Ok
-                 or else Reader.Description.Codec /= Audiolib.Vorbis
+                 or else Reader.Description.Codec /= C.Codec
                  or else Reader.Description.Channels /= C.Channels
                  or else Reader.Description.Sample_Rate /= C.Rate
                  or else Reader.Description.Total_Frames /= C.Frames

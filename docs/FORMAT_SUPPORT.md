@@ -25,10 +25,12 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | pcm | verified | Matroska A_PCM and A_MS/ACM, ISO BMFF and QuickTime sowt, twos, raw, in24, in32, fl32, fl64, lpcm, ipcm, fpcm, and WAVEFORMATEX |
 | packets | flac | verified | Matroska A_FLAC and ISO BMFF fLaC (dfLa): one FLAC frame per packet |
 | packets | vorbis | verified | Matroska A_VORBIS (Xiph-laced headers): one Vorbis audio packet per packet |
+| packets | opus | verified | Matroska A_OPUS (an OpusHead as codec private data): one Opus packet per packet, every sample returned |
 | wav | pcm | verified | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit |
 | flac | flac | verified | RFC 9639 streamable and non-subset streams: 4 to 32 bits, 1 to 8 channels, fixed and variable blocks, CRC and MD5 checked, seek tables, Vorbis comments, streams without metadata |
 | ogg | flac | verified | the Ogg FLAC mapping 1.0: one FLAC frame per packet, CRC and MD5 checked, exact seeking |
 | ogg | vorbis | verified | Vorbis I in Ogg (RFC 3533): every floor, residue, mapping and codebook type, 1 to 8 channels, page CRC checked, granule trimming, multiplexed and chained streams, exact seeking |
+| ogg | opus | verified | Opus (RFC 6716, RFC 8251) in Ogg (RFC 7845): SILK, CELT and hybrid, mapping families 0, 1 and 255, 1 to 8 channels by default (at most 255), pre-skip, output gain and end trimming, exact seeking with 80 ms pre-roll |
 
 ### Features
 
@@ -65,7 +67,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
   frame per packet, rate, channels and bits from STREAMINFO.
 - **Ogg** (M3, RFC 3533): version 0 pages with CRC-32 checked, 255-byte lacing, packets spanning pages,
   empty and continued pages; damaged pages, garbage and gaps are skipped and reported. Multiplexed links
-  decode their first Vorbis or FLAC stream and report the others; chained links of one format play as one
+  decode their first Vorbis, Opus or FLAC stream and report the others; chained links of one format play as one
   stream, a change of format stops with `unsupported_feature`. Totals come from the last granule of each
   link (known sizes); exact seeking bisects on granules.
 - **Vorbis** (M3, Vorbis I): codebooks of every lookup type (0, 1, 2) and length coding (ordered, sparse,
@@ -76,11 +78,32 @@ it differs, so this page cannot claim more than the library reports. `verified` 
   does not write (floor 0, residues 0 and 1, lookup type 1); see `tests/fixtures/MANIFEST.md`.
 - **Vorbis packets** (M3): Matroska `A_VORBIS`, the three headers Xiph-laced in CodecPrivate, one audio
   packet per packet.
+- **Opus** (M5, RFC 6716 with the RFC 8251 updates): SILK (narrowband to wideband, 10 to 60 ms, LBRR
+  skipped as the reference does without FEC), CELT (2.5 to 20 ms, every band layout, transients, the
+  post-filter, anti-collapse, spreading, intensity and dual stereo) and hybrid frames; mode and bandwidth
+  switches with redundant CELT frames; frame packing codes 0 to 3 with padding, and self-delimited framing.
+  Every packet is checked against rules R1 to R7. All 12 RFC 8251 test vectors decode with the reference's
+  final range on every packet and an `opus_compare` quality of at least 99.2 (stereo, against the `.dec`
+  files) and 96.2 (mono, against the `m.dec` files); a mono decoder disables CELT phase inversion
+  (RFC 8251 section 10).
+- **Ogg Opus** (M5, RFC 7845): OpusHead versions 0 to 15, mapping family 0 (1 or 2 channels), 1 (1 to 8,
+  Vorbis order and positions) and 2 to 255 (unassigned positions; channels routed, duplicated or silent as
+  the table says), coupled and uncoupled streams, OpusTags; pre-skip, output gain (Q7.8 dB) and end trimming
+  by the last granule; an initial granule other than zero. Output is 48 kHz float. Damaged packets are
+  skipped and reported and keep the following samples in place. Seeks are sample-exact in position and
+  decode from at least 80 ms before the target (RFC 7845 section 4.6); CELT converges to the linear decode
+  within that pre-roll on the test streams, SILK does not resynchronise exactly (libopus behaves the same).
+  Verified within 2^-14 of libopus on 9 libopus-encoded streams (SILK, hybrid and CELT, 2.5 to 60 ms,
+  families 0, 1 and 255, 1 to 8 channels); see `tests/fixtures/MANIFEST.md`.
+- **Opus packets** (M5): Matroska `A_OPUS` with an OpusHead as CodecPrivate, one packet per packet, every
+  decoded sample returned (CodecDelay and DiscardPadding are the container's).
 - **Ogg FLAC** (M3, mapping 1.0): the FLAC frames of M2 in Ogg, with or without a header count; exact
   seeking from the frame headers; the STREAMINFO MD5 after a linear decode.
 
 ## Not supported
 
-Encoding, resampling, device output, embedded pictures, Opus and AAC (separate owner decisions), MP3 and
-other lossy codecs; FLAC streams whose properties change mid-stream; chained Ogg links whose codec, channels
-or rate change; Opus, Speex and Theora streams in Ogg (reported and ignored). See `docs/ROADMAP.md`.
+Encoding, resampling, device output, embedded pictures, AAC (not pursued), MP3 and other lossy codecs;
+Opus in ISO BMFF (`Opus`, recognised and reported unsupported), Opus forward error correction (LBRR data is
+skipped, as the reference does when FEC is off); FLAC streams whose properties change mid-stream; chained Ogg
+links whose codec, channels or rate change; Speex and Theora streams in Ogg (reported and ignored). See
+`docs/ROADMAP.md`.

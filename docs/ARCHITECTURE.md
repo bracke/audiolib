@@ -20,8 +20,9 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ MSB_Bits              MSB-first bit reader with an overrun flag, unary codes
      ├─ FLAC                  STREAMINFO, frame headers, subframes, residuals, decorrelation
      ├─ Vorbis_Comments       Vorbis comment blocks into tags and a channel mask
-     ├─ Containers            abstract container reader; WAV; native FLAC
-     └─ Codecs                abstract packet decoder; PCM; FLAC
+     ├─ Opus                  range decoder, packets, SILK, CELT, the elementary and multistream decoders
+     ├─ Containers            abstract container reader; WAV; native FLAC; Ogg
+     └─ Codecs                abstract packet decoder; PCM; FLAC; Vorbis; Opus
 ```
 
 **Readers.** `Readers.Open` validates the limits, checks the source size against `Max_Input_Bytes`, detects
@@ -51,3 +52,14 @@ trees and value tables), floors, residues, mappings and modes, and decodes one a
 residues, inverse coupling, the inverse MDCT of `Internal.MDCT` (a DCT-IV through a complex FFT), the
 window and the overlap with the previous packet. `Codecs.Vorbis` is the packet decoder over it, configured
 by the Xiph-laced headers; Ogg FLAC reuses `Codecs.FLAC`.
+
+**Opus.** `Internal.Opus.Ranges` is the range decoder of RFC 6716 §4.1 and `Opus.Packets` the TOC, frame
+packing and self-delimited framing with rules R1 to R7. `Opus.SILK` decodes SILK frames in the fixed-point
+arithmetic of `Opus.SILK_Math` (operations that the reference defines to wrap say so; a value of a damaged
+stream that leaves the defined range raises `Stream_Overflow`, which the elementary decoder turns into an
+invalid packet and a reset) and resamples to 48 kHz. `Opus.CELT` with `CELT_Bands`, `CELT_Mode` and
+`CELT_MDCT` decodes CELT frames in floating point: energy, allocation, PVQ shapes, anti-collapse, the inverse
+MDCT, the post-filter and de-emphasis. `Opus.Elementary` joins them per packet (hybrid frames, redundant CELT
+frames and cross-fades at mode switches, concealment of lost packets) and `Opus.Multistream` routes the
+streams of an OpusHead's channel mapping. `Codecs.Opus` is the packet decoder over it (output gain, limits);
+the Ogg reader adds pre-skip, granule trimming and the seek pre-roll.

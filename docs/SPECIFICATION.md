@@ -9,6 +9,9 @@ stays normative; this file records how its open points were read.
 - 2026-12-26: the offline Vorbis oracle of plan §2.3 and §8.2 is confirmed by the owner: FFmpeg with
   libvorbis, run only by `make_vorbis_oracle`, outputs committed and pinned by SHA-256 (the decision taken
   for videolib M11). The cases and their provenance are in `tests/fixtures/MANIFEST.md`.
+- 2026-12-26: Opus is implemented in all three modes, with the RFC 6716 reference source read as its
+  normative specification (never copied); the RFC 8251 test vectors are fetched at test time. AAC is not
+  pursued.
 
 ## WAV (M1)
 
@@ -76,9 +79,9 @@ stays normative; this file records how its open points were read.
   decoded stream drops the packet across it (`ogg_missing_page`). After any such loss Vorbis restarts its
   overlap, so the next packet primes the decoder again, as after a seek.
 - **Links and streams**: each link is a group of beginning-of-stream pages and their streams. The first
-  logical stream that begins with a Vorbis identification header or an Ogg FLAC first packet is decoded;
-  the others (Opus, Speex, Theora, a second audio stream) are reported (`ogg_stream_ignored`). At most 32
-  streams per link and 4096 links are accepted (`over_limit`). A link without Vorbis or FLAC is
+  logical stream that begins with a Vorbis identification header, an OpusHead or an Ogg FLAC first packet is
+  decoded; the others (Speex, Theora, a second audio stream) are reported (`ogg_stream_ignored`). At most 32
+  streams per link and 4096 links are accepted (`over_limit`). A link without Vorbis, Opus or FLAC is
   `unsupported_codec` (`ogg_no_audio_stream`).
 - **Chained links** of the same codec, channel count and sample rate play as one stream; a link that
   differs stops the reader at the end of the earlier link with `unsupported_feature` (`ogg_link_change`),
@@ -124,6 +127,64 @@ stays normative; this file records how its open points were read.
 - **Oracle comparison**: FFmpeg's libvorbis decoder outputs 16-bit samples, trunc (v × 32767) of libvorbis'
   single-precision output v. A decode within 2^-14 of s16 / 32767 is equal to the oracle within its own
   quantisation; frame counts must be equal.
+
+## Opus (M5, RFC 6716, RFC 8251, RFC 7845)
+
+- **Source of the specification**: the RFC 6716 prose and its Appendix A reference source, read as the
+  normative definition (owner decision 2026-12-26). The decoder is written for audiolib in Ada; the
+  reference's fixed-point SILK arithmetic is reproduced exactly (bit-exact final ranges), CELT is decoded in
+  floating point, as the reference's float build does, so its output is compared by `opus_compare`.
+- **Output** is 32-bit float at 48 kHz, whatever the OpusHead input rate (which is only informative), with
+  the output gain applied as 10^(gain / 5120) (Q7.8 dB, RFC 7845 §5.1). Positions are those of the Vorbis
+  order for mapping families 0 and 1 and `Unassigned` for other families.
+- **Mono**: a one-channel decoder disables CELT phase inversion. RFC 8251 §10 allows it and recommends it
+  for a mono downmix; with it, intensity-stereo frames downmixed to mono cancel. Compliance is tested
+  against the `m.dec` references for mono and the `.dec` references for stereo; either set is conformant
+  (RFC 8251 §11).
+- **Conformance test**: the decoder's float output is scaled by 32768, rounded to the nearest integer (half
+  away from zero) and saturated to 16 bits, the form of the `.dec` references, before `opus_compare` (RFC 6716 §6.1, in Ada in
+  `Audiolib.Testing.Opus_Compare`); the final range must equal the `.bit` value for every packet after the
+  first. A zero-length entry of a `.bit` file is a lost packet and is concealed. Every vector must reach the
+  recommended quality of 90, not only 0.
+- **OpusHead** (RFC 7845 §5.1): a version of 16 or more is `unsupported_feature` (an incompatible major
+  version); versions 0 to 15 are read, ignoring bytes after the fields of version 1. Family 0 needs 1 or 2
+  channels, family 1 needs 1 to 8; families 2 to 254 are read like 255 (the table, no positions). The
+  mapping must name existing streams or 255 (silence); more than 255 decoded channels is malformed. The
+  second header packet must be OpusTags; its body is a Vorbis comment block without a framing bit.
+- **Multistream packets** (RFC 6716 Appendix B): the first N − 1 streams are self-delimited. A packet
+  shorter than 2 N − 1 bytes, or whose streams decode to different durations, is invalid.
+- **Granules** (RFC 7845 §4): the origin of a link is the granule of the first audio page that ends a
+  packet less the durations of its packets; the PCM sample at granule g is g − origin − pre-skip. A
+  negative origin is malformed unless that first audio page also ends the stream (the origin is then 0); an
+  end-of-stream granule smaller than the pre-skip is malformed. The last granule trims the end.
+- **Damaged packets** (`opus_bad_packet`) give no samples; in Ogg the following samples keep their
+  positions (the skipped packet's duration, or the next granule when its duration cannot be read). A frame
+  whose SILK values leave the range the reference's arithmetic is defined for (its non-wrapping operations
+  are undefined there, so no valid stream reaches it) raises `Stream_Overflow`, which the elementary decoder
+  reports as an invalid packet and answers with a reset; every other check stays a program error.
+- **Concealment** of lost packets is internal: the elementary decoder conceals as the reference does (not
+  normative, RFC 6716 §4.4) for the zero-length entries of the test vectors, while the public decoders do
+  not conceal (plan §3.2): a lost or damaged packet leaves a gap of its duration. Two differences protect it from damaged input and cannot change a finite result: the comb filter is the
+  identity when both gains are zero, so its taps are not read (the reference reads samples before its
+  history when the period is 0); the pitch search compares its squared correlations in `Long_Float`, where
+  the reference's floats overflow for a loud history.
+- **Seeking** decodes from the first packet that begins after the last page whose granule is at most the
+  target granule less 80 ms and the longest packet (3840 + 5760 samples), placed by the next page that ends
+  a packet (never the end-of-stream page; the search then steps back a page), or from the start of the link
+  when there is no such page, and discards the samples before the target. RFC 7845 §4.6 requires the 80 ms
+  pre-roll; the extra 120 ms cover a packet across the page boundary. CELT state converges to the linear
+  decode within that pre-roll on the test streams, bit for bit; SILK does not return exactly to it after a
+  reset (gains and predictors are coded against state the reset loses), and libopus differs from the
+  linear decode by exactly the same amounts. M5-04 therefore requires seeks to give the samples of a decoder
+  started at the pre-roll packet, and the linear decode only for CELT.
+- **A_OPUS** returns every decoded sample: pre-skip (Matroska CodecDelay) and DiscardPadding are the
+  container's, which knows the timeline. Opus in ISO BMFF (`Opus`, `dOps`) is recognised and reported
+  unsupported.
+- **The libopus oracle**: FFmpeg's libopus decoder is asked for float output, because its 16-bit output
+  soft-clips (opus_decode, not opus_decode_float); outputs are compared within 2^-14. FFmpeg reorders the
+  channels of family 1 streams (and of some family 255 layouts) into its own layout order, so family 1 is
+  compared through the channel mask order and the family 255 case uses four channels, which FFmpeg keeps
+  in stream order.
 
 ## PCM floats
 

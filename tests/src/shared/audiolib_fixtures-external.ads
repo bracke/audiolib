@@ -2,7 +2,8 @@
 --  The pinned external test corpora.
 --  @description
 --  The FLAC decoder testbench of the IETF CELLAR working group (CC0-1.0) is fetched at test time by
---  fetch_vectors at a pinned commit and never committed; every file is pinned by size and SHA-256 here.
+--  fetch_vectors at a pinned commit, and the Opus test vectors of RFC 8251 section 11 as their pinned archive;
+--  neither is committed, and every file is pinned by size and SHA-256 here.
 package Audiolib_Fixtures.External is
 
    --  A file name.
@@ -12,7 +13,8 @@ package Audiolib_Fixtures.External is
    --  @enum Subset Files every decoder should play.
    --  @enum Uncommon Files with uncommon features: decoded or rejected as unsupported.
    --  @enum Faulty Files that violate the format: rejected or reported damaged.
-   type Group_Kind is (Subset, Uncommon, Faulty);
+   --  @enum Opus_Vector An Opus test vector: a .bit stream with its .dec and m.dec reference outputs.
+   type Group_Kind is (Subset, Uncommon, Faulty, Opus_Vector);
 
    --  One file of a corpus.
    --  @field Group Its group.
@@ -297,6 +299,126 @@ package Audiolib_Fixtures.External is
       (Uncommon,
        new String'("uncommon/11 - file starting with unparsable data.flac"),
        404_249, "40c58b833fb07f0de41259d83cde78211e3faaf9e5f844aed43fa52c18435d2f")];
+
+   --  The archive of the RFC 8251 Opus test vectors (its files' SHA-1 digests are those of RFC 8251 section 11).
+   Opus_URL            : constant String :=
+     "https://opus-codec.org/static/testvectors/opus_testvectors-rfc8251.tar.gz";
+   Opus_Archive_Size   : constant := 74_624_664;
+   Opus_Archive_Digest : constant String := "6b26a22f9ba87b2b836906a9bb7afec5f8e54d49553b1200382520ee6fedfa55";
+
+   --  The directory below tests/fixtures/external the archive is unpacked into.
+   Opus_Directory : constant String := "opus-testvectors";
+
+   --  The test vectors: testvectorNN.bit, testvectorNN.dec and testvectorNNm.dec for NN in 01 .. 12.
+   Opus_Files : constant Corpus_Files :=
+     [(Opus_Vector,
+       new String'("opus_newvectors/testvector01.bit"),
+       676_719, "00a4d34e12a2a32a047bfcaf762f663430b2232bc76a1c21e3b598f060f99b7e"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector01.dec"),
+       5_660_160, "c4b8b31ede5a2f32e0daf445073d2765533a93e45656a8eb36bc288f05bafd34"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector01m.dec"),
+       5_660_160, "43ed3123cf34d9c45c784a6e2658c75a934783d13f4708fbe32922e1755a167a"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector02.bit"),
+       78_574, "285deaf78e6b1ebdde7dc6a76af279a08bf0fa7a13e3a84e87ac3f76213626a6"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector02.dec"),
+       4_805_760, "4ad3b7aeaea242acc96cafebee69edb0914abc2e46c0c884f812ce10bbee4dbc"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector02m.dec"),
+       4_805_760, "4ad3b7aeaea242acc96cafebee69edb0914abc2e46c0c884f812ce10bbee4dbc"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector03.bit"),
+       74_868, "811b3d28483c781e4d1a0f8008bf73c3882c6c9cf8dedc65c0c14fa4239bb9d9"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector03.dec"),
+       4_062_720, "e00f4ee27f007d849fb67f4386db93254631d2ff31b580394d854819560f1bc7"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector03m.dec"),
+       4_062_720, "e00f4ee27f007d849fb67f4386db93254631d2ff31b580394d854819560f1bc7"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector04.bit"),
+       84_085, "874b838699a471acd97bd13e11224a3ef71c95b018b85a9c93a41459a7185565"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector04.dec"),
+       5_112_960, "ce7450716f4911284332e76dab66518dcfd5c84e320c0a8a54014e658f5c6908"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector04m.dec"),
+       5_112_960, "ce7450716f4911284332e76dab66518dcfd5c84e320c0a8a54014e658f5c6908"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector05.bit"),
+       156_255, "9b13f677c61cfad9a94460f986401b843e07e3245265067580539d9d8f1ec230"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector05.dec"),
+       5_216_640, "21a63bd7b9eefc228cf18c312f9fbe144e02a8d696306cb93575ece97e05ea0f"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector05m.dec"),
+       5_216_640, "2dccbba51402ffae88e68a060a18bf719c3becbbb745cdc4b19faccc49ca2bf3"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector06.bit"),
+       147_576, "65a779507949842232cfb6119db3ec8c056c05b80d65abb7a3ae9b06b443e33f"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector06.dec"),
+       4_803_840, "e216d2a721c74d01ae9d1147c75178800b865b3388efcc6b2bb5db96d50a64e8"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector06m.dec"),
+       4_803_840, "7a593d17e0702184c30fd2db9240d0fffc03ddbf2e6e6a3847e360158c5d4a4e"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector07.bit"),
+       210_714, "ae7ae8f569807d4d964c574d7b1556e8b930307adfa9928942fe44f5e2bcc5f1"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector07.dec"),
+       4_340_160, "e0161343bef57f81f07183ba58f336c7845246553bdf4e6d64fe6f5af46d48bd"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector07m.dec"),
+       4_340_160, "09faeaa61c70fe451dfd05e34f7a796ecdb12f786964dcbb617e75aaffd27cda"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector08.bit"),
+       140_061, "4de258de02ccc08c805b3d41414c3a0f2f607e57ea3a7a5cb9bef26c2f01eb01"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector08.dec"),
+       5_240_640, "8b8435b88ea5f8c5fc1b6ed355454324cd7c5e81d7ab3ba055511979be6c6358"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector08m.dec"),
+       5_240_640, "8b6ded1b08cf40e8e377c65ddd7ae21245045ee4b146540be21aac7dcceafc43"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector09.bit"),
+       798_481, "91a798186cd2483e47a6b3db44eb3f8fb7f5584c3ed2f2c8158ae8f9172a6b31"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector09.dec"),
+       5_294_400, "9baedeac28470f1b275c3a1b6a89725ed9a00370460dd4ab03cdaac09387049f"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector09m.dec"),
+       5_294_400, "026a3961c57e96aeab19026de0d0dd113162675bf404b56b6abbbad35933492f"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector10.bit"),
+       744_304, "7288deb8d0e9e49f7f8ae50d6b4f2221294faa222b9db69161951b928e62435a"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector10.dec"),
+       6_145_920, "8529af01c64acf8a1a10cc9f1664a78508c392078ac165f77da6a3846f6b1d48"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector10m.dec"),
+       6_145_920, "8529af01c64acf8a1a10cc9f1664a78508c392078ac165f77da6a3846f6b1d48"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector11.bit"),
+       361_303, "ee3cd3c6f420d803f563af6518851316696fd121932a191045349a615df7a249"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector11.dec"),
+       5_763_840, "4f3e16ddef55e84a7776469cba161e0ed647dadc1e36271fad1bc43a70112813"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector11m.dec"),
+       5_763_840, "d8e0595a896cb134bf3d4a5ac1138354981222e476b985e01459f7bae9f98896"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector12.bit"),
+       56_702, "48df85083178e8fc9c31af3fa6d5b38377f0eb84da4931a8886af503b17a0218"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector12.dec"),
+       5_114_880, "bd7f89a4cb02fb8dcb8fca4425bbcfdbdb3487beed9cd9d49883beb0960e617b"),
+      (Opus_Vector,
+       new String'("opus_newvectors/testvector12m.dec"),
+       5_114_880, "bd7f89a4cb02fb8dcb8fca4425bbcfdbdb3487beed9cd9d49883beb0960e617b")];
 
    --  The names of the files of Files that are missing in Directory or differ in size or SHA-256, at most five,
    --  or "" when all match.

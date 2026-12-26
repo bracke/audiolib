@@ -19,9 +19,12 @@ packet-level decoder interface, and neither crate depends on the other.
 - **Vorbis I** in Ogg and as Matroska `A_VORBIS` packets: every floor, residue, mapping and codebook type,
   1 to 8 channels; verified against libvorbis through a committed offline oracle.
 - **Ogg FLAC** (mapping 1.0), with CRC and MD5 checks and exact seeking.
+- **Opus** (RFC 6716, RFC 8251) in Ogg (RFC 7845) and as Matroska `A_OPUS` packets: SILK, CELT and hybrid,
+  mapping families 0, 1 and 255, pre-skip, output gain, trimming and exact seeking; every RFC 8251 test
+  vector matches the reference's final range, and libopus-encoded streams match libopus through a committed
+  offline oracle.
 
-Not planned without an owner decision: Opus, AAC. Device output is the caller's: audiolib delivers decoded
-samples.
+AAC is not pursued. Device output is the caller's: audiolib delivers decoded samples.
 
 ## Use
 

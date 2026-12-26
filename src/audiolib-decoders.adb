@@ -1,9 +1,11 @@
 with Ada.Unchecked_Deallocation;
 with Interfaces;
 with Audiolib.Internal.Codecs.FLAC;
+with Audiolib.Internal.Codecs.Opus;
 with Audiolib.Internal.Codecs.Vorbis;
 with Audiolib.Internal.Codecs.PCM;
 with Audiolib.Internal.FLAC;
+with Audiolib.Internal.Opus.Multistream;
 with Audiolib.Internal.Vorbis;
 with Audiolib.Internal.Containers.WAV;
 with Audiolib.Internal.Reads;
@@ -25,7 +27,7 @@ package body Audiolib.Decoders is
 
    --  The codec a known but unsupported identifier names, or Unknown_Codec.
    function Recognised (Identifier : String) return Codec_Id is
-     (if Identifier in "A_OPUS" | "Opus" then Opus
+     (if Identifier = "Opus" then Opus
       elsif Identifier in "A_AAC" | "A_AAC/MPEG2/LC" | "A_AAC/MPEG2/MAIN" | "A_AAC/MPEG2/SSR"
                         | "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/LC" | "A_AAC/MPEG4/MAIN" | "A_AAC/MPEG4/SSR"
                         | "A_AAC/MPEG4/LTP" | "A_AAC/MPEG4/LC/SBR" | "mp4a"
@@ -198,6 +200,25 @@ package body Audiolib.Decoders is
             end;
          end;
          return;
+      elsif Identifier = "A_OPUS" then
+         --  A_OPUS: the CodecPrivate is the OpusHead of RFC 7845 section 5.1 (Matroska codec mappings).
+         declare
+            Head : Internal.Opus.Multistream.Head_Info;
+         begin
+            Result.Codec := Opus;
+            Internal.Codecs.Opus.Check_Head (Private_Data, Limits.Default, Head, Diags, Status);
+            if Status /= Ok then
+               return;
+            end if;
+            if Channels /= 0 and then Channels /= Head.Channels then
+               D.Add (Diags, D.Config_Mismatch, D.Warning,
+                      "the OpusHead disagrees with the container's channel count; the header is used");
+            end if;
+            Result.Sample_Rate := 48_000;
+            Result.Channels := Head.Channels;
+            Result.Setup := Byte_Holders.To_Holder (Private_Data);
+         end;
+         return;
       elsif Identifier = "A_VORBIS" then
          --  A_VORBIS: the identification, comment and setup headers in Xiph lacing (Matroska §5.1.4.1.28.3).
          declare
@@ -286,6 +307,8 @@ package body Audiolib.Decoders is
             Item.Impl := new Internal.Codecs.FLAC.FLAC_Decoder;
          when Vorbis =>
             Item.Impl := new Internal.Codecs.Vorbis.Vorbis_Decoder;
+         when Opus =>
+            Item.Impl := new Internal.Codecs.Opus.Opus_Decoder;
          when others =>
             D.Add (Item.Diags, D.Generic_Unsupported, D.Error, Codec_Image (Config.Codec) & " is not supported");
             Item.Info.Codec := Config.Codec;

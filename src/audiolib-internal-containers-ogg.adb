@@ -1,9 +1,12 @@
 with Ada.Unchecked_Deallocation;
 with Audiolib.Internal.Codecs.FLAC;
+with Audiolib.Internal.Codecs.Opus;
 with Audiolib.Internal.Codecs.Vorbis;
 with Audiolib.Internal.FLAC;
 with Audiolib.Internal.Reads;
+with Audiolib.Internal.Opus.Multistream;
 with Audiolib.Internal.Vorbis;
+with Audiolib.Internal.Vorbis_Comments;
 
 package body Audiolib.Internal.Containers.Ogg is
 
@@ -470,6 +473,25 @@ package body Audiolib.Internal.Containers.Ogg is
      (if Item.Pending = null then Byte_Array'(1 .. 0 => 0)
       else Item.Pending (0 .. Byte_Offset (Item.Pending_Length) - 1));
 
+   --  The samples a Vorbis or Opus packet adds: the Vorbis block size (its samples are Previous / 4 + Size / 4)
+   --  or the Opus duration; 0 when the packet does not parse.
+   function Span (Item : Ogg_Reader; L : Link; Data : Byte_Array) return Natural is
+     (if L.Codec = Audiolib.Opus then Codecs.Opus.Opus_Decoder (Item.Decoder.all).Duration (Data)
+      else Codecs.Vorbis.Vorbis_Decoder (Item.Decoder.all).Block_Size (Data));
+
+   --  Add the samples of a packet of Span Size to Sum; Previous is the last Vorbis block size.
+   procedure Add_Span (L : Link; Size : Natural; Previous : in out Natural; Sum : in out Integer_64) is
+   begin
+      if Size = 0 then
+         return;
+      elsif L.Codec = Audiolib.Opus then
+         Sum := Sum + Integer_64 (Size);
+      elsif Previous > 0 then
+         Sum := Sum + Integer_64 (Previous / 4 + Size / 4);
+      end if;
+      Previous := Size;
+   end Add_Span;
+
    ---------------------------------------------------------------------------------------------------------------
    --  Links.
 
@@ -486,6 +508,8 @@ package body Audiolib.Internal.Containers.Ogg is
       Free (Item.Decoder);
       if L.Codec = Audiolib.Vorbis then
          Item.Decoder := new Codecs.Vorbis.Vorbis_Decoder;
+      elsif L.Codec = Audiolib.Opus then
+         Item.Decoder := new Codecs.Opus.Opus_Decoder;
       else
          Item.Decoder := new Codecs.FLAC.FLAC_Decoder;
       end if;
@@ -532,6 +556,7 @@ package body Audiolib.Internal.Containers.Ogg is
       Index     : Byte_Offset;
       Code      : D.Diagnostic_Code;
       First     : Byte_Holders.Holder;
+      Tags      : Byte_Holders.Holder;
       Saw_Other : Codec_Id := Unknown_Codec;
       Result    : Packet_Result;
       Ends_Page : Boolean;
@@ -584,6 +609,8 @@ package body Audiolib.Internal.Containers.Ogg is
                   L.Codec := Audiolib.Vorbis;
                elsif L.Codec = Unknown_Codec and then Starts_With (Packet_Bytes, FLAC_Magic) then
                   L.Codec := Audiolib.FLAC;
+               elsif L.Codec = Unknown_Codec and then Starts_With (Packet_Bytes, Opus_Magic) then
+                  L.Codec := Audiolib.Opus;
                else
                   if Starts_With (Packet_Bytes, Opus_Magic) then
                      Saw_Other := Audiolib.Opus;
@@ -609,7 +636,7 @@ package body Audiolib.Internal.Containers.Ogg is
       if L.Codec = Unknown_Codec then
          Fail (D.Ogg_No_Audio_Stream, Unsupported_Codec,
                (if Saw_Other = Unknown_Codec then "the link has no logical stream"
-                else "the link carries no Vorbis or FLAC stream (" & Codec_Image (Saw_Other) & ")"));
+                else "the link carries no Vorbis, Opus or FLAC stream (" & Codec_Image (Saw_Other) & ")"));
          return;
       end if;
       --  The header packets of the decoded stream.
@@ -625,6 +652,10 @@ package body Audiolib.Internal.Containers.Ogg is
       begin
          if L.Codec = Audiolib.Vorbis then
             Wanted := 2;
+         elsif L.Codec = Audiolib.Opus then
+            --  The OpusTags packet (RFC 7845 section 5.2).
+            Wanted := 1;
+            Laced := Byte_Holders.To_Holder (Head);
          else
             if Head'Length < 51 or else Head (Head'First + 5) /= 1
               or else Head (Head'First + 9 .. Head'First + 12) /= FLAC_Marker
@@ -642,7 +673,7 @@ package body Audiolib.Internal.Containers.Ogg is
             --  Its last-block flag is set or cleared below, as the blocks that follow require.
          end if;
          loop
-            exit when L.Codec = Audiolib.Vorbis and then Count = Wanted;
+            exit when L.Codec in Audiolib.Vorbis | Audiolib.Opus and then Count = Wanted;
             exit when L.Codec = Audiolib.FLAC and then ((Wanted > 0 and then Count = Wanted) or else Only_Streaminfo);
             Next_Packet (Item, L, Result, Ends_Page, Granule, Last, Diags, Status);
             case Result is
@@ -673,7 +704,13 @@ package body Audiolib.Internal.Containers.Ogg is
                   Fail (D.Generic_Limit, Over_Limit, "the header packets exceed the metadata limits");
                   return;
                end if;
-               if L.Codec = Audiolib.Vorbis then
+               if L.Codec = Audiolib.Opus then
+                  if not Internal.Opus.Multistream.Is_Tags (Bytes) then
+                     Fail (D.Opus_Bad_Header, Malformed, "the second packet of an Ogg Opus stream is not OpusTags");
+                     return;
+                  end if;
+                  Tags := Byte_Holders.To_Holder (Bytes (Bytes'First + 8 .. Bytes'Last));
+               elsif L.Codec = Audiolib.Vorbis then
                   if Count = 1 then
                      Laced := Byte_Holders.To_Holder (Bytes);
                   else
@@ -747,6 +784,20 @@ package body Audiolib.Internal.Containers.Ogg is
       L.Bits := (if L.Codec = Audiolib.FLAC then Info.Bits_Per_Sample else 0);
       if L.Codec = Audiolib.Vorbis then
          L.Block_1 := Codecs.Vorbis.Vorbis_Decoder (Item.Decoder.all).Ident.Blocksize_1;
+      elsif L.Codec = Audiolib.Opus then
+         L.Pre_Skip := Codecs.Opus.Opus_Decoder (Item.Decoder.all).Head.Pre_Skip;
+         declare
+            Mask_Known : Boolean;
+            Mask       : Unsigned_32;
+            S          : Status_Code;
+         begin
+            --  A damaged comment header is not fatal: its comments are dropped.
+            Vorbis_Comments.Parse
+              (Tags.Element, Item.Bounds, "OpusTags header", Info, Mask_Known, Mask, Diags, S);
+            if S /= Ok then
+               Info.Tags.Clear;
+            end if;
+         end;
       else
          declare
             Stream : F.Stream_Info;
@@ -782,21 +833,20 @@ package body Audiolib.Internal.Containers.Ogg is
                Anchored := L.Origin >= 0;
                exit;
             end if;
-            declare
-               Size : constant Natural := Codecs.Vorbis.Vorbis_Decoder (Item.Decoder.all).Block_Size (Packet (Item));
-            begin
-               if Size > 0 then
-                  if Previous > 0 then
-                     Sum := Sum + Integer_64 (Previous / 4 + Size / 4);
-                  end if;
-                  Previous := Size;
-               end if;
-            end;
+            Add_Span (L, Span (Item, L, Packet (Item)), Previous, Sum);
             if Ends_Page and then Granule >= 0 then
                --  A first audio page that is also the last one declares where the stream ends: its samples
-               --  start at granule 0 and the end is cut (appendix A.2, the final page).
+               --  start at granule 0 and the end is cut (Vorbis appendix A.2, RFC 7845 section 4.5).
                L.Origin := (if Last and then Sum > Granule then 0 else Granule - Sum);
                Anchored := True;
+               if L.Codec = Audiolib.Opus and then L.Origin < 0 then
+                  Fail (D.Ogg_Bad_Granule, Malformed,
+                        "the first Opus audio page has a granule below the samples of its packets");
+                  return;
+               elsif L.Codec = Audiolib.Opus and then Last and then Granule < Integer_64 (L.Pre_Skip) then
+                  Fail (D.Ogg_Bad_Granule, Malformed, "the Opus stream ends before its pre-skip");
+                  return;
+               end if;
                exit;
             end if;
          end loop;
@@ -811,7 +861,7 @@ package body Audiolib.Internal.Containers.Ogg is
             end if;
          end if;
       end;
-      L.Start_Granule := Integer_64'Max (0, L.Origin);
+      L.Start_Granule := Integer_64'Max (0, L.Origin) + Integer_64 (L.Pre_Skip);
       Restart_At (Item, L.Audio_Start, Skip_Fragment => False);
       Status := Ok;
    end Open_Link;
@@ -1200,7 +1250,7 @@ package body Audiolib.Internal.Containers.Ogg is
                if Item.Lost then
                   Item.Lost := False;
                   Item.Decoder.Reset;
-                  Item.Need_Anchor := Item.Links (Item.Current).Codec = Audiolib.Vorbis;
+                  Item.Need_Anchor := Item.Links (Item.Current).Codec in Audiolib.Vorbis | Audiolib.Opus;
                   Item.MD5_Active := False;
                end if;
                return;
@@ -1279,6 +1329,19 @@ package body Audiolib.Internal.Containers.Ogg is
                   if Status /= Ok then
                      if Damage (Status) then
                         Item.MD5_Active := False;
+                        --  A skipped Opus packet leaves a gap of its duration; when its duration is unknown,
+                        --  the next page's granule places what follows.
+                        if L.Codec = Audiolib.Opus then
+                           declare
+                              Gap : constant Natural := Span (Item, L, Bytes);
+                           begin
+                              if Gap > 0 and then not Item.Need_Anchor then
+                                 Item.Next_Granule := Item.Next_Granule + Integer_64 (Gap);
+                              else
+                                 Item.Need_Anchor := True;
+                              end if;
+                           end;
+                        end if;
                         return;
                      end if;
                      Item.Failed := Status;
@@ -1313,7 +1376,7 @@ package body Audiolib.Internal.Containers.Ogg is
                      Item.Next_Granule := First + Integer_64 (N);
                      Low := Integer_64'Max (First, L.Start_Granule);
                      High := First + Integer_64 (N);
-                     if L.Codec = Audiolib.Vorbis and then L.Frames_Known then
+                     if L.Codec in Audiolib.Vorbis | Audiolib.Opus and then L.Frames_Known then
                         High := Integer_64'Min (High, L.End_Granule);
                      end if;
                      if High > Low then
@@ -1438,8 +1501,13 @@ package body Audiolib.Internal.Containers.Ogg is
       declare
          L        : constant Link := Item.Links (K);
          Target   : constant Integer_64 := L.Start_Granule + Integer_64 (Frame - L.First_Frame);
+         --  Opus decodes at least 80 ms before the target (RFC 7845 section 4.6), and the packet across the
+         --  found page boundary, up to 120 ms, is skipped.
          Margin   : constant Integer_64 :=
-           (if L.Codec = Audiolib.Vorbis then 3 * Integer_64 (L.Block_1) else 2 * Integer_64 (L.Max_Block));
+           (case L.Codec is
+               when Audiolib.Vorbis => 3 * Integer_64 (L.Block_1),
+               when Audiolib.Opus   => 3_840 + Integer_64 (Internal.Opus.Multistream.Max_Packet_Samples),
+               when others          => 2 * Integer_64 (L.Max_Block));
          After    : Byte_Count;
          Found    : Boolean := False;
          Page_Granule : Integer_64 := -1;
@@ -1453,30 +1521,26 @@ package body Audiolib.Internal.Containers.Ogg is
                return;
             end if;
          end if;
-         if Found and then L.Codec = Audiolib.Vorbis then
+         if Found and then L.Codec in Audiolib.Vorbis | Audiolib.Opus then
             --  The granule of the first packet after the page: block sizes up to the next granule anchor. The
             --  end-of-stream granule may cut the last packet, so it is no anchor: the search then starts a page
             --  earlier.
             for Attempt in 1 .. 8 loop
                declare
-                  Sizes : array (0 .. Max_Anchor_Packets - 1) of Natural := [others => 0];
-                  Count : Natural := 0;
-                  Sum   : Integer_64 := 0;
-                  V     : Codecs.Vorbis.Vorbis_Decoder renames Codecs.Vorbis.Vorbis_Decoder (Item.Decoder.all);
-                  Final : Boolean := False;
+                  Count    : Natural := 0;
+                  Sum      : Integer_64 := 0;
+                  Previous : Natural := 0;
+                  Final    : Boolean := False;
                begin
                   Restart_At (Item, After, Skip_Fragment => True);
                   loop
                      Next_Packet (Item, L, Result, Ends, Gran, Last, Quiet, Status);
-                     exit when Result /= Got_Packet or else Count = Sizes'Length;
+                     exit when Result /= Got_Packet or else Count = Max_Anchor_Packets;
                      declare
-                        Size : constant Natural := V.Block_Size (Packet (Item));
+                        Size : constant Natural := Span (Item, L, Packet (Item));
                      begin
+                        Add_Span (L, Size, Previous, Sum);
                         if Size > 0 then
-                           if Count > 0 then
-                              Sum := Sum + Integer_64 (Sizes (Count - 1) / 4 + Size / 4);
-                           end if;
-                           Sizes (Count) := Size;
                            Count := Count + 1;
                         end if;
                      end;

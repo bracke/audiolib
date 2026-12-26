@@ -22,9 +22,11 @@ end if;
 Reader.Seek (48_000, Status);                     --  exact: the next Read starts at frame 48000
 ```
 
-`Open` takes `Audiolib.Limits.Default` unless limits are given. Vorbis is decoded to float samples
-(`Kind = Float_Samples`, `Bits_Per_Sample = 0`), PCM and FLAC to integers; `Positions` gives each channel's
-speaker in the codec's own order (Vorbis I §4.3.9 for Vorbis). `examples/src/decode_audio.adb` turns a
+`Open` takes `Audiolib.Limits.Default` unless limits are given. Vorbis and Opus are decoded to float
+samples (`Kind = Float_Samples`, `Bits_Per_Sample = 0`; Opus always at 48 kHz, the OpusHead input rate is
+only informative), PCM and FLAC to integers; `Positions` gives each channel's speaker in the codec's own
+order (Vorbis I §4.3.9 for Vorbis and for Opus mapping families 0 and 1; family 255 channels are
+`Unassigned`). `examples/src/decode_audio.adb` turns a
 reader into a WAV file, reordering channels into channel-mask order. `Description` is valid while the reader is
 open; `Position` is the next frame. `Diagnostics` describes the last operation only.
 
@@ -60,7 +62,10 @@ Decoder.Reset;                                    --  after a seek
 blocks) and `fLaC` the `dfLa` box payload; each packet is then one FLAC frame. `A_VORBIS` takes the
 Matroska CodecPrivate (the identification, comment and setup headers, Xiph-laced); each packet is then one
 Vorbis audio packet, and the first packet after `Configure` or `Reset` yields no frames (it primes the
-overlap). Configuration bytes win over the container's numbers when they disagree
+overlap). `A_OPUS` takes the Matroska CodecPrivate (an OpusHead, RFC 7845 §5.1); each packet is then one
+Opus packet (a multistream packet for more than one stream), and every decoded sample is returned: the
+pre-skip (Matroska CodecDelay) and DiscardPadding are the container's to apply. Configuration bytes win over
+the container's numbers when they disagree
 (`config_mismatch` warning).
 
 ## Capabilities

@@ -119,6 +119,7 @@ private
       Rate          : Natural := 0;
       Bits          : Natural := 0;
       Block_1       : Natural := 0;
+      Pre_Skip      : Natural := 0;
       Max_Block     : Natural := 0;
       Origin        : Integer_64 := 0;
       Start_Granule : Integer_64 := 0;

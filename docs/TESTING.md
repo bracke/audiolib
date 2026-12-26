@@ -4,13 +4,14 @@
 alr test                                               # the AUnit suite (tests/)
 alr --chdir=tests exec -- ./bin/audiolib_tests M1-03   # only routines whose name contains M1-03
 alr --chdir=tools build
-alr --chdir=tools exec -- ./bin/fetch_vectors          # the FLAC testbench, needed by M2-01, M2-02, M2-04
+alr --chdir=tools exec -- ./bin/fetch_vectors          # the FLAC testbench and the RFC 8251 Opus vectors
 alr --chdir=tools exec -- ./bin/check_all              # the gate
 alr --chdir=tools exec -- ./bin/check_all --release    # also fails on pending lanes and runs coverage
 alr --chdir=tools exec -- ./bin/fuzz_audio --iterations 400
 alr --chdir=tools exec -- ./bin/fuzz_audio --iterations 40 --corpus tests/fixtures/external/flac-test-files
 alr --chdir=tools exec -- ./bin/fuzz_audio --iterations 200 --corpus tests/fixtures/oracle
 alr --chdir=tools exec -- ./bin/make_vorbis_oracle --check   # the committed oracle files (FFmpeg: without --check)
+alr --chdir=tools exec -- ./bin/make_opus_oracle --check     # the same for the Opus oracle (FFmpeg with libopus)
 examples/bin/inspect_audio --self-test && examples/bin/decode_audio --self-test   # M4-01, from examples/
 ```
 
@@ -29,7 +30,10 @@ block size and rate code, fixed and variable blocks, seek tables and comments; O
 of their own (`Audiolib_Fixtures.Ogg`: lacing, flushes, empty pages, multiplexing, patched headers with
 their CRC) and Vorbis streams from a fixture writer (`Audiolib_Fixtures.Vorbis`: its own codebooks, both
 floors, the three residues, both lookup types, the three length codings, coupling, submaps, unused floors,
-cut packets, trimming, and deliberate faults in every header). Tests build what they need
+cut packets, trimming, and deliberate faults in every header). Opus tests rebuild the oracle streams with
+the page writer (other origins, pre-skips, gains, tags, mapping tables, page sizes, damaged packets and
+headers) and compare against `Audiolib.Testing.Opus_Compare`, the RFC 6716 §6 quality measure written in Ada.
+Tests build what they need
 in memory. The named catalogue
 (`Audiolib_Fixtures.Catalogue`) is written by `generate_fixtures` and listed with SHA-256 in
 `tests/fixtures/MANIFEST.md`, which `check_fixtures` keeps equal to the generators.
@@ -39,11 +43,13 @@ in memory. The named catalogue
 | Material | Licence | Handling |
 |---|---|---|
 | FLAC decoder testbench (ietf-wg-cellar/flac-test-files) | CC0-1.0 | fetched by `fetch_vectors` at commit `aa7b0c6cf32994c106ae517a08134c28a96ff5b2` into `tests/fixtures/external/flac-test-files` (ignored by git); its 86 files are pinned by size and SHA-256 in `Audiolib_Fixtures.External`; never committed. The tests fail with "run fetch_vectors" when it is missing; `AUDIOLIB_FLAC_VECTORS` names another copy |
+| RFC 8251 Opus test vectors (opus-codec.org, `opus_testvectors-rfc8251.tar.gz`) | published with RFC 8251 for conformance testing; no licence statement, so never redistributed | fetched at test time by `fetch_vectors` (owner decision 2026-12-26): the archive is checked against its pinned size (74624664 bytes) and SHA-256 before it is unpacked into `tests/fixtures/external/opus-testvectors` (ignored by git), and its 36 files are pinned by size and SHA-256 in `Audiolib_Fixtures.External`; their SHA-1 equal those printed in RFC 8251. The tests fail with "fetch_vectors" when they are missing |
 | Offline Vorbis oracle (project signals encoded and decoded by FFmpeg/libvorbis) | MIT inputs | approved by the owner on 2026-12-26; 17 cases in `tests/fixtures/oracle/` (1.9 MB), committed and pinned by size and SHA-256 in `Audiolib_Fixtures.Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_vorbis_oracle` (needs FFmpeg with libvorbis), verified by `make_vorbis_oracle --check` in the gate and by the tests |
+| Offline Opus oracle (the project signal encoded and decoded by FFmpeg/libopus) | MIT inputs | the oracle approach approved for Vorbis, extended to Opus by the owner on 2026-12-26 ("an FFmpeg/libopus oracle is also acceptable"); 9 cases in `tests/fixtures/oracle/` (3.5 MB), committed and pinned by size and SHA-256 in `Audiolib_Fixtures.Opus_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_opus_oracle` (needs FFmpeg with libopus), verified by `make_opus_oracle --check` in the gate and by the tests |
 
 ## Coverage
 
 `check_coverage` builds the suite in coverage mode, runs it and requires a minimum line coverage of `src/`
-(minimum 90.20 %; measured 90.25 %, 4510 of 4997 executable lines, after M3; 88.92 %, 2281 of 2565, after
+(minimum 93.40 %; measured 93.47 %, 8405 of 8992 executable lines, after M5; 90.25 %, 4510 of 4997, after M3; 88.92 %, 2281 of 2565, after
 M2). The minimum is raised with each milestone; `check_all --release` runs it. The figure recorded after M1 (63.54 %, 2294 of 3610 lines)
 was counted over a different line total and is not comparable.

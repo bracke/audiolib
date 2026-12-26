@@ -14,7 +14,7 @@ package Audiolib.Descriptions is
 
    --  The form of decoded samples.
    --  @enum Integer_Samples Signed integers with Bits_Per_Sample significant bits (PCM, FLAC).
-   --  @enum Float_Samples Floating point in the nominal range -1.0 .. 1.0 (float PCM, Vorbis).
+   --  @enum Float_Samples Floating point in the nominal range -1.0 .. 1.0 (float PCM, Vorbis, Opus).
    type Sample_Kind is (Integer_Samples, Float_Samples);
 
    --  A loudspeaker position. The first eighteen follow the WAVE channel mask bits in order.
@@ -83,7 +83,7 @@ package Audiolib.Descriptions is
    --  @field Channel_Mask The WAVE channel mask when Channel_Mask_Known.
    --  @field Kind The form of decoded samples.
    --  @field Bits_Per_Sample The significant bits of integer samples, or the stored float width (32 or 64);
-   --  0 for Vorbis.
+   --  0 for Vorbis and Opus.
    --  @field Total_Known Whether Total_Frames is known.
    --  @field Total_Frames The length of the stream in frames when Total_Known.
    --  @field Seekable Whether Seek is available.

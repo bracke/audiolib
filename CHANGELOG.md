@@ -19,3 +19,8 @@
 - M4: the `decode_audio` example (any supported input to WAV, extensible with the channel mask); both
   examples self-test on generated files and the Vorbis oracle streams; the release gate passes with no
   pending lane.
+- M5: Opus (RFC 6716 with RFC 8251): the range decoder, packets and self-delimited framing with rules R1 to
+  R7, SILK, CELT, hybrid and mode transitions; Ogg Opus (RFC 7845) with mapping families 0, 1 and 255,
+  OpusTags, pre-skip, output gain, trimming and seeking with pre-roll; packet-level Opus from `A_OPUS`; the
+  RFC 8251 vectors (fetched by `fetch_vectors`) with final ranges and `opus_compare` in Ada; the offline
+  libopus oracle (`make_opus_oracle`, 9 committed cases); Opus fuzzing.

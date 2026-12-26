@@ -14,10 +14,10 @@ package body Audiolib.Capabilities is
            (case Codec is
                when PCM            => Verified,
                when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
-               when Vorbis         => (if Kind = Unknown_Container then Verified else Unsupported),
+               when Vorbis | Opus  => (if Kind = Unknown_Container then Verified else Unsupported),
                when others         => Unsupported),
          when FLAC_Stream => (if Codec = FLAC then Verified else Unsupported),
-         when Ogg         => (if Codec in FLAC | Vorbis then Verified else Unsupported),
+         when Ogg         => (if Codec in FLAC | Vorbis | Opus then Verified else Unsupported),
          when others      => Unsupported);
 
    function Feature_Support (Item : Feature) return Support_Level is
@@ -42,6 +42,12 @@ package body Audiolib.Capabilities is
          "the Ogg FLAC mapping 1.0: one FLAC frame per packet, CRC and MD5 checked, exact seeking"
       elsif Kind = Unknown_Container and then Codec = Vorbis then
          "Matroska A_VORBIS (Xiph-laced headers): one Vorbis audio packet per packet"
+      elsif Kind = Ogg and then Codec = Opus then
+         "Opus (RFC 6716, RFC 8251) in Ogg (RFC 7845): SILK, CELT and hybrid, mapping families 0, 1 and 255,"
+         & " 1 to 8 channels by default (at most 255), pre-skip, output gain and end trimming, exact seeking with"
+         & " 80 ms pre-roll"
+      elsif Kind = Unknown_Container and then Codec = Opus then
+         "Matroska A_OPUS (an OpusHead as codec private data): one Opus packet per packet, every sample returned"
       else "");
 
    function Level_Image (Level : Support_Level) return String is

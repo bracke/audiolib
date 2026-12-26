@@ -73,7 +73,7 @@ is
    --  @enum Ogg_Lost_Sync Bytes skipped to the next Ogg page.
    --  @enum Ogg_Missing_Page A gap in the page sequence of the decoded stream; the packet across it is dropped.
    --  @enum Ogg_Bad_Packet An Ogg packet that is too large, unterminated or out of place.
-   --  @enum Ogg_No_Audio_Stream An Ogg link without a Vorbis or FLAC stream.
+   --  @enum Ogg_No_Audio_Stream An Ogg link without a Vorbis, Opus or FLAC stream.
    --  @enum Ogg_Stream_Ignored Another logical stream of a link that is not decoded.
    --  @enum Ogg_Link_Change A chained link whose codec, channels or sample rate differ from the first link.
    --  @enum Ogg_Bad_Granule A granule position inconsistent with the decoded samples.
@@ -85,6 +85,9 @@ is
    --  @enum Vorbis_Bad_Mapping An invalid Vorbis mapping configuration.
    --  @enum Vorbis_Bad_Mode An invalid Vorbis mode configuration.
    --  @enum Vorbis_Bad_Packet A Vorbis audio packet that cannot be decoded; it is skipped.
+   --  @enum Opus_Bad_Header An OpusHead or OpusTags header with the wrong signature, version or length.
+   --  @enum Opus_Bad_Mapping An OpusHead channel mapping that breaks its family's rules.
+   --  @enum Opus_Bad_Packet An Opus audio packet that cannot be decoded; it is skipped.
    --  @enum Seek_Out_Of_Range A seek target beyond the end of the stream.
    type Diagnostic_Code is
      (No_Diagnostic,
@@ -115,6 +118,8 @@ is
       --  Vorbis.
       Vorbis_Bad_Header, Vorbis_Bad_Identification, Vorbis_Bad_Codebook, Vorbis_Bad_Floor, Vorbis_Bad_Residue,
       Vorbis_Bad_Mapping, Vorbis_Bad_Mode, Vorbis_Bad_Packet,
+      --  Opus.
+      Opus_Bad_Header, Opus_Bad_Mapping, Opus_Bad_Packet,
       --  Seeking.
       Seek_Out_Of_Range);
 

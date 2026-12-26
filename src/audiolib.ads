@@ -89,7 +89,7 @@ is
    --  @enum PCM Uncompressed linear PCM, integer or float.
    --  @enum FLAC Free Lossless Audio Codec.
    --  @enum Vorbis Vorbis I.
-   --  @enum Opus Opus: recognised, not supported.
+   --  @enum Opus Opus (RFC 6716): SILK, CELT and hybrid.
    --  @enum Speex Speex: recognised, not supported.
    --  @enum AAC Advanced Audio Coding: recognised, not supported.
    --  @enum MPEG_Audio MPEG-1/2 audio layers I to III: recognised, not supported.
@@ -97,7 +97,7 @@ is
    type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, Speex, AAC, MPEG_Audio, Other_Codec);
 
    --  The codecs audiolib decodes.
-   subtype Supported_Codec is Codec_Id range PCM .. Vorbis;
+   subtype Supported_Codec is Codec_Id range PCM .. Opus;
 
    --  The lower-case name of a container.
    --  @param Kind The container.

@@ -32,7 +32,11 @@ package Audiolib.Decoders is
    --  Vorbis: A_VORBIS (Private_Data is the CodecPrivate: the identification, comment and setup headers in
    --  Xiph lacing); every packet is one Vorbis audio packet, the first after Configure or Reset only primes
    --  the overlap and gives no samples, and samples are Float_Samples.
-   --  Other identifiers of known codecs (A_OPUS, Opus, A_AAC, mp4a, A_MPEG/L3, .mp3 and more) are
+   --  Opus: A_OPUS (Private_Data is the CodecPrivate: an OpusHead of RFC 7845 section 5.1, mapping families
+   --  0, 1 and 255); every packet is one Opus packet of all the header's streams, decoded to Float_Samples at
+   --  48 kHz with the header's output gain applied. Every decoded sample is returned: dropping the pre-skip
+   --  (Matroska CodecDelay) and the end trimming (DiscardPadding) is the container's task.
+   --  Other identifiers of known codecs (Opus, A_AAC, mp4a, A_MPEG/L3, .mp3 and more) are
    --  recognised and reported with Unsupported_Codec until the codec is supported.
 
    --  Codec configuration bytes.

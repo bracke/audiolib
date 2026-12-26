@@ -67,3 +67,34 @@ the project's own; the encoder's and decoder's output carries no licence of its 
 | gen_floor1_res0_sparse | Generated | 3289 | dc99b70906d8a274002667839bf3362a61a99d7b2a6d08531c69964e28b14543 | 52992 | d739336d9fefa414d8092696a35498d3937773a63e97cd24aa33d6d3d8e77632 |
 | gen_floor1_res1_ordered_submaps | Generated | 9789 | 21c56b78e005d414d7021d2f500f4d034137a0505dc474293ee02b9c727d199e | 161664 | e6e9729aa4ebe48b14fd05e0109202a689619347aa96041d8ebe796b14f9ae3c |
 | gen_floor1_res2_51 | Generated | 15724 | 53b63c58f20b9b0d8664fe7563205437f7111d31fe636669fff5c3deaf230764 | 339072 | 252ad96d833a05f5eb0fdc6b208afd71a0eea38456bb51a62097df77ee0fd4eb |
+
+## Opus oracle (`tests/fixtures/oracle/`)
+
+The offline oracle approach approved by the owner for Vorbis, extended to Opus on 2026-12-26 (docs/TESTING.md):
+FFmpeg 6.1.1 with libopus 1.4 (Ubuntu 24.04 packages), run by hand through `make_opus_oracle`, never by the
+tests. The input is the project-owned signal of `Audiolib_Fixtures.Oracle.Signal` at 48 kHz, written as a
+32-bit float WAV and encoded with
+
+    ffmpeg -i input.wav -c:a libopus -application APP -b:a RATEk -frame_duration MS [-mapping_family F]
+           -map_metadata -1 -fflags +bitexact -flags:a +bitexact -f ogg NAME.opus
+
+and decoded with
+
+    ffmpeg -request_sample_fmt flt -c:a libopus -i NAME.opus -f f32le -c:a pcm_f32le NAME.f32
+
+to libopus' float output (its 16-bit output soft-clips). Both files of every case are committed; all are
+MIT-licensed project material (the signal is the project's own; the encoder's and decoder's output carries no
+licence of its own). The modes in each name are checked by the tests from the packets' TOC bytes.
+`make_opus_oracle --check` (a check_all lane) and the tests verify these digests.
+
+| Case | Channels | Encoding | Opus size | Opus SHA-256 | f32 size | f32 SHA-256 |
+|---|---|---|---|---|---|---|
+| opus_silk_mono_voip | 1 | voip, 12 kbit/s, 20 ms, family 0 | 1888 | 4e504611a5e73a320779d435a6f54708c57bd6caa421896e5270f4646f7db70f | 173244 | a03d44b88bbd73abfeef6d75b7932cb5395e1a3716c8b1b12d55e2203d24ef6d |
+| opus_silk_stereo_60ms | 2 | voip, 12 kbit/s, 60 ms, family 0 | 1697 | 6de3ff984b20b427c7c7cbf53cac0f4425c3cf7861d4d95ada8921c078525fde | 307336 | a00368ea3a24c4b43115142936bd65a55a3dd6bb4ec37f026677b2b86ba499c6 |
+| opus_hybrid_stereo | 2 | audio, 32 kbit/s, 20 ms, family 0 | 6906 | d9f6cffeeb9a51dc21918c6dee5c9882bfc05778dcc0f5f5e57080d6e7c8c6ef | 320056 | 799c641e5fd2a0d41acc097c8b3207fc8d85ed904c69360be20edf90f7e4c3c0 |
+| opus_celt_mono_2_5ms | 1 | lowdelay, 64 kbit/s, 2.5 ms, family 0 | 6389 | 4e4a738416463949f5c4e0e771979d86d686428bd31b497b4b42d8a58274d7a7 | 96004 | b39cc383ac9291b6c356009708c6101b6cbb65254eb11021fc5e011511f6a825 |
+| opus_celt_stereo_10ms | 2 | audio, 160 kbit/s, 10 ms, family 0 | 26042 | c9094752050f21ce11d7026195f30327457715db00226cd87cef4659346ff8ae | 288984 | 2877cef07981df1ebd4044b346c336c873d7e75e1297b714f1a2e5523a4ba98c |
+| opus_celt_stereo_40ms | 2 | audio, 96 kbit/s, 40 ms, family 0 | 16572 | ffe20ad18961a105212a7629a5d973a55bf399529253058034c881d0af0124e3 | 266664 | 10afe8a55652f3b7533be80dfb79df1c7b37af5e54477c3073aba31ba3c903c5 |
+| opus_51_family1 | 6 | audio, 256 kbit/s, 20 ms, family 1 | 35954 | 540ce292cec6158ab08201e3d1a9ec385e0dbcf90c773ae4ff411b13d043cd41 | 691464 | 08e879726d7780385624544bc3512e60367006808aca944ad4fd2e07c6ff4013 |
+| opus_71_family1 | 8 | audio, 320 kbit/s, 20 ms, family 1 | 37199 | 08f3caa8409aadc1940fd141c534a527e71a2c907c5e59d3fbb9b68d29a20334 | 768416 | f5c8d7f374bde5eeb58c8ceabb6d3ee269dc0368436055dd7ff6faeb3a448fe4 |
+| opus_quad_family255 | 4 | audio, 160 kbit/s, 20 ms, family 255 | 12573 | 124aceef0fd31657e5bba84c32d19693891fb47ea8e06f7b6e99b5a736a6d968 | 422512 | 2b6c6d861935e70b29a64e572fa7f3bb5f682d2c74ae20edafeff7944d30019f |
