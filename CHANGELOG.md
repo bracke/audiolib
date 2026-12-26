@@ -11,3 +11,8 @@
   bits, CRC-8, CRC-16 and MD5 checks, seek tables and exact seeking, Vorbis comments and channel masks;
   packet-level FLAC from `A_FLAC` and `dfLa`; the IETF CELLAR testbench (`fetch_vectors`) and a FLAC fixture
   encoder in the suite; FLAC fuzzing.
+- M3: Ogg (RFC 3533): pages, CRC-32, lacing, spanning packets, multiplexed and chained streams, damage
+  recovery, granule trimming, exact seeking by bisection; Vorbis I: every codebook, floor (0 and 1),
+  residue (0, 1, 2), mapping and coupling, window and inverse MDCT, in Ogg and as `A_VORBIS` packets; Ogg
+  FLAC with CRC and MD5 checks; a Vorbis fixture writer and an Ogg page writer in the suite; the offline
+  libvorbis oracle (`make_vorbis_oracle`, 17 committed cases); Ogg and Vorbis fuzzing.

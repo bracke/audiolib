@@ -22,3 +22,48 @@ material (the FLAC testbench, from M2) is never committed and is listed in `docs
 | flac_mid_side_variable.flac | 56824 | 1ad0bfc4c31bd47ce48c7213168ae6c923ddd7d8b36d4eaa8a3c766840c89d17 | FLAC mid-side stereo, variable blocks, escaped partitions | MIT (generated) |
 | flac_s8_mono_wasted.flac | 3576 | 9da2834ec1531207866d8034ec2b994792efdf6480c557fb866a0d1f801619ec | FLAC 8-bit mono, wasted bits, constant and silent blocks | MIT (generated) |
 | flac_s32_side_verbatim.flac | 24449 | cdfa94a1de9eb41293390c89a298777e13eaef722074c969b6e573ad7806410d | FLAC 32-bit left-side stereo, verbatim subframes | MIT (generated) |
+| vorbis_floor1_stereo.ogg | 5074 | 290e9bd0f983683c9f0684d2a8c416ff8329c8af6e1494dc50807ceb7ea13cdb | Ogg Vorbis, floor 1, residue 2, coupled stereo | MIT (generated) |
+| vorbis_floor0_mono_trimmed.ogg | 3145 | aa5b44297d7a40f0a12ef4398f5982e894daf711d46c8207fe3d2bd9ef40e901 | Ogg Vorbis, floor 0, residue 0, lookup 1, trimmed both ends | MIT (generated) |
+| vorbis_res1_51_submaps.ogg | 10585 | e0ea69b4df0e6c0530c278324044def053bd63eef63f7902d375b93444208418 | Ogg Vorbis 5.1, residue 1, two submaps, short blocks, cut packets | MIT (generated) |
+| vorbis_chained.ogg | 5389 | a2d3b668a99f23bb4403aed3c1f304a263dfdba7a206dc4130362541c10a158d | Ogg Vorbis, two chained links of one format | MIT (generated) |
+| flac_s16_stereo.oga | 97823 | a994e2ba31c30fdc8e46cf1c914769b42f8a6ab2a6511bb90a8df1ae2cd7b938 | Ogg FLAC 16-bit stereo, fixed blocks | MIT (generated) |
+| flac_s24_variable.oga | 51526 | ba993864d8d870ebacf113e225293e30a28973ce656a15409938955a7c28cca8 | Ogg FLAC 24-bit mono, variable blocks, LPC, 5-bit Rice parameters | MIT (generated) |
+
+## Vorbis oracle (`tests/fixtures/oracle/`)
+
+The offline oracle approved by the owner on 2026-12-26 (docs/TESTING.md): FFmpeg 6.1.1 with libvorbis 1.3.7
+(Ubuntu 24.04 packages), run by hand through `make_vorbis_oracle`, never by the tests. `Encoded` cases are the
+project-owned signal of `Audiolib_Fixtures.Oracle.Signal`, written as a 32-bit float WAV and encoded with
+
+    ffmpeg -i input.wav -c:a libvorbis -q:a Q -map_metadata -1 -fflags +bitexact -flags:a +bitexact
+           -page_duration 100000 -f ogg NAME.ogg
+
+`Generated` cases are streams of the fixture writer `Audiolib_Fixtures.Vorbis` (rebuilt by the tests, not
+committed). Every case is decoded with
+
+    ffmpeg -c:a libvorbis -i NAME.ogg -f s16le -c:a pcm_s16le NAME.s16
+
+to libvorbis' float output v written as trunc (v * 32767). The committed files are the `.ogg` files of the
+Encoded cases and every `.s16`; all are MIT-licensed project material (the signal and the fixture streams are
+the project's own; the encoder's and decoder's output carries no licence of its own). `make_vorbis_oracle
+--check` (a check_all lane) and the tests verify these digests.
+
+| Case | Kind | Ogg size | Ogg SHA-256 | s16 size | s16 SHA-256 |
+|---|---|---|---|---|---|
+| vorbis_qm1_mono_8000 | Encoded | 4995 | 8e605d7e73496a3c2609a2301ed47e5e59590cf9e10ce74878dc661ccddb6dfd | 16000 | ddf11a7a81b877bcbb90f7699da4ad77d2fb22d8818aed24411f3e40f1fac6a5 |
+| vorbis_q0_mono_11025 | Encoded | 4519 | 586882d89b24b01cead7627268b7cc95a3e5bc7f81b4088060aad06c955349a3 | 17640 | 083f475f2e324de680954573f974d02c552d6a8dc5b8f0030c1e21cd92974d96 |
+| vorbis_q2_stereo_22050 | Encoded | 7396 | 6d633abfe0f0e3e40de47cdb9abbbf58895ba7819c72e93bfb7ab2db89ceb53e | 52920 | 92287660cf600f0fca5556b82c106c2b1e52ca0895b71432f13a2c70bcb60716 |
+| vorbis_q5_stereo_44100 | Encoded | 10667 | 0d16241d108570e055b8e430efb74cb2e1ced347b3771f1fff1a7d7cc6039bd7 | 88200 | e7b996b4629449e0a88a07293d567c2c9040063e1b043916a11d8ccbc19ca6f4 |
+| vorbis_q10_stereo_48000 | Encoded | 14521 | 95b9ef293e87d50c31b57c298212238b8392ec14ff9854f186ff32aa56223707 | 76800 | a2b301d63a3a46d1f76d5e75fa18def4d366f6b7603c1fb0955c563057dd1e0f |
+| vorbis_q4_3ch_32000 | Encoded | 9874 | ddc66e838b17e6c60060f02de278ebb9e293732c1e2b4c297ed69e1cab3c88e0 | 76800 | a22a5972c72ffc83bc1bf0e8e0abbb158f3799e70f6f0c0471eec4b6c13de07d |
+| vorbis_q3_quad_44100 | Encoded | 10359 | 335d68f699b64412e8a7563470af78f2fd2ac6dede7bd8cefbf9c8fffcc86df9 | 105840 | 0bd522c488e6bb61329c5d2bbebd6972afd3ec8a2af76dcb86276fb12a679cc6 |
+| vorbis_q6_51_48000 | Encoded | 24834 | 5db40afaf68aef2ba8744acab05362f1ab27b515f204b22a8ea71f3d0dad3d07 | 172800 | c4ff8f056049725199bb9c223771ce64049b74b6e12dff90d1155e27e8e1b7d1 |
+| vorbis_q4_61_44100 | Encoded | 16041 | 4b992c0b838aa04265bc75a0a932cd924018d999d1af35a5ae2727ada60f4bb7 | 154350 | e8124a0289892dc2e64aca57e49ebd4cee6060b1c9ec641f7f235c665242bd1b |
+| vorbis_q4_71_48000 | Encoded | 20228 | c1150fcf01419514229b28388ad2d9d18ef6f56a89558b0f8908d21f24eb6803 | 192000 | 6283a25cf73722c554997ab22c6a5ddbde8f7797fc2fcb300412dcefb490fbed |
+| vorbis_q8_stereo_96000 | Encoded | 11476 | dda11a3fef7fb288d9875d3653acbd5c67c8453fda547d3bbe3417d071f68717 | 96000 | 91f430689b4658b8c16fb201e7c88862fbe41e56f3c3c723bea7694cdefdf65b |
+| gen_floor0_res0_lookup1 | Generated | 3370 | e957d8f048a6a31e98f6df984ffdec3e18131a8953a6f5f7750e28c0b097518e | 63744 | e1d3ea09e8ba5c22503b52bbfdfe386c0c126d99ca3a40a9f0a8f85f2731f83b |
+| gen_floor0_res1_lookup2_odd | Generated | 5399 | fa1310211f20dd4a3ecab6c7c6ef5fbf8291d2677475dd89194df36906cf3d65 | 91648 | 7a5f84a9996bb31f65b64e23009f059f7866c379d657bdb1824490ab7eb654a5 |
+| gen_floor0_res2_small_blocks | Generated | 2528 | dd7d8a7ca7da1915e7692cb55c79f8f82ed3e0138581ee1e0c506dcc3c82119e | 40704 | c7a450bbefef9b9018619a9cfe36c8cc9b957ef65d662c21123e57181d653503 |
+| gen_floor1_res0_sparse | Generated | 3289 | dc99b70906d8a274002667839bf3362a61a99d7b2a6d08531c69964e28b14543 | 52992 | d739336d9fefa414d8092696a35498d3937773a63e97cd24aa33d6d3d8e77632 |
+| gen_floor1_res1_ordered_submaps | Generated | 9789 | 21c56b78e005d414d7021d2f500f4d034137a0505dc474293ee02b9c727d199e | 161664 | e6e9729aa4ebe48b14fd05e0109202a689619347aa96041d8ebe796b14f9ae3c |
+| gen_floor1_res2_51 | Generated | 15724 | 53b63c58f20b9b0d8664fe7563205437f7111d31fe636669fff5c3deaf230764 | 339072 | 252ad96d833a05f5eb0fdc6b208afd71a0eea38456bb51a62097df77ee0fd4eb |

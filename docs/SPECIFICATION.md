@@ -6,9 +6,9 @@ stays normative; this file records how its open points were read.
 ## Owner decisions
 
 - 2026-12-25: audiolib is a separate crate and starts with PCM, FLAC and Vorbis (plan §1.2).
-- **For owner review:** the offline Vorbis oracle of plan §2.3 and §8.2 (FFmpeg with libvorbis, run only by
-  `make_vorbis_oracle`, outputs committed and pinned) applies the decision taken for videolib M11 (an offline
-  FFmpeg oracle). It is not yet in use; M3 does not start until the owner confirms it applies here.
+- 2026-12-26: the offline Vorbis oracle of plan §2.3 and §8.2 is confirmed by the owner: FFmpeg with
+  libvorbis, run only by `make_vorbis_oracle`, outputs committed and pinned by SHA-256 (the decision taken
+  for videolib M11). The cases and their provenance are in `tests/fixtures/MANIFEST.md`.
 
 ## WAV (M1)
 
@@ -66,6 +66,64 @@ stays normative; this file records how its open points were read.
 - **Packets** (`A_FLAC`, `dfLa`): each packet is one frame; a frame whose properties differ from STREAMINFO
   is `unsupported_feature`, bytes after the frame are a warning, a packet cut inside the frame `malformed`.
   The container's rate, channels and bits are only compared with STREAMINFO (`config_mismatch`).
+
+## Ogg (M3, RFC 3533)
+
+- **Pages** are accepted only with version 0, a valid segment table and a matching CRC-32 (polynomial
+  04C11DB7, initial value 0, computed with the CRC field zeroed). A page with a wrong CRC is skipped with the
+  packets across it (`ogg_page_crc`, `integrity_error` for that read); bytes that are not a page are skipped
+  to the next capture pattern whose page parses (`ogg_lost_sync`); a gap in the sequence numbers of the
+  decoded stream drops the packet across it (`ogg_missing_page`). After any such loss Vorbis restarts its
+  overlap, so the next packet primes the decoder again, as after a seek.
+- **Links and streams**: each link is a group of beginning-of-stream pages and their streams. The first
+  logical stream that begins with a Vorbis identification header or an Ogg FLAC first packet is decoded;
+  the others (Opus, Speex, Theora, a second audio stream) are reported (`ogg_stream_ignored`). At most 32
+  streams per link and 4096 links are accepted (`over_limit`). A link without Vorbis or FLAC is
+  `unsupported_codec` (`ogg_no_audio_stream`).
+- **Chained links** of the same codec, channel count and sample rate play as one stream; a link that
+  differs stops the reader at the end of the earlier link with `unsupported_feature` (`ogg_link_change`),
+  because one description cannot describe both. With a known size, every link is found at open (by
+  bisection on the serial numbers of each link, then the last granule of its end), which gives the total
+  and the description; with an unknown size, links are opened as they come and there is no total.
+- **Header placement** follows the mappings: the Vorbis identification header and the Ogg FLAC first packet
+  must each be alone on, and end on, the first page; a stream whose first packet spans pages is refused.
+  Audio sharing the last header page is accepted with a warning.
+- **Granule positions of Vorbis** (Vorbis I §A.2): the samples of a link start at the granule of the
+  first page that completes an audio packet, less the samples its packets produce; a first granule smaller
+  than those samples discards samples at the start, and the granule of the last page trims the end. When
+  the first audio page is also the last (libvorbis' rule for this corner case, which the specification
+  leaves open) the start is 0 and only the end is trimmed.
+- **Granule positions of Ogg FLAC** are sample counts (the mapping 1.0 uses the number of samples, as
+  FFmpeg writes them); frame positions come from the frame headers, which are exact.
+- **Seeking** bisects on page granules in the current link, decodes from one page before the target page
+  (Vorbis needs the previous packet for its overlap: a margin of three long blocks; FLAC two maximum
+  blocks), and decodes forward to the exact sample. The last page of a link is never used as an anchor,
+  because its granule is a trim, not a packet end; the search steps back a page instead. When the anchor
+  cannot be found the seek decodes from the start of the link, which is always correct.
+
+## Vorbis (M3, Vorbis I specification)
+
+- **Output** is 32-bit float samples (`Float_Samples`, bits 0), in the channel order of Vorbis I §4.3.9;
+  positions come from that order, or from a `WAVEFORMATEXTENSIBLE_CHANNEL_MASK` comment.
+- **Versions**: a version other than 0 is `unsupported_feature`. Identification, codebook, floor, residue,
+  mapping and mode values outside the specification are `malformed`, with the codes of `docs/ERRORS.md`;
+  overspecified and underspecified Huffman trees are malformed, except a single entry of length 1.
+- **Damaged packets** (an empty packet, a header among the audio, an absent mode, a packet ending before
+  its window flags) produce no samples and leave the decoder unchanged (`vorbis_bad_packet`); a packet that
+  ends inside its floors or residues decodes the rest as zero (Vorbis I §4.3.1, end-of-packet).
+- **Inverse MDCT**: computed through a DCT-IV of size N/2 with a complex FFT of size N/4 (pre- and post-
+  twiddles exp(−iπ(k + 1/8)/M)); the test suite checks it against the O(N²) definition of Vorbis I §4.3.7
+  at every block size, and its scaling equals libvorbis'.
+- **Bounded values**: codebook values, floor 0 coefficients and curves, and floor-times-residue products
+  are bounded at ±10^30, so that a hostile stream can neither overflow nor produce non-finite samples (the
+  validity checks of every build mode stay on). Real streams never reach the bound.
+- **Residue type 2** interleaves by the specification: the vector of all channels is decoded as one, and
+  sample i goes to channel i mod channels. libvorbis deinterleaves partitions that do not start at a
+  multiple of the channel count from channel 0; the fixture writer therefore uses frame-aligned
+  partitions, where both agree, and the difference is not exercised by any encoder we know.
+- **Oracle comparison**: FFmpeg's libvorbis decoder outputs 16-bit samples, trunc (v × 32767) of libvorbis'
+  single-precision output v. A decode within 2^-14 of s16 / 32767 is equal to the oracle within its own
+  quantisation; frame counts must be equal.
 
 ## PCM floats
 

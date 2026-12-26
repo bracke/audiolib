@@ -15,9 +15,13 @@ packet-level decoder interface, and neither crate depends on the other.
 - **FLAC** (RFC 9639): every coding tool, 4 to 32 bits, 1 to 8 channels, CRC and MD5 checks, seek tables and
   exact seeking, Vorbis comments, streams without metadata; verified against the IETF CELLAR testbench.
 - **FLAC packets** from Matroska `A_FLAC` and ISO BMFF `fLaC`/`dfLa`.
+- **Ogg** (RFC 3533): page CRCs, lacing, multiplexed and chained streams, granule trimming, exact seeking.
+- **Vorbis I** in Ogg and as Matroska `A_VORBIS` packets: every floor, residue, mapping and codebook type,
+  1 to 8 channels; verified against libvorbis through a committed offline oracle.
+- **Ogg FLAC** (mapping 1.0), with CRC and MD5 checks and exact seeking.
 
-Planned: Ogg with FLAC and Vorbis (M3). Not planned without an owner decision: Opus, AAC. Device output is
-the caller's: audiolib delivers decoded samples.
+Not planned without an owner decision: Opus, AAC. Device output is the caller's: audiolib delivers decoded
+samples.
 
 ## Use
 

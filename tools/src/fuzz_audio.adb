@@ -13,15 +13,17 @@ with Audiolib.Diagnostics;
 with Audiolib.Limits;
 with Audiolib_Fixtures.Catalogue;
 with Audiolib_Fixtures.FLAC;
+with Audiolib_Fixtures.Vorbis;
 with Audiolib_Tool_Support;
 
 --  Deterministic mutation fuzzing of every catalogue fixture through the reader (read, seek, read) and of
---  PCM and FLAC packets through the packet decoder under small limits; with --flac DIR, the .flac files of
---  DIR and its subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors) are seeds too.
+--  PCM, FLAC and Vorbis packets (and Vorbis headers) through the packet decoder under small limits; with
+--  --corpus DIR (or --flac DIR), the .flac, .ogg and .oga files of DIR and its subdirectories up to 512 KiB
+--  (the FLAC testbench, fetched by fetch_vectors; the Vorbis oracle streams) are seeds too.
 --  A run fails when any input raises an exception or takes longer than the per-input time bound; the failing
 --  input is written to tests/fixtures/generated/ for reproduction.
 --
---     alr --chdir=tools exec -- ./bin/fuzz_audio [--iterations N] [--seed S] [--flac DIR]
+--     alr --chdir=tools exec -- ./bin/fuzz_audio [--iterations N] [--seed S] [--corpus DIR]
 --
 --  Mutations: bit flips, byte overwrites with boundary values, truncation, insertion, deletion, chunk
 --  duplication and size-field corruption (32-bit words set to 0, 1, 2**31 and 2**32 - 1).
@@ -139,7 +141,13 @@ procedure Fuzz_Audio is
    FLAC_Private : constant Byte_Array :=
      Byte_Array'([16#66#, 16#4C#, 16#61#, 16#43#]) & Audiolib_Fixtures.FLAC.Metadata_Of ((others => <>));
 
-   --  Decode Input as packets of every PCM identifier and as a FLAC frame.
+   --  The Vorbis configuration packets are decoded against: a 3-channel stream with two submaps.
+   Vorbis_Spec    : constant Audiolib_Fixtures.Vorbis.Stream_Spec :=
+     (Channels => 3, Residue => 2, Coupling => True, Submaps => 2, others => <>);
+   Vorbis_Private : constant Byte_Array := Audiolib_Fixtures.Vorbis.Codec_Private (Vorbis_Spec);
+
+   --  Decode Input as packets of every PCM identifier, as a FLAC frame and as Vorbis audio packets; and as
+   --  the Vorbis setup header of a configuration.
    procedure Exercise_Packets (Input : Byte_Array) is
       use type Audiolib.Status_Code;
       type Text_Access is access constant String;
@@ -171,9 +179,29 @@ procedure Fuzz_Audio is
             Dec.Decode (Input (Input'First .. Input'First + Input'Length / 2 - 1), Buffer, S);
          end if;
       end if;
+      Audiolib.Decoders.From_Container ("A_VORBIS", Vorbis_Private, 0, 0, 0, Config, Diags, S);
+      if S = Audiolib.Ok then
+         Dec.Configure (Config, S, Fuzz_Limits);
+         if S = Audiolib.Ok then
+            Dec.Decode (Audiolib_Fixtures.Vorbis.Audio_Packet (Vorbis_Spec, 1), Buffer, S);
+            Dec.Decode (Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min (Input'Length, 8_192)
+                               - 1), Buffer, S);
+         end if;
+      end if;
+      declare
+         Head : constant Byte_Array := Vorbis_Private
+           (Vorbis_Private'First .. Vorbis_Private'Last - Audiolib_Fixtures.Vorbis.Setup (Vorbis_Spec)'Length);
+      begin
+         Audiolib.Decoders.From_Container
+           ("A_VORBIS", Head & Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                                        (Input'Length, 16_384) - 1), 0, 0, 0, Config, Diags, S);
+         if S = Audiolib.Ok then
+            Dec.Configure (Config, S, Fuzz_Limits);
+         end if;
+      end;
    end Exercise_Packets;
 
-   --  Fuzz every .flac file of Folder and its subdirectories up to 512 KiB.
+   --  Fuzz every .flac, .ogg and .oga file of Folder and its subdirectories up to 512 KiB.
    procedure Fuzz_Directory (Folder : String);
 
    procedure Fuzz_Seed (Name : String; Original : Byte_Array) is
@@ -224,7 +252,9 @@ procedure Fuzz_Audio is
                if Name /= "." and then Name /= ".." and then Name /= ".git" then
                   Fuzz_Directory (Path);
                end if;
-            elsif Extension (Name) = "flac" and then Size (Item) <= 512 * 1_024 then
+            elsif (Extension (Name) = "flac" or else Extension (Name) = "ogg" or else Extension (Name) = "oga")
+              and then Size (Item) <= 512 * 1_024
+            then
                Fuzz_Seed (Name, Audiolib_Tool_Support.Read_Bytes (Path));
             end if;
          end;
@@ -239,14 +269,16 @@ begin
       if Ada.Command_Line.Argument (Index) = "--iterations" and then Index < Ada.Command_Line.Argument_Count then
          Iterations := Natural'Value (Ada.Command_Line.Argument (Index + 1));
          Index := Index + 2;
-      elsif Ada.Command_Line.Argument (Index) = "--flac" and then Index < Ada.Command_Line.Argument_Count then
+      elsif (Ada.Command_Line.Argument (Index) = "--flac" or else Ada.Command_Line.Argument (Index) = "--corpus")
+        and then Index < Ada.Command_Line.Argument_Count
+      then
          FLAC_Directory := Ada.Strings.Unbounded.To_Unbounded_String (Ada.Command_Line.Argument (Index + 1));
          Index := Index + 2;
       elsif Ada.Command_Line.Argument (Index) = "--seed" and then Index < Ada.Command_Line.Argument_Count then
          Seed := Unsigned_64'Value (Ada.Command_Line.Argument (Index + 1));
          Index := Index + 2;
       else
-         Ada.Text_IO.Put_Line ("usage: fuzz_audio [--iterations N] [--seed S] [--flac DIR]");
+         Ada.Text_IO.Put_Line ("usage: fuzz_audio [--iterations N] [--seed S] [--corpus DIR]");
          Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
          return;
       end if;

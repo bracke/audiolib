@@ -15,12 +15,12 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `ok` | Success. |
 | `end_of_stream` | No more frames; stable on repetition. |
 | `unknown_format` | The bytes match no known container. |
-| `unsupported_container` | A recognised container that is not supported (RF64, AIFF, MPEG audio; Ogg until M3). |
-| `unsupported_codec` | A codec that is not supported (a compressed WAV format tag, a known non-PCM identifier). |
-| `unsupported_feature` | A supported codec using an unsupported feature (non-interleaved `lpcm`; a FLAC stream whose channels, bit depth or rate change). |
+| `unsupported_container` | A recognised container that is not supported (RF64, AIFF, MPEG audio). |
+| `unsupported_codec` | A codec that is not supported (a compressed WAV format tag, a known identifier that is not decoded, an Ogg link without a Vorbis or FLAC stream). |
+| `unsupported_feature` | A supported codec using an unsupported feature (non-interleaved `lpcm`; a FLAC stream whose channels, bit depth or rate change; a Vorbis version other than 0; a chained Ogg link of another format). |
 | `malformed` | The input violates its specification. |
 | `truncated` | The input ends inside a structure. |
-| `integrity_error` | A normative checksum does not match: a FLAC frame header CRC-8 or frame CRC-16 (that read only; decoding continues at the next frame), or the STREAMINFO MD5 at the end of the stream. |
+| `integrity_error` | A normative checksum does not match: a FLAC frame header CRC-8 or frame CRC-16 (that read only; decoding continues at the next frame), or the STREAMINFO MD5 at the end of the stream; an Ogg page CRC-32 (that page is skipped). |
 | `over_limit` | A limit of the limit set was reached; nothing was allocated for it. |
 | `out_of_memory` | An allocation failed. |
 | `io_error` | The source reported an error, or a file could not be opened. |
@@ -81,4 +81,21 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `flac_md5_unchecked` | information | The stream has no MD5, or it was not decoded linearly from its first frame (after a seek). |
 | `flac_lost_sync` | warning, `malformed` | Bytes between frames, or before the first frame of a stream without metadata, were skipped to the next frame header (warning); no frame header where one must start (error). |
 | `flac_bad_seek_table` | warning | A seek table whose length is not a multiple of 18, a second one, or one that is not ascending, is ignored; seeking bisects instead. |
+| `ogg_bad_page` | `malformed`, warning | An Ogg page header with a version other than 0, a segment table leaving the input, or a beginning-of-stream page repeating a serial number (errors at the start of a link); a false capture pattern between pages is skipped (warning). |
+| `ogg_page_crc` | `integrity_error` | An Ogg page whose CRC-32 differs: the page and the packets across it are dropped, decoding resumes at the next page. |
+| `ogg_lost_sync` | warning | Bytes between pages were skipped to the next capture pattern. |
+| `ogg_missing_page` | warning | A gap in the page sequence numbers of the decoded stream: the packet across the gap is dropped and Vorbis restarts its overlap. |
+| `ogg_bad_packet` | `malformed`, `truncated`, `over_limit`, warning | A header packet out of place, the link ending inside its headers, a packet over `Max_Packet_Bytes` (skipped), audio sharing the last header page (warning). |
+| `ogg_no_audio_stream` | `unsupported_codec` | No logical stream of the link begins with a Vorbis identification header or an Ogg FLAC first packet. |
+| `ogg_stream_ignored` | information, warning | Another logical stream of the link (Opus, Speex, Theora, a second audio stream) is not decoded; pages of an undeclared serial number are skipped (warning). |
+| `ogg_link_change` | `unsupported_feature` | A chained link whose codec, channel count or sample rate differs from the first link; the reader stops at the end of the earlier link. |
+| `ogg_bad_granule` | warning | A granule position inconsistent with the decoded samples (the last granule before the first sample: an empty link). |
+| `vorbis_bad_header` | `malformed` | A Vorbis header of the wrong type, order or signature, without its framing bit, cut short, or with a nonzero time domain transform. |
+| `vorbis_bad_identification` | `malformed`, `unsupported_feature` | Zero channels or rate, block sizes outside 64 to 8192 or the short one above the long one, no framing bit (malformed); a version other than 0 (feature). |
+| `vorbis_bad_codebook` | `malformed` | A codebook without its sync pattern, with no dimensions or entries, over- or underspecified, a reserved lookup type, an ordered codebook beyond 32-bit codewords or with more lengths than entries, a single entry whose codeword is not 1 bit. |
+| `vorbis_bad_floor` | `malformed` | A reserved floor type, a floor book beyond the codebooks, a floor 0 of rate or bark map size 0, a floor 1 with a repeated X value or more than 65 values. |
+| `vorbis_bad_residue` | `malformed` | A reserved residue type, a residue book beyond the codebooks or without a value mapping, more classification combinations than classbook entries. |
+| `vorbis_bad_mapping` | `malformed` | A reserved mapping type or nonzero reserved field, a coupling step with equal or absent channels, a channel multiplexed to an absent submap, a submap floor or residue beyond the configured ones. |
+| `vorbis_bad_mode` | `malformed` | A nonzero window or transform type, a mode mapping beyond the configured ones. |
+| `vorbis_bad_packet` | `malformed` (that packet) | An empty audio packet, a header among the audio, a packet whose mode is absent or that ends before its window flags: no frames, the decoder state is unchanged and decoding goes on. |
 | `seek_out_of_range` | `invalid_argument` | The seek target is past the last frame. |

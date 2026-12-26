@@ -13,8 +13,8 @@ with Audiolib_Tool_Support;
 --     alr --chdir=tools exec -- ./bin/check_coverage [--minimum BASIS_POINTS]
 --
 --  Builds tests with AUDIOLIB_BUILD_MODE=coverage, removes old counters, runs the suite, runs gcov over
---  the library's objects and requires the given minimum (default 8890 basis points, 88.90 %, the figure
---  recorded after M2 and raised with each milestone) of the executable lines under src/. docs/TESTING.md
+--  the library's objects and requires the given minimum (default 9020 basis points, 90.20 %, the figure
+--  recorded after M3 and raised with each milestone) of the executable lines under src/. docs/TESTING.md
 --  records the current figure.
 procedure Check_Coverage is
    use Ada.Strings.Unbounded;
@@ -23,7 +23,7 @@ procedure Check_Coverage is
 
    Root    : constant String := Audiolib_Tool_Support.Root;
    Objects : constant String := Root & "/obj/coverage/static";
-   Minimum : Natural := 8_890;
+   Minimum : Natural := 9_020;
    Errors  : Natural := 0;
    Status  : Integer;
    Suffix  : constant GNAT.OS_Lib.String_Access := GNAT.OS_Lib.Get_Executable_Suffix;

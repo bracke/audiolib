@@ -1,6 +1,7 @@
 with Ada.Unchecked_Deallocation;
 with Audiolib.Formats;
 with Audiolib.Internal.Containers.FLAC;
+with Audiolib.Internal.Containers.Ogg;
 with Audiolib.Internal.Containers.WAV;
 
 package body Audiolib.Readers is
@@ -47,6 +48,8 @@ package body Audiolib.Readers is
             Item.Impl := new Internal.Containers.WAV.WAV_Reader;
          when FLAC_Stream =>
             Item.Impl := new Internal.Containers.FLAC.FLAC_Reader;
+         when Ogg =>
+            Item.Impl := new Internal.Containers.Ogg.Ogg_Reader;
          when Unknown_Container =>
             D.Add (Item.Diags, D.Detect_Need_More, D.Error, "no known container signature");
             Status := Unknown_Format;

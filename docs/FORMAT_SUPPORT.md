@@ -13,7 +13,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 |---|---|
 | wav | verified |
 | flac | verified |
-| ogg | planned |
+| ogg | verified |
 | rf64 | unsupported |
 | aiff | unsupported |
 | mpeg-audio | unsupported |
@@ -24,11 +24,11 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 |---|---|---|---|
 | packets | pcm | verified | Matroska A_PCM and A_MS/ACM, ISO BMFF and QuickTime sowt, twos, raw, in24, in32, fl32, fl64, lpcm, ipcm, fpcm, and WAVEFORMATEX |
 | packets | flac | verified | Matroska A_FLAC and ISO BMFF fLaC (dfLa): one FLAC frame per packet |
-| packets | vorbis | planned |  |
+| packets | vorbis | verified | Matroska A_VORBIS (Xiph-laced headers): one Vorbis audio packet per packet |
 | wav | pcm | verified | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit |
 | flac | flac | verified | RFC 9639 streamable and non-subset streams: 4 to 32 bits, 1 to 8 channels, fixed and variable blocks, CRC and MD5 checked, seek tables, Vorbis comments, streams without metadata |
-| ogg | flac | planned |  |
-| ogg | vorbis | planned |  |
+| ogg | flac | verified | the Ogg FLAC mapping 1.0: one FLAC frame per packet, CRC and MD5 checked, exact seeking |
+| ogg | vorbis | verified | Vorbis I in Ogg (RFC 3533): every floor, residue, mapping and codebook type, 1 to 8 channels, page CRC checked, granule trimming, multiplexed and chained streams, exact seeking |
 
 ### Features
 
@@ -63,9 +63,24 @@ it differs, so this page cannot claim more than the library reports. `verified` 
   depth or rate change mid-stream are reported unsupported.
 - **FLAC packets** (M2): Matroska `A_FLAC` (CodecPrivate) and ISO BMFF `fLaC` (the `dfLa` payload), one
   frame per packet, rate, channels and bits from STREAMINFO.
+- **Ogg** (M3, RFC 3533): version 0 pages with CRC-32 checked, 255-byte lacing, packets spanning pages,
+  empty and continued pages; damaged pages, garbage and gaps are skipped and reported. Multiplexed links
+  decode their first Vorbis or FLAC stream and report the others; chained links of one format play as one
+  stream, a change of format stops with `unsupported_feature`. Totals come from the last granule of each
+  link (known sizes); exact seeking bisects on granules.
+- **Vorbis** (M3, Vorbis I): codebooks of every lookup type (0, 1, 2) and length coding (ordered, sparse,
+  plain); floor 0 (LSP) and floor 1; residues 0, 1 and 2; multiple submaps, channel coupling, both block
+  sizes from 64 to 8192; 1 to 8 channels by default (`Max_Channels`, at most 255); comments and channel
+  positions; start and end trimming by granule. Verified within 2^-14 of libvorbis on 11 libvorbis-encoded
+  streams (quality −1 to 10, 8 to 96 kHz, 1 to 8 channels) and 6 fixture streams for the features libvorbis
+  does not write (floor 0, residues 0 and 1, lookup type 1); see `tests/fixtures/MANIFEST.md`.
+- **Vorbis packets** (M3): Matroska `A_VORBIS`, the three headers Xiph-laced in CodecPrivate, one audio
+  packet per packet.
+- **Ogg FLAC** (M3, mapping 1.0): the FLAC frames of M2 in Ogg, with or without a header count; exact
+  seeking from the frame headers; the STREAMINFO MD5 after a linear decode.
 
 ## Not supported
 
 Encoding, resampling, device output, embedded pictures, Opus and AAC (separate owner decisions), MP3 and
-other lossy codecs; FLAC streams whose properties change mid-stream. Ogg (with FLAC and Vorbis, M3) is
-planned; see `docs/ROADMAP.md`.
+other lossy codecs; FLAC streams whose properties change mid-stream; chained Ogg links whose codec, channels
+or rate change; Opus, Speex and Theora streams in Ogg (reported and ignored). See `docs/ROADMAP.md`.

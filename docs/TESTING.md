@@ -22,7 +22,11 @@ in binary32 and binary64; WAV files of every layout, with tags, odd chunks and e
 packets of every identifier; FLAC streams from a fixture encoder of their own (`Audiolib_Fixtures.FLAC`,
 with its own bit writer, CRCs and MD5) that codes every subframe type and order, partition orders 0 to 15,
 4 and 5-bit Rice parameters, escapes with 0 and more bits, wasted bits, the four channel assignments, every
-block size and rate code, fixed and variable blocks, seek tables and comments. Tests build what they need
+block size and rate code, fixed and variable blocks, seek tables and comments; Ogg pages from a page writer
+of their own (`Audiolib_Fixtures.Ogg`: lacing, flushes, empty pages, multiplexing, patched headers with
+their CRC) and Vorbis streams from a fixture writer (`Audiolib_Fixtures.Vorbis`: its own codebooks, both
+floors, the three residues, both lookup types, the three length codings, coupling, submaps, unused floors,
+cut packets, trimming, and deliberate faults in every header). Tests build what they need
 in memory. The named catalogue
 (`Audiolib_Fixtures.Catalogue`) is written by `generate_fixtures` and listed with SHA-256 in
 `tests/fixtures/MANIFEST.md`, which `check_fixtures` keeps equal to the generators.
@@ -32,11 +36,11 @@ in memory. The named catalogue
 | Material | Licence | Handling |
 |---|---|---|
 | FLAC decoder testbench (ietf-wg-cellar/flac-test-files) | CC0-1.0 | fetched by `fetch_vectors` at commit `aa7b0c6cf32994c106ae517a08134c28a96ff5b2` into `tests/fixtures/external/flac-test-files` (ignored by git); its 86 files are pinned by size and SHA-256 in `Audiolib_Fixtures.External`; never committed. The tests fail with "run fetch_vectors" when it is missing; `AUDIOLIB_FLAC_VECTORS` names another copy |
-| Offline Vorbis oracle (project signals encoded and decoded by FFmpeg/libvorbis) | MIT inputs | from M3: committed, pinned SHA-256, regenerated only by `make_vorbis_oracle` |
+| Offline Vorbis oracle (project signals encoded and decoded by FFmpeg/libvorbis) | MIT inputs | approved by the owner on 2026-12-26; 17 cases in `tests/fixtures/oracle/` (1.9 MB), committed and pinned by size and SHA-256 in `Audiolib_Fixtures.Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_vorbis_oracle` (needs FFmpeg with libvorbis), verified by `make_vorbis_oracle --check` in the gate and by the tests |
 
 ## Coverage
 
 `check_coverage` builds the suite in coverage mode, runs it and requires a minimum line coverage of `src/`
-(minimum 88.90 %; measured 88.92 %, 2281 of 2565 executable lines, after M2). The minimum is raised with
-each milestone; `check_all --release` runs it. The figure recorded after M1 (63.54 %, 2294 of 3610 lines)
+(minimum 90.20 %; measured 90.25 %, 4510 of 4997 executable lines, after M3; 88.92 %, 2281 of 2565, after
+M2). The minimum is raised with each milestone; `check_all --release` runs it. The figure recorded after M1 (63.54 %, 2294 of 3610 lines)
 was counted over a different line total and is not comparable.

@@ -29,7 +29,10 @@ package Audiolib.Decoders is
    --  FLAC: A_FLAC (Private_Data is the CodecPrivate: "fLaC" and the metadata blocks) and fLaC (Private_Data
    --  is the dfLa box payload: version 0, flags, the metadata blocks); every packet is one FLAC frame, and the
    --  rate, channels and bits come from STREAMINFO.
-   --  Other identifiers of known codecs (A_VORBIS, A_OPUS, Opus, A_AAC, mp4a, A_MPEG/L3, .mp3 and more) are
+   --  Vorbis: A_VORBIS (Private_Data is the CodecPrivate: the identification, comment and setup headers in
+   --  Xiph lacing); every packet is one Vorbis audio packet, the first after Configure or Reset only primes
+   --  the overlap and gives no samples, and samples are Float_Samples.
+   --  Other identifiers of known codecs (A_OPUS, Opus, A_AAC, mp4a, A_MPEG/L3, .mp3 and more) are
    --  recognised and reported with Unsupported_Codec until the codec is supported.
 
    --  Codec configuration bytes.

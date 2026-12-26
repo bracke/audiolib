@@ -4,8 +4,7 @@ package body Audiolib.Capabilities is
 
    function Container_Support (Kind : Container_Kind) return Support_Level is
      (case Kind is
-         when WAV | FLAC_Stream           => Verified,
-         when Ogg                         => Planned,
+         when WAV | FLAC_Stream | Ogg     => Verified,
          when RF64 | AIFF | MP3_Stream    => Unsupported,
          when Unknown_Container           => Unsupported);
 
@@ -15,10 +14,10 @@ package body Audiolib.Capabilities is
            (case Codec is
                when PCM            => Verified,
                when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
-               when Vorbis         => (if Kind = Unknown_Container then Planned else Unsupported),
+               when Vorbis         => (if Kind = Unknown_Container then Verified else Unsupported),
                when others         => Unsupported),
          when FLAC_Stream => (if Codec = FLAC then Verified else Unsupported),
-         when Ogg         => (if Codec in FLAC | Vorbis then Planned else Unsupported),
+         when Ogg         => (if Codec in FLAC | Vorbis then Verified else Unsupported),
          when others      => Unsupported);
 
    function Feature_Support (Item : Feature) return Support_Level is
@@ -36,6 +35,13 @@ package body Audiolib.Capabilities is
          & " CRC and MD5 checked, seek tables, Vorbis comments, streams without metadata"
       elsif Kind = Unknown_Container and then Codec = FLAC then
          "Matroska A_FLAC and ISO BMFF fLaC (dfLa): one FLAC frame per packet"
+      elsif Kind = Ogg and then Codec = Vorbis then
+         "Vorbis I in Ogg (RFC 3533): every floor, residue, mapping and codebook type, 1 to 8 channels,"
+         & " page CRC checked, granule trimming, multiplexed and chained streams, exact seeking"
+      elsif Kind = Ogg and then Codec = FLAC then
+         "the Ogg FLAC mapping 1.0: one FLAC frame per packet, CRC and MD5 checked, exact seeking"
+      elsif Kind = Unknown_Container and then Codec = Vorbis then
+         "Matroska A_VORBIS (Xiph-laced headers): one Vorbis audio packet per packet"
       else "");
 
    function Level_Image (Level : Support_Level) return String is

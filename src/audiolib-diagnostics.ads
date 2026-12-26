@@ -68,6 +68,23 @@ is
    --  @enum Flac_Md5_Unchecked The FLAC MD5 was absent or could not be checked.
    --  @enum Flac_Lost_Sync Bytes skipped to the next FLAC frame header.
    --  @enum Flac_Bad_Seek_Table An ignored FLAC seek table.
+   --  @enum Ogg_Bad_Page An Ogg page with an invalid header (capture pattern, version, segment table).
+   --  @enum Ogg_Page_Crc An Ogg page whose CRC-32 differs; the page is skipped.
+   --  @enum Ogg_Lost_Sync Bytes skipped to the next Ogg page.
+   --  @enum Ogg_Missing_Page A gap in the page sequence of the decoded stream; the packet across it is dropped.
+   --  @enum Ogg_Bad_Packet An Ogg packet that is too large, unterminated or out of place.
+   --  @enum Ogg_No_Audio_Stream An Ogg link without a Vorbis or FLAC stream.
+   --  @enum Ogg_Stream_Ignored Another logical stream of a link that is not decoded.
+   --  @enum Ogg_Link_Change A chained link whose codec, channels or sample rate differ from the first link.
+   --  @enum Ogg_Bad_Granule A granule position inconsistent with the decoded samples.
+   --  @enum Vorbis_Bad_Header A Vorbis header packet of the wrong type, order, signature or framing.
+   --  @enum Vorbis_Bad_Identification A Vorbis identification header with invalid values.
+   --  @enum Vorbis_Bad_Codebook An invalid Vorbis codebook.
+   --  @enum Vorbis_Bad_Floor An invalid Vorbis floor configuration.
+   --  @enum Vorbis_Bad_Residue An invalid Vorbis residue configuration.
+   --  @enum Vorbis_Bad_Mapping An invalid Vorbis mapping configuration.
+   --  @enum Vorbis_Bad_Mode An invalid Vorbis mode configuration.
+   --  @enum Vorbis_Bad_Packet A Vorbis audio packet that cannot be decoded; it is skipped.
    --  @enum Seek_Out_Of_Range A seek target beyond the end of the stream.
    type Diagnostic_Code is
      (No_Diagnostic,
@@ -92,6 +109,12 @@ is
       Flac_Header_Crc, Flac_Frame_Crc, Flac_Bad_Subframe, Flac_Bad_Residual, Flac_Sample_Overflow,
       Flac_Property_Change, Flac_Block_Size, Flac_Frame_Size, Flac_Total_Mismatch, Flac_Md5_Mismatch,
       Flac_Md5_Unchecked, Flac_Lost_Sync, Flac_Bad_Seek_Table,
+      --  Ogg.
+      Ogg_Bad_Page, Ogg_Page_Crc, Ogg_Lost_Sync, Ogg_Missing_Page, Ogg_Bad_Packet, Ogg_No_Audio_Stream,
+      Ogg_Stream_Ignored, Ogg_Link_Change, Ogg_Bad_Granule,
+      --  Vorbis.
+      Vorbis_Bad_Header, Vorbis_Bad_Identification, Vorbis_Bad_Codebook, Vorbis_Bad_Floor, Vorbis_Bad_Residue,
+      Vorbis_Bad_Mapping, Vorbis_Bad_Mode, Vorbis_Bad_Packet,
       --  Seeking.
       Seek_Out_Of_Range);
 

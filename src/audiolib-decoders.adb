@@ -1,8 +1,10 @@
 with Ada.Unchecked_Deallocation;
 with Interfaces;
 with Audiolib.Internal.Codecs.FLAC;
+with Audiolib.Internal.Codecs.Vorbis;
 with Audiolib.Internal.Codecs.PCM;
 with Audiolib.Internal.FLAC;
+with Audiolib.Internal.Vorbis;
 with Audiolib.Internal.Containers.WAV;
 with Audiolib.Internal.Reads;
 
@@ -23,8 +25,7 @@ package body Audiolib.Decoders is
 
    --  The codec a known but unsupported identifier names, or Unknown_Codec.
    function Recognised (Identifier : String) return Codec_Id is
-     (if Identifier in "A_VORBIS" then Vorbis
-      elsif Identifier in "A_OPUS" | "Opus" then Opus
+     (if Identifier in "A_OPUS" | "Opus" then Opus
       elsif Identifier in "A_AAC" | "A_AAC/MPEG2/LC" | "A_AAC/MPEG2/MAIN" | "A_AAC/MPEG2/SSR"
                         | "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/LC" | "A_AAC/MPEG4/MAIN" | "A_AAC/MPEG4/SSR"
                         | "A_AAC/MPEG4/LTP" | "A_AAC/MPEG4/LC/SBR" | "mp4a"
@@ -197,6 +198,35 @@ package body Audiolib.Decoders is
             end;
          end;
          return;
+      elsif Identifier = "A_VORBIS" then
+         --  A_VORBIS: the identification, comment and setup headers in Xiph lacing (Matroska §5.1.4.1.28.3).
+         declare
+            Firsts, Lasts : Internal.Codecs.Vorbis.Bound_Array;
+            Ident         : Internal.Vorbis.Identification;
+         begin
+            Result.Codec := Vorbis;
+            Internal.Codecs.Vorbis.Unlace (Private_Data, Firsts, Lasts, Status);
+            if Status /= Ok then
+               D.Add (Diags, D.Config_Bad_Private, D.Error,
+                      "A_VORBIS CodecPrivate must hold three Xiph-laced header packets");
+               return;
+            end if;
+            Internal.Vorbis.Parse_Identification
+              (Private_Data (Firsts (1) .. Lasts (1)), Limits.Default, Ident, Diags, Status);
+            if Status /= Ok then
+               return;
+            end if;
+            if (Sample_Rate /= 0 and then Sample_Rate /= Ident.Sample_Rate)
+              or else (Channels /= 0 and then Channels /= Ident.Channels)
+            then
+               D.Add (Diags, D.Config_Mismatch, D.Warning,
+                      "the identification header disagrees with the container; the header is used");
+            end if;
+            Result.Sample_Rate := Ident.Sample_Rate;
+            Result.Channels := Ident.Channels;
+            Result.Setup := Byte_Holders.To_Holder (Private_Data);
+         end;
+         return;
       elsif Identifier in "A_MS/ACM" | "WAVEFORMATEX" then
          declare
             Format : Internal.Containers.WAV.Format_Info;
@@ -254,6 +284,8 @@ package body Audiolib.Decoders is
             Item.Impl := new Internal.Codecs.PCM.PCM_Decoder;
          when FLAC =>
             Item.Impl := new Internal.Codecs.FLAC.FLAC_Decoder;
+         when Vorbis =>
+            Item.Impl := new Internal.Codecs.Vorbis.Vorbis_Decoder;
          when others =>
             D.Add (Item.Diags, D.Generic_Unsupported, D.Error, Codec_Image (Config.Codec) & " is not supported");
             Item.Info.Codec := Config.Codec;

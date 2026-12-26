@@ -1,0 +1,156 @@
+with Ada.Numerics.Long_Elementary_Functions;
+with Ada.Unchecked_Deallocation;
+
+package body Audiolib.Internal.MDCT is
+
+   use Ada.Numerics.Long_Elementary_Functions;
+
+   Pi : constant := Ada.Numerics.Pi;
+
+   procedure Free is new Ada.Unchecked_Deallocation (Real_Array, Real_Access);
+
+   overriding procedure Finalize (Item : in out Plan) is
+   begin
+      Free (Item.Twiddle_Re);
+      Free (Item.Twiddle_Im);
+      Free (Item.Root_Re);
+      Free (Item.Root_Im);
+      Item.N := 0;
+   end Finalize;
+
+   procedure Prepare (Item : in out Plan; N : Positive) is
+      M : constant Positive := N / 2;
+      Q : constant Positive := M / 2;   --  the FFT size
+   begin
+      if Item.N = N then
+         return;
+      end if;
+      Finalize (Item);
+      Item.Twiddle_Re := new Real_Array (0 .. Q - 1);
+      Item.Twiddle_Im := new Real_Array (0 .. Q - 1);
+      for K in 0 .. Q - 1 loop
+         Item.Twiddle_Re (K) := Cos (Pi * (Long_Float (K) + 0.125) / Long_Float (M));
+         Item.Twiddle_Im (K) := -Sin (Pi * (Long_Float (K) + 0.125) / Long_Float (M));
+      end loop;
+      Item.Root_Re := new Real_Array (0 .. Q / 2 - 1);
+      Item.Root_Im := new Real_Array (0 .. Q / 2 - 1);
+      for J in 0 .. Q / 2 - 1 loop
+         Item.Root_Re (J) := Cos (2.0 * Pi * Long_Float (J) / Long_Float (Q));
+         Item.Root_Im (J) := -Sin (2.0 * Pi * Long_Float (J) / Long_Float (Q));
+      end loop;
+      Item.N := N;
+   end Prepare;
+
+   --  The forward complex DFT, sum over k of a (k) exp (-2 pi i n k / Q), in place: iterative radix 2 with
+   --  the input in bit-reversed order.
+   procedure FFT (Item : Plan; Re, Im : in out Real_Array) is
+      Q    : constant Natural := Re'Length;
+      J    : Natural := 0;
+      Span : Natural := 1;
+   begin
+      for I in 0 .. Q - 2 loop
+         if I < J then
+            declare
+               T_Re : constant Long_Float := Re (Re'First + I);
+               T_Im : constant Long_Float := Im (Im'First + I);
+            begin
+               Re (Re'First + I) := Re (Re'First + J);
+               Im (Im'First + I) := Im (Im'First + J);
+               Re (Re'First + J) := T_Re;
+               Im (Im'First + J) := T_Im;
+            end;
+         end if;
+         declare
+            Bit : Natural := Q / 2;
+         begin
+            while Bit > 0 and then J >= Bit loop
+               J := J - Bit;
+               Bit := Bit / 2;
+            end loop;
+            J := J + Bit;
+         end;
+      end loop;
+      while Span < Q loop
+         declare
+            Stride : constant Positive := Q / (2 * Span);   --  root index step
+         begin
+            for Start in 0 .. Q / (2 * Span) - 1 loop
+               for K in 0 .. Span - 1 loop
+                  declare
+                     A     : constant Natural := Re'First + Start * 2 * Span + K;
+                     B     : constant Natural := A + Span;
+                     W_Re  : constant Long_Float := Item.Root_Re (K * Stride);
+                     W_Im  : constant Long_Float := Item.Root_Im (K * Stride);
+                     T_Re  : constant Long_Float := W_Re * Re (B) - W_Im * Im (B);
+                     T_Im  : constant Long_Float := W_Re * Im (B) + W_Im * Re (B);
+                  begin
+                     Re (B) := Re (A) - T_Re;
+                     Im (B) := Im (A) - T_Im;
+                     Re (A) := Re (A) + T_Re;
+                     Im (A) := Im (A) + T_Im;
+                  end;
+               end loop;
+            end loop;
+         end;
+         Span := 2 * Span;
+      end loop;
+   end FFT;
+
+   procedure Inverse (Item : Plan; Spectrum : Real_Array; Output : out Real_Array) is
+      M  : constant Positive := Item.N / 2;
+      Q  : constant Positive := M / 2;
+      X  : Real_Array renames Spectrum;
+      F  : constant Natural := X'First;
+      Re : Real_Array (0 .. Q - 1);
+      Im : Real_Array (0 .. Q - 1);
+      U  : Real_Array (0 .. M - 1);   --  the DCT-IV of the spectrum
+   begin
+      --  z (k) = (X (2k) + i X (M - 1 - 2k)) * exp (-i pi (k + 1/8) / M).
+      for K in 0 .. Q - 1 loop
+         declare
+            A : constant Long_Float := X (F + 2 * K);
+            B : constant Long_Float := X (F + M - 1 - 2 * K);
+         begin
+            Re (K) := A * Item.Twiddle_Re (K) - B * Item.Twiddle_Im (K);
+            Im (K) := A * Item.Twiddle_Im (K) + B * Item.Twiddle_Re (K);
+         end;
+      end loop;
+      FFT (Item, Re, Im);
+      --  Z (n) = exp (-i pi (n + 1/8) / M) * FFT (n); u (2n) = Re Z (n), u (M - 1 - 2n) = -Im Z (n).
+      for N in 0 .. Q - 1 loop
+         declare
+            Z_Re : constant Long_Float := Re (N) * Item.Twiddle_Re (N) - Im (N) * Item.Twiddle_Im (N);
+            Z_Im : constant Long_Float := Re (N) * Item.Twiddle_Im (N) + Im (N) * Item.Twiddle_Re (N);
+         begin
+            U (2 * N) := Z_Re;
+            U (M - 1 - 2 * N) := -Z_Im;
+         end;
+      end loop;
+      --  y (n) = u (n + M/2) for n < M/2, -u (3M/2 - 1 - n) for n < 3M/2, -u (n - 3M/2) beyond.
+      for N in 0 .. 2 * M - 1 loop
+         Output (Output'First + N) :=
+           (if N < M / 2 then U (N + M / 2)
+            elsif N < 3 * M / 2 then -U (3 * M / 2 - 1 - N)
+            else -U (N - 3 * M / 2));
+      end loop;
+   end Inverse;
+
+   procedure Direct (Spectrum : Real_Array; Output : out Real_Array) is
+      M : constant Natural := Spectrum'Length;
+      N : constant Natural := 2 * M;
+   begin
+      for I in 0 .. N - 1 loop
+         declare
+            Sum : Long_Float := 0.0;
+         begin
+            for K in 0 .. M - 1 loop
+               Sum := Sum + Spectrum (Spectrum'First + K)
+                 * Cos (2.0 * Pi / Long_Float (N) * (Long_Float (I) + 0.5 + Long_Float (N) / 4.0)
+                        * (Long_Float (K) + 0.5));
+            end loop;
+            Output (Output'First + I) := Sum;
+         end;
+      end loop;
+   end Direct;
+
+end Audiolib.Internal.MDCT;

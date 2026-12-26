@@ -43,5 +43,11 @@ CRC-8, delivers at most one block per read, folds the samples into the MD5 while
 by seek table or bisection. The packet decoder (`Codecs.FLAC`) decodes one frame per packet against the
 STREAMINFO of the configuration bytes.
 
-Planned (M3): an LSB-first bit reader, the Ogg container, and the Vorbis decoder (codebooks, floors,
-residues, inverse MDCT).
+**Ogg and Vorbis.** `Internal.Ogg` parses and checks one page; the reader (`Containers.Ogg`) keeps the same
+bounded read cache, assembles the packets of the chosen stream across pages, finds every link and its
+last granule at open, trims by granule and seeks by bisection on granules. `Internal.LSB_Bits` is the
+LSB-first bit reader of Vorbis; `Internal.Vorbis` parses the headers into codebooks (with their Huffman
+trees and value tables), floors, residues, mappings and modes, and decodes one audio packet: floors,
+residues, inverse coupling, the inverse MDCT of `Internal.MDCT` (a DCT-IV through a complex FFT), the
+window and the overlap with the previous packet. `Codecs.Vorbis` is the packet decoder over it, configured
+by the Xiph-laced headers; Ogg FLAC reuses `Codecs.FLAC`.
