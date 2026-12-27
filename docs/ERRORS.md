@@ -121,6 +121,10 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `mpeg_missing_data` | none | A Layer III frame needs data of frames that were not given (after a cut, a reset or damage); it is silent. |
 | `mpeg_lost_sync` | none | Bytes between MPEG audio frames were skipped. |
 | `mpeg_truncated_frame` | none | The source ends inside an MPEG audio frame, which is ignored. |
+| `adpcm_bad_configuration` | `malformed`, `invalid_argument` | ADPCM without a rate or channels, Microsoft ADPCM of more than two channels, blocks no longer than their headers, or a list of coefficients that is cut short. |
+| `adpcm_unsupported` | `unsupported_feature` | ADPCM codes of other than 4 bits. |
+| `adpcm_bad_block` | warning | An ADPCM block whose header names a coefficient pair or a step that does not exist; it is silent. |
+| `adpcm_partial_block` | `malformed`, warning | An ADPCM packet shorter than the header of a block (malformed), or one that ends inside a block, which is decoded as far as it goes (warning). |
 | `caf_bad_chunk` | `malformed` | The file does not start with `caff` and a `desc` chunk, or has no usable `data` chunk. |
 | `caf_chunk_overflow` | warning, `malformed` | A chunk claims more bytes than the file holds: the `data` chunk is cut there and a chunk behind it is dropped (warnings); any other is malformed. |
 | `caf_bad_format` | `malformed` | A `desc` chunk of fewer than 32 bytes, a sample rate below 1 or from 2^31 on, no channels, PCM packets that are not one frame of whole samples (one byte for each channel in A-law and mu-law), more bits than a sample holds, or ALAC without a `kuki` chunk. |

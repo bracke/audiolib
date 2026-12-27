@@ -14,6 +14,7 @@ alr --chdir=tools exec -- ./bin/make_vorbis_oracle --check   # the committed ora
 alr --chdir=tools exec -- ./bin/make_opus_oracle --check     # the same for the Opus oracle (FFmpeg with libopus)
 alr --chdir=tools exec -- ./bin/make_aac_oracle --check      # the same for the AAC oracle (FFmpeg)
 alr --chdir=tools exec -- ./bin/make_ac3_oracle --check      # the same for the AC-3 oracle (FFmpeg)
+alr --chdir=tools exec -- ./bin/make_adpcm_oracle --check    # the same for the ADPCM blocks (computed, not files)
 alr --chdir=tools exec -- ./bin/make_alac_oracle --check     # the same for the ALAC files (FFmpeg)
 alr --chdir=tools exec -- ./bin/make_mpeg_oracle --check     # the same for the MPEG audio oracle (FFmpeg with LAME)
 examples/bin/inspect_audio --self-test && examples/bin/decode_audio --self-test   # M4-01, from examples/
@@ -73,6 +74,13 @@ single precision of the decoder that made them (8 units for `l3-si_huff`, whose 
 decoder was written, its output was also compared by hand with FFmpeg 6.1.1 and mpg123: they agree within 3 x 10^-5 of
 full scale, or 3 x 10^-5 of the peak for `l3-si_huff`, except for two vectors with intensity stereo on which those
 decoders disagree with each other (`docs/SPECIFICATION.md`).
+
+### How ADPCM is verified
+
+The test encoder (`Audiolib_Fixtures.ADPCM`) computes with each code the sample that a decoder must give, from the
+published formulas and apart from the library. `make_adpcm_oracle`, run by hand, has FFmpeg decode the six cases: it gives
+the same samples for Microsoft ADPCM and `ima4`, and samples within 64 of 32768 for IMA ADPCM in WAVE, where it rounds
+the steps in another way than the IMA document. The SHA-256 of the blocks are pinned.
 
 ### How ALAC is verified
 

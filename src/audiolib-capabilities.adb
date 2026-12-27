@@ -14,7 +14,7 @@ package body Audiolib.Capabilities is
            (case Codec is
                when PCM            => Verified,
                when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
-               when AAC | AC3 | MPEG_Audio => Verified,
+               when AAC | AC3 | MPEG_Audio | ADPCM => Verified,
                when Vorbis | Opus | EAC3 | ALAC =>
                  (if Kind = Unknown_Container then Verified else Unsupported),
                when others         => Unsupported),
@@ -22,7 +22,7 @@ package body Audiolib.Capabilities is
          when Ogg         => (if Codec in FLAC | Vorbis | Opus then Verified else Unsupported),
          when ADTS        => (if Codec = AAC then Verified else Unsupported),
          when AC3_Stream  => (if Codec in AC3 | EAC3 then Verified else Unsupported),
-         when CAF         => (if Codec in PCM | ALAC then Verified else Unsupported),
+         when CAF         => (if Codec in PCM | ADPCM | ALAC then Verified else Unsupported),
          when MP3_Stream  => (if Codec = MPEG_Audio then Verified else Unsupported),
          when others      => Unsupported);
 
@@ -38,6 +38,13 @@ package body Audiolib.Capabilities is
          "linear PCM of either byte order: signed 1 to 32-bit integers, float 32 and 64-bit; A-law and mu-law"
       elsif Kind = CAF and then Codec = ALAC then
          "ALAC with its packet table: 16, 20, 24 and 32 bits, 1 to 8 channels, exact length and seeking"
+      elsif Kind = WAV and then Codec = ADPCM then
+         "format tags 0x0002 (Microsoft, 1 and 2 channels) and 0x0011 (IMA): 4-bit codes, the length of the fact chunk,"
+         & " exact seeking"
+      elsif Kind = CAF and then Codec = ADPCM then
+         "ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768"
+      elsif Kind = Unknown_Container and then Codec = ADPCM then
+         "QuickTime ima4 (IMA ADPCM), and Microsoft and IMA ADPCM with a WAVEFORMATEX: Matroska A_MS/ACM and the like"
       elsif Kind = WAV and then Codec = MPEG_Audio then
          "format tags 0x0050 and 0x0055: MPEG audio frames in the data chunk, exact seeking"
       elsif Kind = WAV and then Codec = AC3 then

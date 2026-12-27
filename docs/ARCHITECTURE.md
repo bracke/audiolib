@@ -24,9 +24,10 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ AAC, AAC_Tables       configurations, ADTS headers, the block decoder and its constants
      ├─ AC3, AC3_Tables       AC-3 and Enhanced AC-3 headers, the frame decoder and its constants
      ├─ MPEG_Audio, .._Tables frame headers, the decoder of Layers I to III and its constants
+     ├─ ADPCM                 the block layouts and decoders of Microsoft and IMA ADPCM
      ├─ Containers            abstract container reader; WAV; native FLAC; Ogg; ADTS; AC-3; MPEG audio; CAF
      └─ Codecs                abstract packet decoder; PCM; FLAC; Vorbis; Opus; AAC; AC-3; ALAC;
-                              MPEG audio
+                              MPEG audio; ADPCM
 ```
 
 **Readers.** `Readers.Open` validates the limits, checks the source size against `Max_Input_Bytes`, detects

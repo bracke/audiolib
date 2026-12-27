@@ -1,6 +1,7 @@
 with Ada.Unchecked_Conversion;
 with Ada.Unchecked_Deallocation;
 with Interfaces;
+with Audiolib.Internal.Codecs.ADPCM;
 with Audiolib.Internal.Codecs.ALAC;
 with Audiolib.Internal.PCM;
 with Audiolib.Internal.Reads;
@@ -47,10 +48,18 @@ package body Audiolib.Internal.Containers.CAF is
       Diags  : in out Diagnostics.Diagnostic_List;
       Status : out Status_Code)
    is
-      First : constant Byte_Count := (if Index = 0 then 0 else Item.Ends (Index - 1));
-      Bytes : Byte_Array (0 .. Byte_Offset (Item.Ends (Index) - First) - 1);
+      First : constant Byte_Count :=
+        (if Item.Packet_Bytes > 0 then Byte_Count (Index) * Byte_Count (Item.Packet_Bytes)
+         elsif Index = 0 then 0
+         else Item.Ends (Index - 1));
+      Size  : constant Byte_Count :=
+        (if Item.Packet_Bytes > 0 then Byte_Count (Item.Packet_Bytes) else Item.Ends (Index) - First);
+      Bytes : Byte_Array (0 .. Byte_Offset (Size) - 1);
       Got   : Natural;
    begin
+      if Item.Held < 0 or else Item.Held /= Index - 1 then
+         Item.Core.Reset;
+      end if;
       Item.Held := -1;
       Read_Exact (Item.Source.all, Item.Data_Start + First, Bytes, Got, Diags, Status);
       if Status /= Ok then
@@ -393,6 +402,41 @@ package body Audiolib.Internal.Containers.CAF is
          end if;
       end Find_End;
 
+      --  ima4: packets of 64 frames, 34 bytes for each channel.
+      procedure Set_Up_ADPCM is
+         Size      : constant Positive := 34 * Info.Channels;
+         Setup     : constant Codecs.Setup :=
+           (Setup_Length => 0, Codec => Audiolib.ADPCM, Sample_Rate => Info.Sample_Rate, Channels => Info.Channels,
+            Layout => <>, Setup_Given => False, Data => [others => 0]);
+         Described : Descriptions.Description;
+      begin
+         Info.Codec := Audiolib.ADPCM;
+         if Packet_Frames /= 64 then
+            Fail (D.Caf_Bad_Format, Malformed, "ima4 packets that are not of 64 frames");
+            return;
+         elsif Packet_Bytes /= Unsigned_32 (Size) then
+            --  FFmpeg states 0 or 1. The codec knows no other size.
+            D.Add (Diags, D.Caf_Bad_Format, D.Warning, "ima4 packets not of 34 bytes a channel; 34 is used");
+         end if;
+         Item.Core := new Codecs.ADPCM.ADPCM_Decoder;
+         Item.Core.Configure (Setup, Bounds, Described, Diags, Status);
+         if Status /= Ok then
+            return;
+         elsif Data.Size / Byte_Count (Size) > Byte_Count (Integer'Last) then
+            Fail (D.Generic_Limit, Over_Limit, "too many packets");
+            return;
+         end if;
+         Info.Kind := Described.Kind;
+         Info.Bits_Per_Sample := Described.Bits_Per_Sample;
+         Info.Positions := Described.Positions;
+         Item.Packet_Frames := Positive (Packet_Frames);
+         Item.Packet_Bytes := Size;
+         Item.Total := Frame_Count (Data.Size / Byte_Count (Size)) * Frame_Count (Packet_Frames);
+         if Data.Size mod Byte_Count (Size) /= 0 then
+            D.Add (Diags, D.Caf_Partial_Frame, D.Warning, "the data chunk ends with a partial packet");
+         end if;
+      end Set_Up_ADPCM;
+
       procedure Set_Up_ALAC is
          Described : Descriptions.Description;
       begin
@@ -542,6 +586,7 @@ package body Audiolib.Internal.Containers.CAF is
       Item.Next := 0;
       Item.Ends.Clear;
       Item.Held := -1;
+      Item.Packet_Bytes := 0;
       Free (Item.Core);
       Read_Exact (Source.all, 0, Header, Got, Diags, Status);
       if Status /= Ok then
@@ -571,9 +616,11 @@ package body Audiolib.Internal.Containers.CAF is
             return;
          end if;
       end if;
-      if Format in "lpcm" | "alaw" | "ulaw" then
+      if Format in "lpcm" | "alaw" | "ulaw" | "ima4" then
          if Format = "lpcm" then
             Set_Up_PCM;
+         elsif Format = "ima4" then
+            Set_Up_ADPCM;
          else
             Set_Up_Companded;
          end if;
@@ -584,7 +631,7 @@ package body Audiolib.Internal.Containers.CAF is
          Set_Up_ALAC;
       else
          Info.Codec := Audiolib.Other_Codec;
-         Fail (D.Caf_Unsupported_Format, Unsupported_Codec, "only PCM and ALAC are read from Core Audio files");
+         Fail (D.Caf_Unsupported_Format, Unsupported_Codec, "a Core Audio codec other than PCM, IMA ADPCM and ALAC");
       end if;
       if Status = Ok and then Strings.Known then
          Read_Strings;

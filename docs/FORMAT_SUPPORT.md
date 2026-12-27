@@ -34,10 +34,12 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | eac3 | verified | ISO BMFF and QuickTime ec-3 (dec3) and Matroska A_EAC3: Enhanced AC-3 with up to 16 channels |
 | packets | alac | verified | ISO BMFF and QuickTime alac and Matroska A_ALAC (a magic cookie): 16, 20, 24 and 32 bits, 1 to 8 channels, lossless |
 | packets | mpeg-audio | verified | Matroska A_MPEG/L1, A_MPEG/L2 and A_MPEG/L3 and QuickTime .mp3: whole MPEG audio frames |
+| packets | adpcm | verified | QuickTime ima4 (IMA ADPCM), and Microsoft and IMA ADPCM with a WAVEFORMATEX: Matroska A_MS/ACM and the like |
 | wav | pcm | verified | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit; A-law and mu-law |
 | wav | aac | verified | format tags 0x00FF, 0x1600 and their like: AAC-LC, Main, SSR and LTP in ADTS frames in the data chunk, exact seeking |
 | wav | ac3 | verified | format tag 0x2000: AC-3 frames in the data chunk, exact seeking |
 | wav | mpeg-audio | verified | format tags 0x0050 and 0x0055: MPEG audio frames in the data chunk, exact seeking |
+| wav | adpcm | verified | format tags 0x0002 (Microsoft, 1 and 2 channels) and 0x0011 (IMA): 4-bit codes, the length of the fact chunk, exact seeking |
 | flac | flac | verified | RFC 9639 streamable and non-subset streams: 4 to 32 bits, 1 to 8 channels, fixed and variable blocks, CRC and MD5 checked, seek tables, Vorbis comments, streams without metadata |
 | ogg | flac | verified | the Ogg FLAC mapping 1.0: one FLAC frame per packet, CRC and MD5 checked, exact seeking |
 | ogg | vorbis | verified | Vorbis I in Ogg (RFC 3533): every floor, residue, mapping and codebook type, 1 to 8 channels, page CRC checked, granule trimming, multiplexed and chained streams, exact seeking |
@@ -48,6 +50,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | mpeg-audio | mpeg-audio | verified | MPEG-1 and MPEG-2 Layers I, II (MP2) and III (MP3) and MPEG-2.5 Layer III: 8 to 48 kHz, 1 and 2 channels, constant, variable and free bit rates, ID3 and APE tags skipped, encoder delay removed, exact seeking; checksums are not checked |
 | caf | pcm | verified | linear PCM of either byte order: signed 1 to 32-bit integers, float 32 and 64-bit; A-law and mu-law |
 | caf | alac | verified | ALAC with its packet table: 16, 20, 24 and 32 bits, 1 to 8 channels, exact length and seeking |
+| caf | adpcm | verified | ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768 |
 
 ### Features
 
@@ -66,8 +69,8 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 - **WAV** (M1): RIFF `WAVE` with `fmt `, `data` and `LIST`/`INFO`; format tags 1 (PCM), 3 (IEEE float), 6 (A-law),
   7 (mu-law) and 16#FFFE# (extensible with these subformats); unsigned 8-bit, signed 16, 24 and 32-bit integers
   (extensible: any valid bit count up to the container size), float 32 and 64-bit; 1 to 8 channels by
-  default (the hard maximum is 255); odd chunk padding; exact seeking. RF64, AIFF and compressed format tags
-  are recognised and reported unsupported.
+  default (the hard maximum is 255); odd chunk padding; exact seeking. RF64, AIFF and other format tags than
+  these and those of M10 and M12 are recognised and reported unsupported.
 - **PCM packets** (M1): Matroska `A_PCM/INT/LIT`, `A_PCM/INT/BIG`, `A_PCM/FLOAT/IEEE`, `A_MS/ACM`; ISO BMFF
   and QuickTime `sowt`, `twos`, `raw `, `in24`, `in32`, `fl32`, `fl64` (with `enda`), `lpcm` (interleaved),
   `ipcm`, `fpcm` (with `pcmC`), `alaw`, `ulaw`; WAVEFORMATEX tags 1, 3, 6, 7 and 16#FFFE#. A-law and mu-law
@@ -156,6 +159,10 @@ it differs, so this page cannot claim more than the library reports. `verified` 
   WAVEFORMATEX packets of these codecs may cut frames anywhere, as AVI files do; raw AAC blocks come one per packet.
 - **Core Audio files** (M11): linear PCM of either byte order (signed 8 to 32-bit containers, float 32 and 64-bit), A-law, mu-law and
   ALAC with its packet table; priming and remainder frames left out, `info` strings as tags, channel masks.
+- **ADPCM** (M12): Microsoft ADPCM (format tag 2, 1 and 2 channels, standard and own coefficients) and IMA ADPCM (tag 17) in
+  WAVE files and WAVEFORMATEX packets, `ima4` in Core Audio files and as QuickTime packets. 4-bit codes; one or more
+  blocks per packet; the length of the `fact` chunk; exact seeking but for the lowest bits of `ima4`. FFmpeg confirms the
+  samples.
 - **ALAC packets** (M9): `alac` and `A_ALAC` with a magic cookie, alone or in the boxes of ISO BMFF and older files;
   16, 20, 24 and 32 bits, 1 to 8 channels, every option of the format. Exactly the encoded samples, for packets
   confirmed by FFmpeg and by Apple's decoder and for files written by FFmpeg.

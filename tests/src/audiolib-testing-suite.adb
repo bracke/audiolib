@@ -2,6 +2,7 @@ with AUnit.Test_Cases;
 with Audiolib.Testing.Test_AAC;
 with Audiolib.Testing.Test_AC3;
 with Audiolib.Testing.Test_MPEG;
+with Audiolib.Testing.Test_ADPCM;
 with Audiolib.Testing.Test_ALAC;
 with Audiolib.Testing.Test_CAF;
 with Audiolib.Testing.Test_FLAC;
@@ -32,6 +33,7 @@ package body Audiolib.Testing.Suite is
       Add (Result, new Audiolib.Testing.Test_MPEG.Test);
       Add (Result, new Audiolib.Testing.Test_ALAC.Test);
       Add (Result, new Audiolib.Testing.Test_CAF.Test);
+      Add (Result, new Audiolib.Testing.Test_ADPCM.Test);
       return Result;
    end All_Tests;
 

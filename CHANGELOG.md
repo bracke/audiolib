@@ -54,3 +54,6 @@
   `Decoders.Configuration.Byte_Stream` and `Setup_Given`, `Decoders.Last_Placement`.
 - M11: Core Audio files (`.caf`) with linear PCM and ALAC, exact seeking. `Audiolib.CAF` and the diagnostics `caf_*`
   are new enumeration values; `Supported_Container` now ends with `CAF`.
+- M12: Microsoft and IMA ADPCM with 4-bit codes: WAVE files (format tags 2 and 17), `ima4` in Core Audio files, packets of
+  `ima4` and of `A_MS/ACM`; `make_adpcm_oracle` has FFmpeg confirm the test blocks. `Audiolib.ADPCM` and the diagnostics
+  `adpcm_*` are new enumeration values; `Supported_Codec` now ends with `ADPCM`.

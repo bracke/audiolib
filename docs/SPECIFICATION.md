@@ -298,6 +298,21 @@ stays normative; this file records how its open points were read.
   unassigned; ALAC has its own order.
 - **A damaged packet** costs its own frames; the position moves behind it.
 
+## ADPCM (M12)
+
+- **IMA arithmetic**: the difference is the sum of the shifted steps, as the IMA document computes it. FFmpeg multiplies
+  once for the blocks of WAVE, so that its samples differ slightly within a block; for `ima4` it adds like audiolib.
+- **Block length**: the `wSamplesPerBlock` of the format counts when it is at most what the block's bytes hold.
+- **Coefficients**: those in the format count (at most 256 pairs), and without a list the seven standard ones.
+- **A short last block** gives its whole frames; of IMA ADPCM in WAVE, whole groups of eight.
+- **The end**: a `fact` chunk states the length of a WAVE file. One that is 0 or exceeds the blocks is ignored.
+- **`ima4` headers** leave out the lowest 7 bits of the sample. A decoder that has the block before knows them and goes on
+  with its own value when the header agrees with it, as QuickTime and FFmpeg do. After a seek or a reset they are not
+  known: the samples may differ by up to 127 of 32768 from the linear decode, until a header disagrees.
+- **`ima4` packets** in Core Audio files have 34 bytes for each channel; another size in the `desc` chunk is reported and
+  not used, since FFmpeg writes 0 or 1 there.
+- **A damaged header** makes its block silent, so that the length stays.
+
 ## Pieces of a stream (AVI and WAVE, M10)
 
 - **Frames** are found by their headers. A frame is decoded in the piece it ends in, and `Last_Placement` tells where in

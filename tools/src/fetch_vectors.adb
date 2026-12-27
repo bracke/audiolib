@@ -110,7 +110,10 @@ procedure Fetch_Vectors is
 
    function MPEG_Address (Name : String) return String is (External.MPEG_URL & Name);
 
-   --  Fetch the missing files of a corpus in one run of curl; then verify all of them.
+   --  Files for one run of curl: Windows limits a command line to 32,767 characters.
+   Group : constant := 40;
+
+   --  Fetch the missing files of a corpus, Group at a time; then verify all of them.
    procedure Single_Files
      (Directory, What : String;
       Files           : External.Corpus_Files;
@@ -118,33 +121,47 @@ procedure Fetch_Vectors is
    is
       Place      : constant String := Base & "/" & Directory;
       Items      : Processes.Argument_Vectors.Vector;
-      Missing    : Natural := 0;
-   begin
-      for Item of Files loop
-         if not Ada.Directories.Exists (Place & "/" & Item.Name.all) then
-            Missing := Missing + 1;
+      Waiting    : Natural := 0;   --  the files in Items
+
+      procedure Fetch is
+      begin
+         if Waiting > 0
+           and then Processes.Run_Status ("download " & What & " (" & Natural'Image (Waiting) & " files)", Place,
+                                          Processes.Locate_Command ("curl"), Items) /= 0
+         then
+            Ada.Text_IO.Put_Line ("fetch_vectors: could not fetch every file of " & What);
          end if;
-      end loop;
-      if Missing > 0 and then not Verify then
-         Ada.Directories.Create_Path (Place);
+         Items.Clear;
+         Waiting := 0;
+      end Fetch;
+
+      procedure Start is
+      begin
          for Text of Processes.Argument_Items'
                        [A ("--fail"), A ("--silent"), A ("--show-error"), A ("--location"), A ("--retry"), A ("3"),
                         A ("--parallel"), A ("--parallel-max"), A ("8"), A ("--remove-on-error"), A ("--create-dirs")]
          loop
             Items.Append (Text);
          end loop;
+      end Start;
+   begin
+      if not Verify then
+         Ada.Directories.Create_Path (Place);
          for Item of Files loop
             if not Ada.Directories.Exists (Place & "/" & Item.Name.all) then
+               if Waiting = 0 then
+                  Start;
+               end if;
                Items.Append (A ("--output"));
                Items.Append (A (Item.Name.all));
                Items.Append (A (Address (Item.Name.all)));
+               Waiting := Waiting + 1;
+               if Waiting = Group then
+                  Fetch;
+               end if;
             end if;
          end loop;
-         if Processes.Run_Status ("download " & What, Place,
-                                  Processes.Locate_Command ("curl"), Items) /= 0
-         then
-            Ada.Text_IO.Put_Line ("fetch_vectors: could not fetch every file of " & What);
-         end if;
+         Fetch;
       end if;
       declare
          Bad : constant String := External.Mismatches (Place, Files);

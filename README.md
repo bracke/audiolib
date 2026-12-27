@@ -12,6 +12,7 @@ packet-level decoder interface, and neither crate depends on the other.
 - **WAV**: PCM, IEEE float and extensible; unsigned 8-bit, signed up to 32-bit, float 32 and 64-bit; A-law and mu-law; up to 8
   channels by default; LIST/INFO tags; exact seeking. MP3, MP2, AC-3 and AAC (ADTS) in WAV as well.
 - **Core Audio files** (`.caf`) with linear PCM, A-law, mu-law and ALAC, exact seeking.
+- **ADPCM** (Microsoft and IMA, 4-bit) in WAV, `.caf` (`ima4`) and as packets of Matroska, AVI and QuickTime.
 - **PCM packets** from Matroska, ISO BMFF/QuickTime and WAVEFORMATEX codec identifiers.
 - **FLAC** (RFC 9639): every coding tool, 4 to 32 bits, 1 to 8 channels, CRC and MD5 checks, seek tables and
   exact seeking, Vorbis comments, streams without metadata; verified against the IETF CELLAR testbench.

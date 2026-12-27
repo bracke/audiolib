@@ -1,4 +1,5 @@
 with Interfaces;
+with Audiolib.Internal.ADPCM;
 with Audiolib.PCM_Layouts;
 
 --  RIFF WAVE files.
@@ -48,9 +49,11 @@ package Audiolib.Internal.Containers.WAV is
       Framed      : Boolean := False;
       Setup_First : Byte_Offset := 0;
       Setup_Last  : Byte_Offset := -1;
+      --  Of ADPCM, how the data is cut into blocks; Layout is not set.
+      Blocks      : Internal.ADPCM.Block_Format;
    end record;
 
-   --  Parse a WAVEFORMATEX (PCM, IEEE float, MPEG audio, AC-3, AAC, or extensible) and check it against Bounds.
+   --  Parse a WAVEFORMATEX (PCM, IEEE float, ADPCM, MPEG audio, AC-3, AAC, or extensible) and check it against Bounds.
    --  Status is Ok, Unsupported_Codec (another format tag or subformat), Malformed or Over_Limit.
    procedure Parse_Format
      (Data   : Byte_Array;
@@ -91,6 +94,11 @@ private
       --  A stream of frames is read by the reader of such streams, from the data chunk alone.
       Data_Part   : aliased Part_Source;
       Framed      : Reader_Access;
+      --  ADPCM: Block holds the decoded block Held, or none when Held is negative.
+      Data_Size   : Byte_Count := 0;
+      Past        : Internal.ADPCM.State;
+      Block       : Buffers.Buffer;
+      Held        : Frame_Count'Base := -1;
    end record;
 
    overriding procedure Finalize (Item : in out WAV_Reader);

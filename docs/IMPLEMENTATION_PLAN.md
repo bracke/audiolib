@@ -128,6 +128,7 @@ in `docs/SPECIFICATION.md` for owner review.
 | AC-3 | AC-3 and Enhanced AC-3 at 32, 44.1 and 48 kHz with every coding mode, dependent substreams; raw streams with exact length and seeking (M7) |
 | ALAC | Packets of 16, 20, 24 and 32 bits with 1 to 8 channels (M9) |
 | MPEG audio | MPEG-1 and MPEG-2 Layers I, II and III and MPEG-2.5 Layer III, 1 and 2 channels, every bit rate and free format; raw streams with exact length and seeking (M10) |
+| ADPCM | Microsoft ADPCM with 1 and 2 channels and IMA ADPCM (WAVE and `ima4` blocks), 4-bit codes; WAVE and Core Audio files, packets (M12) |
 | Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, ALAC and MPEG audio from container codec identifiers and configuration bytes |
 
 ### 3.2 Non-goals
@@ -415,6 +416,20 @@ Acceptance:
   frames the packet table presents; every seek gives the samples of the linear decode.
 - M11-02: damaged, cut and unsupported files, limits and failing sources give their documented status.
 - M11-03: mutated files never raise.
+
+### M12 — ADPCM
+
+Tasks: Microsoft ADPCM and IMA ADPCM with 4-bit codes, in the blocks of WAVE and of QuickTime; packets with a WAVEFORMATEX
+and `ima4`; WAVE and Core Audio files with exact length and seeking.
+
+Acceptance:
+
+- M12-01: blocks of every layout give the samples of the published formulas, one or more blocks to a packet; FFmpeg
+  confirms them (for IMA ADPCM in WAVE up to its own rounding).
+- M12-02: files give the same samples with the length of the `fact` chunk; every seek gives those of the linear decode, but
+  for `ima4`, where they may differ by less than 128.
+- M12-03: impossible configurations, damaged and cut blocks give their documented status.
+- M12-04: mutated input never raises.
 
 ## 10. Definition of done
 

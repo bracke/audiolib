@@ -8,8 +8,8 @@ is
    --  Common types of the audio library: bytes, counts, status codes, containers and codecs.
    --  @description
    --  audiolib reads, inspects, decodes and seeks audio: uncompressed PCM (WAV and packets), FLAC, Vorbis, Opus,
-   --  AAC (LC, Main, SSR and LTP), AC-3, Enhanced AC-3, ALAC and MPEG audio (MP3). It is read-only, native Ada and
-   --  binds no foreign codec. Every operation reports a Status_Code; a failure carries bounded diagnostics
+   --  AAC (LC, Main, SSR and LTP), AC-3, Enhanced AC-3, ALAC, MPEG audio (MP3) and ADPCM. It is read-only, native Ada
+   --  and binds no foreign codec. Every operation reports a Status_Code; a failure carries bounded diagnostics
    --  (Audiolib.Diagnostics). Damaged input never raises an exception: an exception is a programming error and is
    --  never turned into apparent success.
 
@@ -99,12 +99,14 @@ is
    --  @enum EAC3 Enhanced AC-3, Dolby Digital Plus (ETSI TS 102 366 annex E).
    --  @enum ALAC Apple Lossless.
    --  @enum MPEG_Audio MPEG-1 and MPEG-2 audio, Layers I, II (MP2) and III (MP3).
+   --  @enum ADPCM Microsoft and IMA ADPCM with 4-bit codes.
    --  @enum Speex Speex: recognised, not supported.
    --  @enum Other_Codec Another identified format (such as a compressed WAVE format tag).
-   type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, AC3, EAC3, ALAC, MPEG_Audio, Speex, Other_Codec);
+   type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, AC3, EAC3, ALAC, MPEG_Audio, ADPCM, Speex,
+                     Other_Codec);
 
    --  The codecs audiolib decodes.
-   subtype Supported_Codec is Codec_Id range PCM .. MPEG_Audio;
+   subtype Supported_Codec is Codec_Id range PCM .. ADPCM;
 
    --  The lower-case name of a container.
    --  @param Kind The container.

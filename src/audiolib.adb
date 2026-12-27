@@ -31,6 +31,7 @@ package body Audiolib is
          when EAC3          => "eac3",
          when ALAC          => "alac",
          when MPEG_Audio    => "mpeg-audio",
+         when ADPCM         => "adpcm",
          when Other_Codec   => "other");
 
 end Audiolib;

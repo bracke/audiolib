@@ -2,7 +2,7 @@ with Ada.Containers.Vectors;
 with Audiolib.Internal.Codecs;
 with Audiolib.PCM_Layouts;
 
---  Core Audio files (.caf) with linear PCM or ALAC, as Apple's published ALAC sources define them.
+--  Core Audio files (.caf) with linear PCM, IMA ADPCM or ALAC, as Apple's published ALAC sources define them.
 package Audiolib.Internal.Containers.CAF is
 
    --  A Core Audio file reader.
@@ -49,10 +49,12 @@ private
       Channels     : Channel_Count := 0;
       Frame_Bytes  : Positive := 1;
       Max_Block    : Positive := 1;
-      --  ALAC: Core is null for PCM. Block holds the decoded packet Held, or none when Held is negative.
+      --  ALAC and ADPCM: Core is null for PCM. Block holds the decoded packet Held, or none when Held is negative.
+      --  Ends is of ALAC; the packets of ADPCM all have Packet_Bytes bytes, which is 0 for ALAC.
       Core         : Codecs.Decoder_Access;
       Ends         : End_Vectors.Vector;
       Packet_Frames : Positive := 1;
+      Packet_Bytes : Natural := 0;
       Bits         : Natural := 0;
       Block        : Buffers.Buffer;
       Held         : Integer := -1;

@@ -289,7 +289,7 @@ package body Audiolib.Testing.Test_WAV is
               DG.Wav_Unsupported_Format, "an unknown subformat GUID");
       Expect (Custom_WAV (Format_Chunk (16#FFFE#, 2, 8_000, 16) & [22, 0]), Malformed, DG.Wav_Bad_Format,
               "an extensible tag without its extension");
-      for Tag of Positive_Array'[2, 16#11#, 16#F1AC#] loop
+      for Tag of Positive_Array'[16#22#, 16#31#, 16#F1AC#] loop
          R.Open_Memory (Custom_WAV (Format_Chunk (Tag, 2, 8_000, 16)), S);
          Check_Status (S, Unsupported_Codec, "format tag" & Tag'Image);
          Check_Diagnostic (R.Diagnostics, DG.Wav_Unsupported_Format, "format tag" & Tag'Image);

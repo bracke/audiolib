@@ -11,6 +11,7 @@ with Audiolib.Buffers;
 with Audiolib.Decoders;
 with Audiolib.Diagnostics;
 with Audiolib.Limits;
+with Audiolib_Fixtures.ADPCM;
 with Audiolib_Fixtures.ALAC;
 with Audiolib_Fixtures.Catalogue;
 with Audiolib_Fixtures.FLAC;
@@ -18,7 +19,7 @@ with Audiolib_Fixtures.Vorbis;
 with Audiolib_Tool_Support;
 
 --  Deterministic mutation fuzzing of every catalogue fixture through the reader (read, seek, read) and of
---  PCM, FLAC, Vorbis, Opus, AAC, AC-3 and ALAC packets (and all but PCM and FLAC configurations) through the
+--  PCM, FLAC, Vorbis, Opus, AAC, AC-3, ALAC and ADPCM packets (and all but PCM and FLAC configurations) through the
 --  packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg, .oga, .opus, .aac, .ac3
 --  and .eac3 files of DIR and its subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors; the
 --  oracle streams) are seeds too.
@@ -275,6 +276,31 @@ procedure Fuzz_Audio is
                            Buffer, S);
             end if;
          end loop;
+      end loop;
+      --  ADPCM blocks: the input as blocks, and as what follows the first 16 bytes of the configuration.
+      for Item of Audiolib_Fixtures.ADPCM.Cases loop
+         declare
+            Format : constant Byte_Array := Audiolib_Fixtures.ADPCM.Format (Item.Shape);
+         begin
+            Audiolib.Decoders.From_Container
+              ((if Format'Length = 0 then "ima4" else "A_MS/ACM"), Format, 44_100, Item.Shape.Channels, 0, Config,
+               Diags, S);
+            Dec.Configure (Config, S, Fuzz_Limits);
+            if S = Audiolib.Ok then
+               Dec.Decode (Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                                    (Input'Length, 16_384) - 1), Buffer, S);
+            end if;
+            if Format'Length > 0 then
+               Audiolib.Decoders.From_Container
+                 ("A_MS/ACM", Format (Format'First .. Format'First + 15)
+                  & Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                             (Input'Length, 1_100) - 1),
+                  0, 0, 0, Config, Diags, S);
+               if S = Audiolib.Ok then
+                  Dec.Configure (Config, S, Fuzz_Limits);
+               end if;
+            end if;
+         end;
       end loop;
       --  ALAC packets: the input behind an element header that reaches the entropy code; and as the cookie.
       for Seed in 1 .. 4 loop

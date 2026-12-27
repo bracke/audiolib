@@ -14,6 +14,7 @@
 | M9 ALAC | complete |
 | M10 MPEG audio (MP3, MP2, MP1) | complete |
 | M11 Core Audio files with PCM and ALAC | complete |
+| M12 ADPCM (Microsoft and IMA) | complete |
 
 ## Known limits
 

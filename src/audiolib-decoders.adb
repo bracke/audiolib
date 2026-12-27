@@ -2,6 +2,7 @@ with Ada.Unchecked_Deallocation;
 with Interfaces;
 with Audiolib.Internal.Codecs.AAC;
 with Audiolib.Internal.Codecs.AC3;
+with Audiolib.Internal.Codecs.ADPCM;
 with Audiolib.Internal.Codecs.ALAC;
 with Audiolib.Internal.Codecs.FLAC;
 with Audiolib.Internal.Codecs.MPEG_Audio;
@@ -39,7 +40,7 @@ package body Audiolib.Decoders is
       elsif Identifier in "A_DTS" | "A_TRUEHD" | "A_WAVPACK4" | "A_TTA1"
                         | "A_QUICKTIME" | "A_REAL/14_4" | "A_REAL/28_8" | "A_REAL/COOK" | "A_REAL/SIPR"
                         | "A_REAL/RALF" | "A_REAL/ATRC" | "A_MLP" | "A_MPC"
-                        | "dtsc" | "ima4"
+                        | "dtsc"
       then Other_Codec
       else Unknown_Codec);
 
@@ -350,6 +351,13 @@ package body Audiolib.Decoders is
             Result.Setup := Byte_Holders.To_Holder (Private_Data);
          end;
          return;
+      elsif Identifier = "ima4" then
+         Result.Codec := ADPCM;
+         if Sample_Rate = 0 or else Channels = 0 then
+            D.Add (Diags, D.Adpcm_Bad_Configuration, D.Error, "ADPCM needs a sample rate and a channel count");
+            Status := Invalid_Argument;
+         end if;
+         return;
       elsif Identifier in "A_MS/ACM" | "WAVEFORMATEX" then
          declare
             Format : Internal.Containers.WAV.Format_Info;
@@ -370,7 +378,9 @@ package body Audiolib.Decoders is
             Result.Layout := Format.Layout;
             Result.Byte_Stream := Format.Framed;
             Result.Setup_Given := Format.Setup_Last - Format.Setup_First >= 1;
-            if Format.Codec = AAC then
+            if Format.Codec = ADPCM then
+               Result.Setup := Byte_Holders.To_Holder (Private_Data);
+            elsif Format.Codec = AAC then
                Result.Setup := Byte_Holders.To_Holder
                  (if Result.Setup_Given
                   then Private_Data (Format.Setup_First .. Format.Setup_Last)
@@ -432,6 +442,8 @@ package body Audiolib.Decoders is
                Item.Impl := new Internal.Codecs.AC3.AC3_Decoder;
             when ALAC =>
                Item.Impl := new Internal.Codecs.ALAC.ALAC_Decoder;
+            when ADPCM =>
+               Item.Impl := new Internal.Codecs.ADPCM.ADPCM_Decoder;
             when MPEG_Audio =>
                Item.Impl := new Internal.Codecs.MPEG_Audio.MPEG_Decoder;
             when others =>
