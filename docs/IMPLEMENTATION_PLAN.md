@@ -138,8 +138,9 @@ src/audiolib-capabilities.ads           the verified capability table
 src/audiolib-internal-*                 private implementation
 ```
 
-Internal units: byte and bit readers (MSB-first for FLAC, LSB-first for Vorbis), CRC-8/16/32, containers
-(WAV, native FLAC, Ogg), codecs (PCM, FLAC, Vorbis with codebooks, floors, residues and the inverse MDCT).
+Internal units: byte and bit readers (MSB-first for FLAC and AAC, LSB-first for Vorbis), CRC-8/16/32,
+containers (WAV, native FLAC, Ogg, ADTS), codecs (PCM, FLAC, Vorbis with codebooks, floors, residues and the inverse
+MDCT, Opus with SILK and CELT, AAC-LC).
 
 ## 5. Data and API contracts
 
