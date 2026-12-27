@@ -97,7 +97,8 @@ No other runtime dependency.
 | RFC 8251, Updates to the Opus Audio Codec | 2017-10 | Corrections to the reference decoder; the new test vectors |
 | RFC 7845, Ogg Encapsulation for the Opus Audio Codec | 2016-04 | `OpusHead`, `OpusTags`, granule positions, pre-skip, output gain, channel mappings |
 | RFC 9559, Matroska; Matroska codec mappings | 2024-10 | `A_PCM/*`, `A_FLAC`, `A_VORBIS`, `A_OPUS` configuration bytes |
-| ISO/IEC 14496-12 (free edition used by videolib M7); QuickTime File Format | 2015 / 2016 | `sowt`, `twos`, `lpcm`, `fl32`, `fl64`, `in24`, `in32`, `fLaC`/`dfLa` sample entries |
+| ISO/IEC 14496-12 (free edition used by videolib M7); QuickTime File Format | 2015 / 2016 | `sowt`, `twos`, `lpcm`, `fl32`, `fl64`, `in24`, `in32`, `alaw`, `ulaw`, `fLaC`/`dfLa` sample entries |
+| ITU-T G.711 | 1988-11 | A-law and mu-law samples |
 
 ### 2.3 Test material
 
@@ -118,8 +119,8 @@ in `docs/SPECIFICATION.md` for owner review.
 
 | Item | Coverage |
 |---|---|
-| WAV | RIFF `WAVE` with `fmt `, `data`, `fact`, `LIST`/`INFO`; formats PCM (1), IEEE float (3) and extensible (16#FFFE#) with the PCM and IEEE float subformats; unsigned 8-bit, signed 16, 24 and 32-bit, float 32 and 64-bit; 1 to 8 channels by default limit; odd chunk padding; RF64 and compressed formats are recognised and reported unsupported |
-| PCM packets | Signed and unsigned, little and big endian, 8 to 32 bits, float 32 and 64 bits |
+| WAV | RIFF `WAVE` with `fmt `, `data`, `fact`, `LIST`/`INFO`; formats PCM (1), IEEE float (3), A-law (6), mu-law (7) and extensible (16#FFFE#) with these subformats; unsigned 8-bit, signed 16, 24 and 32-bit, float 32 and 64-bit; 1 to 8 channels by default limit; odd chunk padding; RF64 and compressed formats are recognised and reported unsupported |
+| PCM packets | Signed and unsigned, little and big endian, 8 to 32 bits, float 32 and 64 bits, A-law and mu-law |
 | FLAC | Native streams (`fLaC`) and Ogg FLAC; every metadata block type parsed or skipped within limits; all subframe types, orders, partitions, wasted bits and stereo decorrelations; bit depths 4 to 32; CRC-8, CRC-16 and the STREAMINFO MD5 verified; seek table and bisection seeking |
 | Vorbis | Ogg Vorbis I; all codebook lookup types, floor 0 and floor 1, residue 0, 1 and 2, every mapping and mode; chained streams are reported, the first logical Vorbis stream is decoded; granule-exact seeking with pre-skip and end trimming |
 | Opus | SILK, CELT and hybrid packets of every configuration, code 0 to 3 framing, mono and stereo streams, decoded at 48 kHz; Ogg Opus with channel mapping families 0, 1 and 255 (multistream), pre-skip, output gain, end trimming and exact seeking with pre-roll |
@@ -194,7 +195,7 @@ A decoder is configured from a `Configuration`: codec, PCM layout (encoding, bit
 sample rate and configuration bytes. `From_Container` builds a configuration from a container codec
 identifier and its configuration bytes (Matroska `A_PCM/INT/LIT`, `A_PCM/INT/BIG`, `A_PCM/FLOAT/IEEE`,
 `A_FLAC`, `A_VORBIS`; ISO BMFF `sowt`, `twos`, `lpcm`, `fl32`, `fl64`, `in24`, `in32`, `raw `, `fLaC`;
-WAVEFORMATEX format tags 1, 3 and 16#FFFE#). `Decode` turns one packet into a buffer; `Reset` forgets the
+WAVEFORMATEX format tags 1, 3, 6, 7 and 16#FFFE#). `Decode` turns one packet into a buffer; `Reset` forgets the
 state (after a seek).
 
 ## 6. Resource and security model

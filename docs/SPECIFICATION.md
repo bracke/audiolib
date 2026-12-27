@@ -27,8 +27,12 @@ stays normative; this file records how its open points were read.
   the bit count rounded up to whole bytes; the significant bits are the top `wBitsPerSample` bits and the
   padding below them is discarded (`pcm_padding_not_zero` when it is not zero).
 - **Extensible**: `wBitsPerSample` is the container size and must be a multiple of 8; `wValidBitsPerSample`
-  must be in 1 .. container size (0 is read as the container size). Only the PCM and IEEE float subformat
-  GUIDs (the `00000000-0010-8000-00AA00389B71` tail) are decoded.
+  must be in 1 .. container size (0 is read as the container size). Only the PCM, IEEE float, A-law and
+  mu-law subformat GUIDs (the `00000000-0010-8000-00AA00389B71` tail) are decoded as samples.
+- **A-law and mu-law** (ITU-T G.711 tables 1 and 2) are PCM with companded samples of 8 bits. The tables give
+  13-bit and 14-bit values; the buffer holds them times 8 and times 4, as 16-bit integers.
+  `Description.Bits_Per_Sample` is therefore 16. A format that states other than 8 bits is malformed, except in
+  `alaw` and `ulaw` sample entries, where the field is ignored: writers put 16 there.
 - **Block align must equal channels times container bytes**; a different byte rate is only a warning
   (`wav_bad_format`), since writers get it wrong and it carries no information the layout lacks.
 - **A RIFF size beyond the source** is replaced by the source size; **a `data` chunk beyond the RIFF form**
@@ -266,7 +270,9 @@ stays normative; this file records how its open points were read.
   frame with fewer channels leaves the others silent; one with channels outside the description is unsupported.
 - **Checksums** are verified: `integrity_error` for a packet, silence with a warning in a raw stream.
 - **Transient pre-noise processing** is read and ignored: it only shapes the noise ahead of a transient, and the
-  text leaves it to the decoder. **Enhanced coupling** is refused, because ignoring it would lose channels.
+  text leaves it to the decoder. **Enhanced coupling** is decoded by the amplitudes that ETSI TS 102 366
+  V1.4.1 defines; the fields it calls reserved are skipped. A change between the two kinds of coupling must send new
+  amplitudes or coordinates.
 
 ## ALAC (M9, Apple's published source)
 

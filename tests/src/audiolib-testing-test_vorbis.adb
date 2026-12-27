@@ -546,6 +546,18 @@ package body Audiolib.Testing.Test_Vorbis is
             Check_Diagnostic (Diags, E.Code, What & " as packets is reported");
          end;
       end loop;
+      --  A residue that ends before it begins is no fault: it holds nothing, so the stream is silent.
+      declare
+         Samples  : Channel_Floats;
+         Channels : Natural;
+         St       : Status_Code;
+      begin
+         Decode (V.Ogg_File ((Channels => 2, Packets => 6, Fault => V.Reversed_Residue, others => <>)),
+                 Samples, Channels, St);
+         Check_Status (St, End_Of_Stream, "a residue that ends before it begins");
+         Support.Check (Channels = 2 and then Count (Samples (1)) > 0, "a stream with an empty residue has frames");
+         Support.Check ((for all C in 1 .. 2 => (for all X of Samples (C) => X = 0.0)), "an empty residue is silence");
+      end;
       --  Limits on the setup.
       declare
          Spec   : constant V.Stream_Spec := (Channels => 6, Packets => 4, others => <>);

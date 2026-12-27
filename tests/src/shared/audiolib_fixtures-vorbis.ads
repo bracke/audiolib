@@ -19,7 +19,8 @@ package Audiolib_Fixtures.Vorbis is
      (No_Fault, Bad_Version, Zero_Channels, Swapped_Blocks, No_Identification_Framing, Bad_Sync, Over_Specified,
       Under_Specified, Reserved_Lookup, Nonzero_Time, Reserved_Floor, Repeated_X, Absent_Floor_Book,
       Reserved_Residue, Wide_Classbook, Valueless_Residue_Book, Same_Coupling, Reserved_Mapping, Absent_Submap,
-      Mapping_Reserved_Bits, Absent_Mapping, Nonzero_Window, No_Setup_Framing);
+      Mapping_Reserved_Bits, Absent_Mapping, Nonzero_Window, No_Setup_Framing,
+      Reversed_Residue);
 
    --  A stream to write.
    --  @field Channels The channel count.

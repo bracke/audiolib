@@ -52,7 +52,7 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `wav_missing_format` | `malformed` | No `fmt ` chunk. |
 | `wav_missing_data` | `malformed` | No `data` chunk. |
 | `wav_duplicate_chunk` | warning | A second `fmt ` or `data` chunk was ignored. |
-| `wav_bad_format` | `malformed`, warning | The `fmt ` chunk is inconsistent: size, block align, zero bits, channels or rate, more valid than stored bits (errors); a byte rate other than rate times block align (warning). |
+| `wav_bad_format` | `malformed`, warning | The `fmt ` chunk is inconsistent: size, block align, zero bits, channels or rate, more valid than stored bits, A-law or mu-law of other than 8 bits (errors); a byte rate other than rate times block align (warning). |
 | `wav_unsupported_format` | `unsupported_codec`, `unsupported_feature` | A compressed format tag or subformat (codec); float samples other than 32 or 64 bits, integer containers over 32 bits (feature). |
 | `wav_partial_frame` | warning | The `data` chunk ends inside a frame; the partial frame is not presented. |
 | `wav_size_mismatch` | warning | The RIFF size exceeds the source; the source size is used. |
@@ -108,7 +108,7 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `adts_lost_sync` | warning | Bytes that are not frames of the stream were skipped. |
 | `adts_truncated_frame` | warning | The source ends inside an ADTS frame, which is ignored. |
 | `ac3_bad_configuration` | `malformed`, `truncated` | A `dac3` or `dec3` payload, or a first AC-3 frame, that is cut off or uses a reserved value; a raw stream without one complete frame (`truncated`). |
-| `ac3_unsupported` | `unsupported_feature` | A valid stream that uses what is left out: another version, a halved sampling rate, enhanced coupling, more than two dependent substreams, or channels or a rate that change to what the description cannot hold. |
+| `ac3_unsupported` | `unsupported_feature` | A valid stream that uses what is left out: another version, a halved sampling rate, more than two dependent substreams, or channels or a rate that change to what the description cannot hold. |
 | `ac3_bad_frame` | `malformed`, `truncated`, `integrity_error` (that packet); warning in raw streams | A damaged AC-3 frame, with the reason in the text; `integrity_error` when its checksum is wrong. A packet gives no samples; the raw reader delivers silence of the same length. |
 | `ac3_lost_sync` | warning | Bytes that are not AC-3 frames were skipped. |
 | `ac3_truncated_frame` | warning | The source ends inside an AC-3 frame, which is ignored. |
@@ -123,8 +123,8 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `mpeg_truncated_frame` | none | The source ends inside an MPEG audio frame, which is ignored. |
 | `caf_bad_chunk` | `malformed` | The file does not start with `caff` and a `desc` chunk, or has no usable `data` chunk. |
 | `caf_chunk_overflow` | warning, `malformed` | A chunk claims more bytes than the file holds: the `data` chunk is cut there and a chunk behind it is dropped (warnings); any other is malformed. |
-| `caf_bad_format` | `malformed` | A `desc` chunk of fewer than 32 bytes, a sample rate below 1 or from 2^31 on, no channels, PCM packets that are not one frame of whole samples, more bits than a sample holds, or ALAC without a `kuki` chunk. |
-| `caf_unsupported_format` | `unsupported_codec`, `unsupported_feature` | A codec other than linear PCM and ALAC (codec); a file version other than 1, a source of unknown size, a sample rate that is not a whole number, a PCM sample size that is not decoded, ALAC packets of varying length (feature). |
+| `caf_bad_format` | `malformed` | A `desc` chunk of fewer than 32 bytes, a sample rate below 1 or from 2^31 on, no channels, PCM packets that are not one frame of whole samples (one byte for each channel in A-law and mu-law), more bits than a sample holds, or ALAC without a `kuki` chunk. |
+| `caf_unsupported_format` | `unsupported_codec`, `unsupported_feature` | A codec other than PCM and ALAC (codec); a file version other than 1, a source of unknown size, a sample rate that is not a whole number, a PCM sample size that is not decoded, ALAC packets of varying length (feature). |
 | `caf_bad_packet_table` | `malformed`, warning | A packet table that is missing, too short or holds impossible numbers (errors); packets beyond the audio data, more frames than the packets hold, or a packet with fewer frames than stated (warnings; that packet is `malformed`). |
 | `caf_partial_frame` | warning | The audio data ends inside a frame; the partial frame is not presented. |
 | `seek_out_of_range` | `invalid_argument` | The seek target is past the last frame. |

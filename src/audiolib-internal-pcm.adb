@@ -12,6 +12,29 @@ package body Audiolib.Internal.PCM is
    function To_Float is new Ada.Unchecked_Conversion (Unsigned_32, Float);
    function To_Long_Float is new Ada.Unchecked_Conversion (Unsigned_64, Long_Float);
 
+   --  The 16-bit value of an A-law sample (ITU-T G.711, tables 1a and 1b: 13-bit values, here times 8). Bit 1 of
+   --  the table, the most significant, is set for positive values; three bits give the segment, four the step.
+   function A_Law_Value (Code : Unsigned_8) return Integer_64 is
+      Plain   : constant Unsigned_8 := Code xor 16#55#;
+      Segment : constant Natural := Natural (Shift_Right (Plain, 4) and 7);
+      Step    : constant Integer_64 := Integer_64 (Plain and 15);
+      Size    : constant Integer_64 :=
+        (if Segment = 0 then 2 * Step + 1 else (2 * Step + 33) * 2 ** (Segment - 1));
+   begin
+      return (if (Plain and 16#80#) /= 0 then 8 * Size else (-8) * Size);
+   end A_Law_Value;
+
+   --  The 16-bit value of a mu-law sample (ITU-T G.711, tables 2a and 2b: 14-bit values, here times 4). Every bit is
+   --  inverted; the most significant is then set for negative values.
+   function Mu_Law_Value (Code : Unsigned_8) return Integer_64 is
+      Plain   : constant Unsigned_8 := not Code;
+      Segment : constant Natural := Natural (Shift_Right (Plain, 4) and 7);
+      Step    : constant Integer_64 := Integer_64 (Plain and 15);
+      Size    : constant Integer_64 := (2 * Step + 33) * 2 ** Segment - 33;
+   begin
+      return (if (Plain and 16#80#) /= 0 then (-4) * Size else 4 * Size);
+   end Mu_Law_Value;
+
    procedure Decode
      (Layout   : Audiolib.PCM_Layouts.Layout;
       Channels : Channel_Count;
@@ -97,7 +120,9 @@ package body Audiolib.Internal.PCM is
                         W := Shift_Right (W, Padding);
                      end if;
                      --  Sign-extend the valid bits.
-                     Signed := (if (W and Shift_Left (1, Valid - 1)) /= 0
+                     Signed := (if Layout.Kind = Audiolib.PCM_Layouts.A_Law then A_Law_Value (Unsigned_8 (W))
+                                elsif Layout.Kind = Audiolib.PCM_Layouts.Mu_Law then Mu_Law_Value (Unsigned_8 (W))
+                                elsif (W and Shift_Left (1, Valid - 1)) /= 0
                                 then Integer_64 (W) - Integer_64 (Shift_Left (Unsigned_64'(1), Valid))
                                 else Integer_64 (W));
                      Samples (F) := Buffers.Sample_32 (Signed);

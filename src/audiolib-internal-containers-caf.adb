@@ -312,6 +312,38 @@ package body Audiolib.Internal.Containers.CAF is
          end loop Sizes;
       end Read_Packet_Sizes;
 
+      --  The rest of Set_Up_PCM and Set_Up_Companded, once Item.Layout is known.
+      procedure Set_Up_Frames is
+      begin
+         Item.Frame_Bytes := Audiolib.PCM_Layouts.Sample_Bytes (Item.Layout) * Natural (Channel_Number);
+         if Item.Frame_Bytes > Bounds.Max_Packet_Bytes then
+            Fail (D.Generic_Limit, Over_Limit, "one frame exceeds Max_Packet_Bytes");
+            return;
+         end if;
+         Item.Max_Block := Positive'Min (Bounds.Max_Block_Frames, Bounds.Max_Packet_Bytes / Item.Frame_Bytes);
+         Info.Kind := (if Item.Layout.Kind = Audiolib.PCM_Layouts.IEEE_Float then Descriptions.Float_Samples
+                       else Descriptions.Integer_Samples);
+         Info.Bits_Per_Sample := Audiolib.PCM_Layouts.Decoded_Bits (Item.Layout);
+         Info.Positions := Descriptions.Default_Positions (Info.Channels);
+         Item.Total := Frame_Count (Data.Size / Byte_Count (Item.Frame_Bytes));
+         if Data.Size mod Byte_Count (Item.Frame_Bytes) /= 0 then
+            D.Add (Diags, D.Caf_Partial_Frame, D.Warning, "the data chunk ends with a partial frame");
+         end if;
+      end Set_Up_Frames;
+
+      --  alaw and ulaw: one byte for each sample.
+      procedure Set_Up_Companded is
+      begin
+         Info.Codec := Audiolib.PCM;
+         if Packet_Frames /= 1 or else Packet_Bytes /= Channel_Number or else Sample_Bits /= 8 then
+            Fail (D.Caf_Bad_Format, Malformed, "A-law or mu-law packets that are not one byte for each channel");
+            return;
+         end if;
+         Item.Layout := (Kind => (if Format = "alaw" then Audiolib.PCM_Layouts.A_Law else Audiolib.PCM_Layouts.Mu_Law),
+                         Container_Bits => 8, Valid_Bits => 8, Order => Audiolib.PCM_Layouts.Big_Endian);
+         Set_Up_Frames;
+      end Set_Up_Companded;
+
       procedure Set_Up_PCM is
          Width : constant Natural := Natural (Unsigned_32'Min (Sample_Bits, 65));
          Bytes : Natural;
@@ -343,19 +375,7 @@ package body Audiolib.Internal.Containers.CAF is
             Valid_Bits     => Width,
             Order          => (if (Flags and 2) /= 0 then Audiolib.PCM_Layouts.Little_Endian
                                else Audiolib.PCM_Layouts.Big_Endian));
-         Item.Frame_Bytes := Bytes * Natural (Channel_Number);
-         if Item.Frame_Bytes > Bounds.Max_Packet_Bytes then
-            Fail (D.Generic_Limit, Over_Limit, "one frame exceeds Max_Packet_Bytes");
-            return;
-         end if;
-         Item.Max_Block := Positive'Min (Bounds.Max_Block_Frames, Bounds.Max_Packet_Bytes / Item.Frame_Bytes);
-         Info.Kind := (if (Flags and 1) /= 0 then Descriptions.Float_Samples else Descriptions.Integer_Samples);
-         Info.Bits_Per_Sample := Width;
-         Info.Positions := Descriptions.Default_Positions (Info.Channels);
-         Item.Total := Frame_Count (Data.Size / Byte_Count (Item.Frame_Bytes));
-         if Data.Size mod Byte_Count (Item.Frame_Bytes) /= 0 then
-            D.Add (Diags, D.Caf_Partial_Frame, D.Warning, "the data chunk ends with a partial frame");
-         end if;
+         Set_Up_Frames;
       end Set_Up_PCM;
 
       --  Take the length from the last packet, which may be short: FFmpeg's packet table counts it as a full one.
@@ -551,8 +571,12 @@ package body Audiolib.Internal.Containers.CAF is
             return;
          end if;
       end if;
-      if Format = "lpcm" then
-         Set_Up_PCM;
+      if Format in "lpcm" | "alaw" | "ulaw" then
+         if Format = "lpcm" then
+            Set_Up_PCM;
+         else
+            Set_Up_Companded;
+         end if;
          if Status = Ok and then Speakers.Known then
             Read_Speakers;
          end if;
@@ -560,7 +584,7 @@ package body Audiolib.Internal.Containers.CAF is
          Set_Up_ALAC;
       else
          Info.Codec := Audiolib.Other_Codec;
-         Fail (D.Caf_Unsupported_Format, Unsupported_Codec, "only linear PCM and ALAC are read from Core Audio files");
+         Fail (D.Caf_Unsupported_Format, Unsupported_Codec, "only PCM and ALAC are read from Core Audio files");
       end if;
       if Status = Ok and then Strings.Known then
          Read_Strings;
@@ -603,7 +627,7 @@ package body Audiolib.Internal.Containers.CAF is
         (Item.Channels, Count,
          (if Item.Layout.Kind = Audiolib.PCM_Layouts.IEEE_Float then Descriptions.Float_Samples
           else Descriptions.Integer_Samples),
-         Item.Layout.Valid_Bits, Status);
+         Audiolib.PCM_Layouts.Decoded_Bits (Item.Layout), Status);
       if Status /= Ok then
          return;
       end if;

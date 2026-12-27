@@ -39,7 +39,7 @@ package body Audiolib.Decoders is
       elsif Identifier in "A_DTS" | "A_TRUEHD" | "A_WAVPACK4" | "A_TTA1"
                         | "A_QUICKTIME" | "A_REAL/14_4" | "A_REAL/28_8" | "A_REAL/COOK" | "A_REAL/SIPR"
                         | "A_REAL/RALF" | "A_REAL/ATRC" | "A_MLP" | "A_MPC"
-                        | "dtsc" | "ulaw" | "alaw" | "ima4"
+                        | "dtsc" | "ima4"
       then Other_Codec
       else Unknown_Codec);
 
@@ -113,6 +113,9 @@ package body Audiolib.Decoders is
          Float_Layout (Enda_Order, 32);
       elsif Identifier = "fl64" then
          Float_Layout (Enda_Order, 64);
+      elsif Identifier in "alaw" | "ulaw" then
+         Result.Layout := (Kind => (if Identifier = "alaw" then PCM_Layouts.A_Law else PCM_Layouts.Mu_Law),
+                           Container_Bits => 8, Valid_Bits => 8, Order => PCM_Layouts.Big_Endian);
       elsif Identifier = "lpcm" then
          if Private_Data'Length < 4 then
             D.Add (Diags, D.Config_Bad_Private, D.Error, "lpcm needs its 32-bit formatSpecificFlags");

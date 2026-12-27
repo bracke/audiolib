@@ -112,6 +112,11 @@ package body Audiolib_Fixtures.AC3 is
       Couple_Begin : Natural := 0;
       Couple_End   : Natural := 0;                            --  the last sub-band
       Couple_Bands : Natural := 0;
+      Start_Bin    : Natural := 0;
+      Stop_Bin     : Natural := 0;
+      Matrix_Bands : Natural := 4;                            --  of rematrixing under coupling
+      Finer        : Boolean := False;                        --  enhanced coupling
+      Structure    : Flags (1 .. 21) := [9 | 11 | 13 | 15 .. 17 | 19 .. 21 => True, others => False];
       Wide         : constant Boolean := Item.Extended and then Item.Enhanced;
       Extend_Begin : constant Natural := 4 + Pick (4);        --  the code spxbegf, for sub-bands 6, 7, 9, 11
       Extend_Sub   : constant Natural := (if Extend_Begin < 6 then Extend_Begin + 2 else 2 * Extend_Begin - 3);
@@ -383,6 +388,114 @@ package body Audiolib_Fixtures.AC3 is
          end if;
       end Put_Extension;
 
+      --  The range and the bands of enhanced coupling.
+      procedure Put_Finer_Range is
+         Fixed : constant Boolean := Item.Amplitude < 32;
+         Code  : constant Natural := (if Fixed then 0 elsif Wide then Pick (7) else Pick (16));
+         First : constant Natural := (if Code < 3 then 2 * Code elsif Code < 13 then Code + 2 else 2 * Code - 10);
+         Least : constant Natural := Integer'Max (0, First - 6);
+         Stop  : constant Natural := (if Wide then Extend_Sub + 3 else 7 + Least + Pick (16 - Least));
+
+         function Bin (Sub : Natural) return Natural is (if Sub < 4 then 13 + 6 * Sub else 12 * Sub - 11);
+
+         Explicit : constant Boolean := not One_In (4);
+      begin
+         Put (Code, 4);
+         if not Wide then
+            Put (Stop - 7, 4);
+         end if;
+         Put (Explicit);
+         Couple_Bands := 1;
+         for K in First + 1 .. Stop - 1 loop
+            if Explicit and then K >= 9 then
+               Structure (K) := One_In (2);
+               Put (Structure (K));
+            end if;
+            Couple_Bands := Couple_Bands + Boolean'Pos (not Structure (K));
+         end loop;
+         Start_Bin := Bin (First);
+         Stop_Bin := Bin (Stop);
+         Matrix_Bands := (if Code < 3 then Code elsif Code < 5 then 3 else 4);
+      end Put_Finer_Range;
+
+      --  The range and the bands of a frame that can be said in both ways: sub-band K of standard coupling is
+      --  sub-band K + 4 of enhanced coupling.
+      procedure Put_Twin_Range is
+         Joined : Boolean;
+      begin
+         Couple_Begin := Pick (if Wide then 3 else 9);
+         Couple_End := (if Wide then Extend_Sub - 2 else Natural'Max (Natural'Max (2, Couple_Begin), 4 + Pick (14)));
+         Put ((if not Finer then Couple_Begin elsif Couple_Begin = 0 then 2 else Couple_Begin + 2), 4);
+         if not Wide then
+            Put (Couple_End - 2, 4);
+         end if;
+         Put (True);
+         Couple_Bands := 1;
+         for K in Couple_Begin + 1 .. Couple_End loop
+            Joined := K > 4 and then One_In (2);
+            if K > 4 or else not Finer then
+               Put (Joined);
+            end if;
+            Couple_Bands := Couple_Bands + Boolean'Pos (not Joined);
+         end loop;
+      end Put_Twin_Range;
+
+      --  An amplitude of enhanced coupling, said in either way.
+      procedure Put_Amplitude is
+         Code : constant Natural := (if Item.Amplitude < 32 then Item.Amplitude else Pick (32));
+      begin
+         if Finer then
+            Put (Code, 5);
+         elsif Code = 0 or else Code = 31 then
+            Put ((if Code = 0 then 2 else 15), 4);
+            Put (0, 4);
+         else
+            Put (3 + (Code - 1) / 4, 4);
+            Put ((case Code mod 4 is when 1 => 11, when 2 => 7, when 3 => 3, when others => 0), 4);
+         end if;
+      end Put_Amplitude;
+
+      --  The coordinates of a frame that is not of the Standard kind.
+      procedure Put_Amplitudes (B : Natural) is
+         Later    : Boolean := False;
+         Reserved : Boolean;
+         Now      : Boolean;
+      begin
+         if Finer then
+            Put (True);
+         end if;
+         for C in 1 .. Full loop
+            if Coupled (C) then
+               Now := not Told (C) or else New_Coupling (B) or else One_In (3);
+               Reserved := Later and then (not Told (C) or else C mod 2 = 0);
+               if Told (C) then
+                  Put (Now);
+                  if Finer and then Later then
+                     Put (Reserved);
+                  end if;
+               end if;
+               if Now then
+                  if not Finer then
+                     Put (0, 2);
+                  end if;
+                  for K in 1 .. Couple_Bands loop
+                     Put_Amplitude;
+                  end loop;
+               end if;
+               if Finer and then Reserved then
+                  for K in 2 .. Couple_Bands loop
+                     Put (16#155#, 9);
+                  end loop;
+               end if;
+               if Finer and then Later then
+                  Put (True);
+               end if;
+               Told (C) := True;
+               Later := True;
+            end if;
+         end loop;
+      end Put_Amplitudes;
+
       procedure Put_Coupling (B : Natural) is
          Sent : Boolean := False;
       begin
@@ -398,8 +511,10 @@ package body Audiolib_Fixtures.AC3 is
             Leaks := False;
             Phases := False;
          elsif New_Coupling (B) then
+            Finer := Item.Coupling = Enhanced_Twin
+              or else (Item.Coupling = Any and then (Item.Amplitude < 32 or else Pick (4) > 0));
             if Item.Enhanced then
-               Put (Item.New_Coupling);
+               Put (Finer);
             end if;
             for C in 1 .. Full loop
                Coupled (C) := Mode = 2 or else C <= 2 or else One_In (2);
@@ -408,35 +523,52 @@ package body Audiolib_Fixtures.AC3 is
                end if;
                Told (C) := Told (C) and then Coupled (C);
             end loop;
-            Phases := Mode = 2 and then One_In (2);
-            if Mode = 2 then
+            if Item.Coupling = Standard then
+               Phases := Mode = 2 and then One_In (2);
+            else
+               Phases := False;
+            end if;
+            if Mode = 2 and then not Finer then
                Put (Phases);
             end if;
-            Couple_Begin := Pick (if Wide then 3 else 9);
-            Put (Couple_Begin, 4);
-            if Wide then
-               Couple_End := Extend_Sub - 2;
+            if Item.Coupling = Any and then Finer then
+               Put_Finer_Range;
+            elsif Item.Coupling /= Standard then
+               Put_Twin_Range;
             else
-               Couple_End := Natural'Max (Couple_Begin, 4 + Pick (14));
-               if Couple_End < 2 then
-                  Couple_End := 2;
-               end if;
-               Put (Couple_End - 2, 4);
-            end if;
-            if Item.Enhanced then
-               Put (True);
-            end if;
-            Couple_Bands := 1;
-            for K in Couple_Begin + 1 .. Couple_End loop
-               if One_In (2) then
-                  Put (True);
+               Couple_Begin := Pick (if Wide then 3 else 9);
+               Put (Couple_Begin, 4);
+               if Wide then
+                  Couple_End := Extend_Sub - 2;
                else
-                  Put (False);
-                  Couple_Bands := Couple_Bands + 1;
+                  Couple_End := Natural'Max (Couple_Begin, 4 + Pick (14));
+                  if Couple_End < 2 then
+                     Couple_End := 2;
+                  end if;
+                  Put (Couple_End - 2, 4);
                end if;
-            end loop;
+               if Item.Enhanced then
+                  Put (True);
+               end if;
+               Couple_Bands := 1;
+               for K in Couple_Begin + 1 .. Couple_End loop
+                  if One_In (2) then
+                     Put (True);
+                  else
+                     Put (False);
+                     Couple_Bands := Couple_Bands + 1;
+                  end if;
+               end loop;
+            end if;
+            if not (Item.Coupling = Any and then Finer) then
+               Start_Bin := 37 + 12 * Couple_Begin;
+               Stop_Bin := 49 + 12 * Couple_End;
+               Matrix_Bands := (if Couple_Begin = 0 then 2 elsif Couple_Begin < 3 then 3 else 4);
+            end if;
          end if;
-         if Coupling (B) then
+         if Coupling (B) and then Item.Coupling /= Standard then
+            Put_Amplitudes (B);
+         elsif Coupling (B) then
             for C in 1 .. Full loop
                if Coupled (C) then
                   declare
@@ -583,10 +715,12 @@ package body Audiolib_Fixtures.AC3 is
             if B > 0 or else not Item.Enhanced then
                Put (True);
             end if;
-            Bands := (if Coupling (B) then (if Couple_Begin = 0 then 2 elsif Couple_Begin < 3 then 3 else 4)
+            Bands := (if Coupling (B) then Matrix_Bands
                       elsif Wide and then Extend_Sub < 4 then 3
                       else 4);
-            Put_Random (Bands);
+            if Bands > 0 then
+               Put_Random (Bands);
+            end if;
          end if;
          if not Item.Enhanced then
             for C in (if Coupling (B) then 0 else 1) .. Full loop
@@ -599,7 +733,7 @@ package body Audiolib_Fixtures.AC3 is
          for C in 1 .. Full loop
             if Plan (B, C) /= 0 then
                if Coupled (C) then
-                  Ends (C) := 37 + 12 * Couple_Begin;
+                  Ends (C) := Start_Bin;
                elsif Wide then
                   Ends (C) := 25 + 12 * Extend_Sub;
                else
@@ -611,7 +745,7 @@ package body Audiolib_Fixtures.AC3 is
          end loop;
          if Coupling (B) and then Plan (B, 0) /= 0 then
             Put_Exponents
-              (12 * (Couple_End - Couple_Begin + 1) / (case Plan (B, 0) is when 1 => 3, when 2 => 6, when others => 12),
+              ((Stop_Bin - Start_Bin) / (case Plan (B, 0) is when 1 => 3, when 2 => 6, when others => 12),
                0);
          end if;
          for C in 1 .. Full loop
@@ -632,7 +766,7 @@ package body Audiolib_Fixtures.AC3 is
          New_Coupling (B) := (if Mode < 2 then B = 0 and then not Item.Enhanced else B = 0 or else One_In (3));
          Coupling (B) :=
            (if Mode < 2 then False
-            elsif New_Coupling (B) then Item.New_Coupling or else Pick (3) > 0
+            elsif New_Coupling (B) then Item.Coupling /= Standard or else Pick (3) > 0
             else Coupling (B - 1));
          for C in 0 .. Full loop
             Plan (B, C) :=

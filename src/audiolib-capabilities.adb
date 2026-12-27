@@ -32,9 +32,10 @@ package body Audiolib.Capabilities is
 
    function Verified_Profile (Kind : Container_Kind; Codec : Codec_Id) return String is
      (if Kind = WAV and then Codec = PCM then
-         "PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit"
+         "PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit;"
+         & " A-law and mu-law"
       elsif Kind = CAF and then Codec = PCM then
-         "linear PCM of either byte order: signed 1 to 32-bit integers, float 32 and 64-bit"
+         "linear PCM of either byte order: signed 1 to 32-bit integers, float 32 and 64-bit; A-law and mu-law"
       elsif Kind = CAF and then Codec = ALAC then
          "ALAC with its packet table: 16, 20, 24 and 32 bits, 1 to 8 channels, exact length and seeking"
       elsif Kind = WAV and then Codec = MPEG_Audio then
@@ -46,7 +47,7 @@ package body Audiolib.Capabilities is
          & " seeking"
       elsif Kind = Unknown_Container and then Codec = PCM then
          "Matroska A_PCM and A_MS/ACM, ISO BMFF and QuickTime sowt, twos, raw, in24, in32, fl32, fl64, lpcm,"
-         & " ipcm, fpcm, and WAVEFORMATEX"
+         & " ipcm, fpcm, alaw, ulaw, and WAVEFORMATEX"
       elsif Kind = FLAC_Stream and then Codec = FLAC then
          "RFC 9639 streamable and non-subset streams: 4 to 32 bits, 1 to 8 channels, fixed and variable blocks,"
          & " CRC and MD5 checked, seek tables, Vorbis comments, streams without metadata"
@@ -79,13 +80,12 @@ package body Audiolib.Capabilities is
          & " words applied, frame checksums checked, exact seeking"
       elsif Kind = AC3_Stream and then Codec = EAC3 then
          "Enhanced AC-3 (bsid 11 to 16) frames: 32, 44.1 and 48 kHz, up to 16 channels from independent substream 0"
-         & " and two dependent substreams, the adaptive hybrid transform and spectral extension, without enhanced"
+         & " and two dependent substreams, the adaptive hybrid transform, spectral extension and enhanced"
          & " coupling; exact seeking"
       elsif Kind = Unknown_Container and then Codec = AC3 then
          "ISO BMFF and QuickTime ac-3 (dac3) and Matroska A_AC3: AC-3 with 1 to 5.1 channels"
       elsif Kind = Unknown_Container and then Codec = EAC3 then
-         "ISO BMFF and QuickTime ec-3 (dec3) and Matroska A_EAC3: Enhanced AC-3 with up to 16 channels, without"
-         & " enhanced coupling"
+         "ISO BMFF and QuickTime ec-3 (dec3) and Matroska A_EAC3: Enhanced AC-3 with up to 16 channels"
       elsif Kind = Unknown_Container and then Codec = ALAC then
          "ISO BMFF and QuickTime alac and Matroska A_ALAC (a magic cookie): 16, 20, 24 and 32 bits, 1 to 8 channels,"
          & " lossless"

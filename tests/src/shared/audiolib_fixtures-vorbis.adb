@@ -477,8 +477,13 @@ package body Audiolib_Fixtures.Vorbis is
       --  One residue.
       Put (W, 0, 6);
       Put (W, (if Spec.Fault = Reserved_Residue then 3 else Spec.Residue), 16);
-      Put (W, Residue_Begin (Spec), 24);
-      Put (W, Residue_End (Spec), 24);
+      if Spec.Fault = Reversed_Residue then
+         Put (W, Residue_End (Spec), 24);
+         Put (W, 0, 24);
+      else
+         Put (W, Residue_Begin (Spec), 24);
+         Put (W, Residue_End (Spec), 24);
+      end if;
       Put (W, Partition_Size (Spec) - 1, 24);
       Put (W, (if Spec.Fault = Wide_Classbook then Classifications else Classifications - 1), 6);
       Put (W, Class_Book, 8);

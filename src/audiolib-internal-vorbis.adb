@@ -251,9 +251,7 @@ package body Audiolib.Internal.Vorbis is
    ---------------------------------------------------------------------------------------------------------------
    --  Setup.
 
-   --  The failure of a setup step: its diagnostic code and detail.
-   Setup_Failure : exception;
-
+   --  Read the setup header. A failed step gives its status, a diagnostic code and a detail.
    procedure Parse_Setup
      (Item   : in out Decoder;
       Packet : Byte_Array;
@@ -263,27 +261,39 @@ package body Audiolib.Internal.Vorbis is
       Status : out Status_Code)
    is
       R         : Bits.Reader;
+      Failed    : Boolean := False;
+      --  Of the codebook being read; on the heap, because a header can ask for millions of entries.
+      Lengths   : Int_Access;   --  the codeword lengths
+      Scratch   : Int_Access;   --  the free depths, then the multiplicands
       Memory    : Long_Long_Integer := 0;
       Fail_Code : D.Diagnostic_Code := D.No_Diagnostic;
       Fail_Text : String (1 .. 120);
       Fail_Len  : Natural := 0;
       Fail_Kind : Status_Code := Malformed;
 
+      --  Record the first failure. Nothing is raised: from here on Get gives 0, and the readers return.
       procedure Fail (Code : D.Diagnostic_Code; Text : String; Kind : Status_Code := Malformed) is
       begin
+         if Failed then
+            return;
+         end if;
+         Failed := True;
          Fail_Code := Code;
          Fail_Len := Natural'Min (Text'Length, Fail_Text'Length);
          Fail_Text (1 .. Fail_Len) := Text (Text'First .. Text'First + Fail_Len - 1);
          Fail_Kind := Kind;
-         raise Setup_Failure;
       end Fail;
 
       function Get (Count : Natural) return Natural is
          V : Unsigned_32;
       begin
+         if Failed then
+            return 0;
+         end if;
          Bits.Read (R, Packet, Count, V);
          if Bits.Overrun (R) then
             Fail (D.Vorbis_Bad_Header, "the setup header is cut short");
+            return 0;
          end if;
          return Natural (V and 16#7FFF_FFFF#);
       end Get;
@@ -291,9 +301,13 @@ package body Audiolib.Internal.Vorbis is
       function Get_32 return Unsigned_32 is
          V : Unsigned_32;
       begin
+         if Failed then
+            return 0;
+         end if;
          Bits.Read (R, Packet, 32, V);
          if Bits.Overrun (R) then
             Fail (D.Vorbis_Bad_Header, "the setup header is cut short");
+            return 0;
          end if;
          return V;
       end Get_32;
@@ -310,12 +324,12 @@ package body Audiolib.Internal.Vorbis is
       Book_Count : Natural;
 
       procedure Read_Codebook (Book : out Codebook) is
-         Lengths : Int_Access;
          Used    : Natural := 0;
       begin
          Book := (others => <>);
          if Get (24) /= 16#56_4342# then
             Fail (D.Vorbis_Bad_Codebook, "a codebook without its sync pattern");
+            return;
          end if;
          declare
             Dimensions : constant Natural := Get (16);
@@ -324,10 +338,14 @@ package body Audiolib.Internal.Vorbis is
          begin
             if Dimensions = 0 or else Entries = 0 then
                Fail (D.Vorbis_Bad_Codebook, "a codebook with no dimensions or no entries");
+               return;
             end if;
             Book.Dimensions := Dimensions;
             Book.Entries := Entries;
             Charge (4 * Long_Long_Integer (Entries));
+            if Failed then
+               return;
+            end if;
             Lengths := new Int_Array'(0 .. Entries - 1 => 0);
             if not Ordered then
                declare
@@ -337,6 +355,7 @@ package body Audiolib.Internal.Vorbis is
                      if not Sparse or else Get (1) = 1 then
                         Lengths (E) := Get (5) + 1;
                      end if;
+                     exit when Failed;
                   end loop;
                end;
             else
@@ -347,19 +366,25 @@ package body Audiolib.Internal.Vorbis is
                   while Current < Entries loop
                      if Length > 32 then
                         Fail (D.Vorbis_Bad_Codebook, "an ordered codebook with codewords over 32 bits");
+                        return;
                      end if;
                      declare
                         Number : constant Natural := Get (Ilog (Unsigned_32 (Entries - Current)));
                      begin
                         if Number > Entries - Current then
                            Fail (D.Vorbis_Bad_Codebook, "an ordered codebook with more lengths than entries");
+                           return;
                         end if;
                         Lengths (Current .. Current + Number - 1) := [others => Length];
                         Current := Current + Number;
                         Length := Length + 1;
                      end;
+                     exit when Failed;
                   end loop;
                end;
+            end if;
+            if Failed then
+               return;
             end if;
             for L of Lengths.all loop
                if L > 0 then
@@ -368,33 +393,38 @@ package body Audiolib.Internal.Vorbis is
             end loop;
             if Used = 0 then
                Fail (D.Vorbis_Bad_Codebook, "a codebook without a used entry");
+               return;
             end if;
             --  The decision tree (§3.2.1): every used entry, in order, takes the lowest unused codeword of its
             --  length. A node records the shallowest relative depth at which its subtree has a free position
-            --  (Free_Depth), so the leftmost position of a given depth is found by one walk from the root.
+            --  (kept in Scratch), so the leftmost position of a given depth is found by one walk from the root.
             if Used = 1 then
                for E in Lengths'Range loop
                   if Lengths (E) > 0 then
                      if Lengths (E) /= 1 then
                         Fail (D.Vorbis_Bad_Codebook, "a single-entry codebook whose codeword is not 1 bit");
+                        return;
                      end if;
                      Book.Single := E;
                   end if;
                end loop;
             else
                Charge (12 * 2 * Long_Long_Integer (Used));
+               if Failed then
+                  return;
+               end if;
                declare
                   Infinite   : constant := 64;
                   Nodes      : constant Positive := 2 * Used;
                   Zero_Child : constant Int_Access := new Int_Array'(0 .. Nodes => 0);
                   One_Child  : constant Int_Access := new Int_Array'(0 .. Nodes => 0);
-                  Free_Depth : Int_Array (0 .. Nodes) := [others => 1];
                   Last_Node  : Positive := 1;
                   Path       : Int_Array (0 .. 32);
 
                   function Depth_Of (Child : Integer) return Natural is
-                    (if Child = 0 then 0 elsif Child < 0 then Infinite else Free_Depth (Child));
+                    (if Child = 0 then 0 elsif Child < 0 then Infinite else Scratch (Child));
                begin
+                  Scratch := new Int_Array'(0 .. Nodes => 1);
                   Book.Zero_Child := Zero_Child;
                   Book.One_Child := One_Child;
                   for E in Lengths'Range loop
@@ -414,6 +444,7 @@ package body Audiolib.Internal.Vorbis is
                               begin
                                  if not Go_Zero and then not (Right >= 0 and then Depth_Of (Right) <= Room) then
                                     Fail (D.Vorbis_Bad_Codebook, "an overspecified codebook");
+                                    return;
                                  end if;
                                  Child := (if Go_Zero then Left else Right);
                                  if Level = Length then
@@ -422,9 +453,10 @@ package body Audiolib.Internal.Vorbis is
                                     Last_Node := Last_Node + 1;
                                     if Last_Node > Nodes then
                                        Fail (D.Vorbis_Bad_Codebook, "an overspecified codebook");
+                                       return;
                                     end if;
                                     Child := Last_Node;
-                                    Free_Depth (Child) := 1;
+                                    Scratch (Child) := 1;
                                  end if;
                                  if Go_Zero then
                                     Zero_Child (Node) := Child;
@@ -440,7 +472,7 @@ package body Audiolib.Internal.Vorbis is
                               declare
                                  N : constant Positive := Path (Level);
                               begin
-                                 Free_Depth (N) :=
+                                 Scratch (N) :=
                                    Natural'Min (Infinite, 1 + Natural'Min (Depth_Of (Zero_Child (N)),
                                                                           Depth_Of (One_Child (N))));
                               end;
@@ -448,15 +480,21 @@ package body Audiolib.Internal.Vorbis is
                         end;
                      end if;
                   end loop;
-                  if Free_Depth (1) < Infinite then
+                  if Scratch (1) < Infinite then
                      Fail (D.Vorbis_Bad_Codebook, "an underspecified codebook");
+                     return;
                   end if;
                end;
             end if;
             Free (Lengths);
+            Free (Scratch);
             Book.Lookup_Type := Get (4);
+            if Failed then
+               return;
+            end if;
             if Book.Lookup_Type > 2 then
                Fail (D.Vorbis_Bad_Codebook, "a reserved codebook lookup type");
+               return;
             elsif Book.Lookup_Type in 1 .. 2 then
                declare
                   Minimum    : constant Long_Float := Float32_Unpack (Get_32);
@@ -469,13 +507,20 @@ package body Audiolib.Internal.Vorbis is
                begin
                   if Count * Long_Long_Integer (Value_Bits) > Bits.Bits_Left (R, Packet) then
                      Fail (D.Vorbis_Bad_Header, "the setup header is cut short");
+                     return;
+                  end if;
+                  if Failed then
+                     return;
                   end if;
                   Charge (4 * Count + 8 * Long_Long_Integer (Entries) * Long_Long_Integer (Dimensions));
+                  if Failed then
+                     return;
+                  end if;
                   declare
-                     Multiplicands : Int_Array (0 .. Natural (Count) - 1);
                      Values        : constant Real_Access := new MDCT.Real_Array (0 .. Entries * Dimensions - 1);
                   begin
-                     for M of Multiplicands loop
+                     Scratch := new Int_Array (0 .. Natural (Count) - 1);
+                     for M of Scratch.all loop
                         M := Get (Value_Bits);
                      end loop;
                      Book.Values := Values;
@@ -490,7 +535,7 @@ package body Audiolib.Internal.Vorbis is
                                          then Natural ((Long_Long_Integer (E) / Divisor) mod Count)
                                          else E * Dimensions + I);
                               Values (E * Dimensions + I) :=
-                                Bounded (Long_Float (Multiplicands (Offset)) * Delta_V + Minimum + Last);
+                                Bounded (Long_Float (Scratch (Offset)) * Delta_V + Minimum + Last);
                               if Sequence then
                                  Last := Values (E * Dimensions + I);
                               end if;
@@ -500,14 +545,11 @@ package body Audiolib.Internal.Vorbis is
                            end loop;
                         end;
                      end loop;
+                     Free (Scratch);
                   end;
                end;
             end if;
          end;
-      exception
-         when others =>
-            Free (Lengths);
-            raise;
       end Read_Codebook;
 
       function Bark (X : Long_Float) return Long_Float is
@@ -543,12 +585,17 @@ package body Audiolib.Internal.Vorbis is
                F.Books (K) := Get (8);
                if F.Books (K) >= Book_Count then
                   Fail (D.Vorbis_Bad_Floor, "a floor 0 book beyond the codebooks");
+                  return;
                end if;
             end loop;
             if F.Rate = 0 or else F.Bark_Map_Size = 0 then
                Fail (D.Vorbis_Bad_Floor, "a floor 0 with rate or bark map size 0");
+               return;
             end if;
             Charge (4 * Long_Long_Integer (Ident.Blocksize_0 + Ident.Blocksize_1) / 2);
+            if Failed then
+               return;
+            end if;
             F.Map_Short := Bark_Map (F, Ident.Blocksize_0 / 2);
             F.Map_Long := Bark_Map (F, Ident.Blocksize_1 / 2);
          elsif Kind = 1 then
@@ -569,12 +616,14 @@ package body Audiolib.Internal.Vorbis is
                      F.Class_Master (C) := Get (8);
                      if F.Class_Master (C) >= Book_Count then
                         Fail (D.Vorbis_Bad_Floor, "a floor 1 master book beyond the codebooks");
+                        return;
                      end if;
                   end if;
                   for J in 0 .. 2 ** F.Class_Subs (C) - 1 loop
                      F.Sub_Books (C * 8 + J) := Get (8) - 1;
                      if F.Sub_Books (C * 8 + J) >= Book_Count then
                         Fail (D.Vorbis_Bad_Floor, "a floor 1 subclass book beyond the codebooks");
+                        return;
                      end if;
                   end loop;
                end loop;
@@ -587,15 +636,20 @@ package body Audiolib.Internal.Vorbis is
                   for J in 1 .. F.Class_Dims (F.Partition_Class (P)) loop
                      if F.Values > X_Index'Last then
                         Fail (D.Vorbis_Bad_Floor, "a floor 1 with more than 65 X values");
+                        return;
                      end if;
                      F.X_List (F.Values) := Get (Range_Bits);
                      F.Values := F.Values + 1;
                   end loop;
                end loop;
+               if Failed then
+                  return;
+               end if;
                for I in 0 .. F.Values - 1 loop
                   for J in 0 .. I - 1 loop
                      if F.X_List (I) = F.X_List (J) then
                         Fail (D.Vorbis_Bad_Floor, "a floor 1 with a repeated X value");
+                        return;
                      end if;
                   end loop;
                end loop;
@@ -635,6 +689,7 @@ package body Audiolib.Internal.Vorbis is
             end;
          else
             Fail (D.Vorbis_Bad_Floor, "a reserved floor type");
+            return;
          end if;
       end Read_Floor;
 
@@ -645,6 +700,7 @@ package body Audiolib.Internal.Vorbis is
          Res.Kind := Get (16);
          if Res.Kind > 2 then
             Fail (D.Vorbis_Bad_Residue, "a reserved residue type");
+            return;
          end if;
          Res.Begin_At := Get (24);
          Res.End_At := Get (24);
@@ -653,12 +709,14 @@ package body Audiolib.Internal.Vorbis is
          Res.Classbook := Get (8);
          if Res.Classbook >= Book_Count then
             Fail (D.Vorbis_Bad_Residue, "a residue classbook beyond the codebooks");
+            return;
          end if;
          declare
             Book : Codebook renames Item.Books (Res.Classbook);
          begin
             if Power (Res.Classifications, Book.Dimensions, Book.Entries) > Long_Long_Integer (Book.Entries) then
                Fail (D.Vorbis_Bad_Residue, "more classification combinations than classbook entries");
+               return;
             end if;
          end;
          for I in 0 .. Res.Classifications - 1 loop
@@ -675,8 +733,10 @@ package body Audiolib.Internal.Vorbis is
                   Res.Books (I * 8 + J) := Get (8);
                   if Res.Books (I * 8 + J) >= Book_Count then
                      Fail (D.Vorbis_Bad_Residue, "a residue book beyond the codebooks");
+                     return;
                   elsif Item.Books (Res.Books (I * 8 + J)).Lookup_Type = 0 then
                      Fail (D.Vorbis_Bad_Residue, "a residue book without a value mapping");
+                     return;
                   end if;
                end if;
             end loop;
@@ -684,6 +744,160 @@ package body Audiolib.Internal.Vorbis is
       end Read_Residue;
 
       Channels : constant Positive := Ident.Channels;
+
+      --  Everything behind the header's signature.
+      procedure Read_Setup is
+      begin
+         --  Codebooks.
+         Book_Count := Get (8) + 1;
+         Item.Books := new Codebook_Array (0 .. Book_Count - 1);
+         for B of Item.Books.all loop
+            Read_Codebook (B);
+            if Failed then
+               return;
+            end if;
+         end loop;
+         --  Time domain placeholders.
+         for K in 1 .. Get (6) + 1 loop
+            if Get (16) /= 0 then
+               Fail (D.Vorbis_Bad_Header, "a nonzero time domain transform");
+               return;
+            end if;
+         end loop;
+         --  Floors.
+         Item.Floors := new Floor_Array (0 .. Get (6));
+         for F of Item.Floors.all loop
+            Read_Floor (F);
+            if Failed then
+               return;
+            end if;
+         end loop;
+         --  Residues.
+         Item.Residues := new Residue_Array (0 .. Get (6));
+         for Res of Item.Residues.all loop
+            Read_Residue (Res);
+            if Failed then
+               return;
+            end if;
+         end loop;
+         --  Mappings.
+         Item.Mappings := new Mapping_Array (0 .. Get (6));
+         for M of Item.Mappings.all loop
+            if Get (16) /= 0 then
+               Fail (D.Vorbis_Bad_Mapping, "a reserved mapping type");
+               return;
+            end if;
+            M.Submaps := (if Get (1) = 1 then Get (4) + 1 else 1);
+            if Get (1) = 1 then
+               M.Steps := Get (8) + 1;
+               for J in 0 .. M.Steps - 1 loop
+                  M.Magnitude (J) := Get (Ilog (Unsigned_32 (Channels - 1)));
+                  M.Angle (J) := Get (Ilog (Unsigned_32 (Channels - 1)));
+                  if M.Magnitude (J) = M.Angle (J) or else M.Magnitude (J) >= Channels
+                    or else M.Angle (J) >= Channels
+                  then
+                     Fail (D.Vorbis_Bad_Mapping, "a coupling step with equal or absent channels");
+                     return;
+                  end if;
+               end loop;
+            end if;
+            if Get (2) /= 0 then
+               Fail (D.Vorbis_Bad_Mapping, "a nonzero reserved mapping field");
+               return;
+            end if;
+            if M.Submaps > 1 then
+               for C in 0 .. Channels - 1 loop
+                  M.Mux (C) := Get (4);
+                  if M.Mux (C) >= M.Submaps then
+                     Fail (D.Vorbis_Bad_Mapping, "a channel multiplexed to an absent submap");
+                     return;
+                  end if;
+               end loop;
+            end if;
+            for S in 0 .. M.Submaps - 1 loop
+               declare
+                  Unused_Time : constant Natural := Get (8) with Unreferenced;
+               begin
+                  M.Floors (S) := Get (8);
+                  M.Residues (S) := Get (8);
+                  if M.Floors (S) > Item.Floors'Last or else M.Residues (S) > Item.Residues'Last then
+                     Fail (D.Vorbis_Bad_Mapping, "a submap floor or residue beyond the configured ones");
+                     return;
+                  end if;
+               end;
+            end loop;
+         end loop;
+         if Failed then
+            return;
+         end if;
+         --  Modes.
+         Item.Mode_Count := Get (6) + 1;
+         for M in 0 .. Item.Mode_Count - 1 loop
+            Item.Modes (M).Long := Get (1) = 1;
+            if Get (16) /= 0 or else Get (16) /= 0 then
+               Fail (D.Vorbis_Bad_Mode, "a nonzero mode window or transform type");
+               return;
+            end if;
+            Item.Modes (M).Mapping := Get (8);
+            if Item.Modes (M).Mapping > Item.Mappings'Last then
+               Fail (D.Vorbis_Bad_Mode, "a mode mapping beyond the configured ones");
+               return;
+            end if;
+         end loop;
+         if Get (1) /= 1 then
+            Fail (D.Vorbis_Bad_Header, "the setup header has no framing bit");
+            return;
+         end if;
+         Item.Mode_Bits := Ilog (Unsigned_32 (Item.Mode_Count - 1));
+         --  Work storage.
+         declare
+            Half      : constant Positive := Ident.Blocksize_1 / 2;
+            Max_Parts : Natural := 0;
+            Max_Coefs : Natural := 0;
+         begin
+            for Res of Item.Residues.all loop
+               declare
+                  Actual : constant Natural := (if Res.Kind = 2 then Half * Channels else Half);
+                  --  A residue that ends before it begins is empty.
+                  Span   : constant Natural :=
+                    Integer'Max (0, Natural'Min (Res.End_At, Actual) - Natural'Min (Res.Begin_At, Actual));
+               begin
+                  Max_Parts := Natural'Max
+                    (Max_Parts, Span / Res.Partition_Size + Item.Books (Res.Classbook).Dimensions);
+               end;
+            end loop;
+            for F of Item.Floors.all loop
+               if F.Kind = Floor_0 then
+                  for K in 0 .. F.Book_Count - 1 loop
+                     Max_Coefs := Natural'Max (Max_Coefs, F.Order + Item.Books (F.Books (K)).Dimensions);
+                  end loop;
+               end if;
+            end loop;
+            Charge (8 * (4 * Long_Long_Integer (Channels) * Long_Long_Integer (Half) + 3 * Long_Long_Integer (Half))
+                    + 4 * Long_Long_Integer (Channels) * Long_Long_Integer (Max_Parts)
+                    + 8 * Long_Long_Integer (Channels) * Long_Long_Integer (Max_Coefs)
+                    + 4 * Long_Long_Integer (Channels) * (2 + 2 * 65));
+            if Failed then
+               return;
+            end if;
+            Item.Half := Half;
+            Item.Spectrum := new MDCT.Real_Array'(0 .. Channels * Half - 1 => 0.0);
+            Item.Time := new MDCT.Real_Array'(0 .. 2 * Half - 1 => 0.0);
+            Item.Previous := new MDCT.Real_Array'(0 .. Channels * Half - 1 => 0.0);
+            Item.Finished := new MDCT.Real_Array'(0 .. Channels * Half - 1 => 0.0);
+            Item.Curve := new MDCT.Real_Array'(0 .. Half - 1 => 0.0);
+            Item.Class_Room := Max_Parts;
+            Item.Classes := new Int_Array'(0 .. Channels * Natural'Max (Max_Parts, 1) - 1 => 0);
+            Item.Coef_Room := Max_Coefs;
+            Item.Coefs := new MDCT.Real_Array'(0 .. Channels * Natural'Max (Max_Coefs, 1) - 1 => 0.0);
+            Item.Unused := new Int_Array'(0 .. Channels - 1 => 0);
+            Item.Amplitude := new Int_Array'(0 .. Channels - 1 => 0);
+            Item.Final_Y := new Int_Array'(0 .. Channels * 65 - 1 => 0);
+            Item.Step2 := new Int_Array'(0 .. Channels * 65 - 1 => 0);
+         end;
+         MDCT.Prepare (Item.Short_Plan, Ident.Blocksize_0);
+         MDCT.Prepare (Item.Long_Plan, Ident.Blocksize_1);
+      end Read_Setup;
    begin
       Finalize (Item);
       if not Is_Header (Packet, 5) then
@@ -693,139 +907,23 @@ package body Audiolib.Internal.Vorbis is
       end if;
       Item.Id := Ident;
       Bits.Start (R, Packet, Packet'First + 7);
-      --  Codebooks.
-      Book_Count := Get (8) + 1;
-      Item.Books := new Codebook_Array (0 .. Book_Count - 1);
-      for B of Item.Books.all loop
-         Read_Codebook (B);
-      end loop;
-      --  Time domain placeholders.
-      for K in 1 .. Get (6) + 1 loop
-         if Get (16) /= 0 then
-            Fail (D.Vorbis_Bad_Header, "a nonzero time domain transform");
-         end if;
-      end loop;
-      --  Floors.
-      Item.Floors := new Floor_Array (0 .. Get (6));
-      for F of Item.Floors.all loop
-         Read_Floor (F);
-      end loop;
-      --  Residues.
-      Item.Residues := new Residue_Array (0 .. Get (6));
-      for Res of Item.Residues.all loop
-         Read_Residue (Res);
-      end loop;
-      --  Mappings.
-      Item.Mappings := new Mapping_Array (0 .. Get (6));
-      for M of Item.Mappings.all loop
-         if Get (16) /= 0 then
-            Fail (D.Vorbis_Bad_Mapping, "a reserved mapping type");
-         end if;
-         M.Submaps := (if Get (1) = 1 then Get (4) + 1 else 1);
-         if Get (1) = 1 then
-            M.Steps := Get (8) + 1;
-            for J in 0 .. M.Steps - 1 loop
-               M.Magnitude (J) := Get (Ilog (Unsigned_32 (Channels - 1)));
-               M.Angle (J) := Get (Ilog (Unsigned_32 (Channels - 1)));
-               if M.Magnitude (J) = M.Angle (J) or else M.Magnitude (J) >= Channels
-                 or else M.Angle (J) >= Channels
-               then
-                  Fail (D.Vorbis_Bad_Mapping, "a coupling step with equal or absent channels");
-               end if;
-            end loop;
-         end if;
-         if Get (2) /= 0 then
-            Fail (D.Vorbis_Bad_Mapping, "a nonzero reserved mapping field");
-         end if;
-         if M.Submaps > 1 then
-            for C in 0 .. Channels - 1 loop
-               M.Mux (C) := Get (4);
-               if M.Mux (C) >= M.Submaps then
-                  Fail (D.Vorbis_Bad_Mapping, "a channel multiplexed to an absent submap");
-               end if;
-            end loop;
-         end if;
-         for S in 0 .. M.Submaps - 1 loop
-            declare
-               Unused_Time : constant Natural := Get (8) with Unreferenced;
-            begin
-               M.Floors (S) := Get (8);
-               M.Residues (S) := Get (8);
-               if M.Floors (S) > Item.Floors'Last or else M.Residues (S) > Item.Residues'Last then
-                  Fail (D.Vorbis_Bad_Mapping, "a submap floor or residue beyond the configured ones");
-               end if;
-            end;
-         end loop;
-      end loop;
-      --  Modes.
-      Item.Mode_Count := Get (6) + 1;
-      for M in 0 .. Item.Mode_Count - 1 loop
-         Item.Modes (M).Long := Get (1) = 1;
-         if Get (16) /= 0 or else Get (16) /= 0 then
-            Fail (D.Vorbis_Bad_Mode, "a nonzero mode window or transform type");
-         end if;
-         Item.Modes (M).Mapping := Get (8);
-         if Item.Modes (M).Mapping > Item.Mappings'Last then
-            Fail (D.Vorbis_Bad_Mode, "a mode mapping beyond the configured ones");
-         end if;
-      end loop;
-      if Get (1) /= 1 then
-         Fail (D.Vorbis_Bad_Header, "the setup header has no framing bit");
+      Read_Setup;
+      Free (Lengths);
+      Free (Scratch);
+      if Failed then
+         D.Add (Diags, Fail_Code, D.Error, Fail_Text (1 .. Fail_Len));
+         Finalize (Item);
+         Status := Fail_Kind;
+         return;
       end if;
-      Item.Mode_Bits := Ilog (Unsigned_32 (Item.Mode_Count - 1));
-      --  Work storage.
-      declare
-         Half      : constant Positive := Ident.Blocksize_1 / 2;
-         Max_Parts : Natural := 0;
-         Max_Coefs : Natural := 0;
-      begin
-         for Res of Item.Residues.all loop
-            declare
-               Actual : constant Natural := (if Res.Kind = 2 then Half * Channels else Half);
-               Span   : constant Natural := Natural'Min (Res.End_At, Actual) - Natural'Min (Res.Begin_At, Actual);
-            begin
-               Max_Parts := Natural'Max
-                 (Max_Parts, Span / Res.Partition_Size + Item.Books (Res.Classbook).Dimensions);
-            end;
-         end loop;
-         for F of Item.Floors.all loop
-            if F.Kind = Floor_0 then
-               for K in 0 .. F.Book_Count - 1 loop
-                  Max_Coefs := Natural'Max (Max_Coefs, F.Order + Item.Books (F.Books (K)).Dimensions);
-               end loop;
-            end if;
-         end loop;
-         Charge (8 * (4 * Long_Long_Integer (Channels) * Long_Long_Integer (Half) + 3 * Long_Long_Integer (Half))
-                 + 4 * Long_Long_Integer (Channels) * Long_Long_Integer (Max_Parts)
-                 + 8 * Long_Long_Integer (Channels) * Long_Long_Integer (Max_Coefs)
-                 + 4 * Long_Long_Integer (Channels) * (2 + 2 * 65));
-         Item.Half := Half;
-         Item.Spectrum := new MDCT.Real_Array'(0 .. Channels * Half - 1 => 0.0);
-         Item.Time := new MDCT.Real_Array'(0 .. 2 * Half - 1 => 0.0);
-         Item.Previous := new MDCT.Real_Array'(0 .. Channels * Half - 1 => 0.0);
-         Item.Finished := new MDCT.Real_Array'(0 .. Channels * Half - 1 => 0.0);
-         Item.Curve := new MDCT.Real_Array'(0 .. Half - 1 => 0.0);
-         Item.Class_Room := Max_Parts;
-         Item.Classes := new Int_Array'(0 .. Channels * Natural'Max (Max_Parts, 1) - 1 => 0);
-         Item.Coef_Room := Max_Coefs;
-         Item.Coefs := new MDCT.Real_Array'(0 .. Channels * Natural'Max (Max_Coefs, 1) - 1 => 0.0);
-         Item.Unused := new Int_Array'(0 .. Channels - 1 => 0);
-         Item.Amplitude := new Int_Array'(0 .. Channels - 1 => 0);
-         Item.Final_Y := new Int_Array'(0 .. Channels * 65 - 1 => 0);
-         Item.Step2 := new Int_Array'(0 .. Channels * 65 - 1 => 0);
-      end;
-      MDCT.Prepare (Item.Short_Plan, Ident.Blocksize_0);
-      MDCT.Prepare (Item.Long_Plan, Ident.Blocksize_1);
       Item.Ready := True;
       Item.Primed := False;
       Item.Out_Frames := 0;
       Status := Ok;
    exception
-      when Setup_Failure =>
-         D.Add (Diags, Fail_Code, D.Error, Fail_Text (1 .. Fail_Len));
-         Finalize (Item);
-         Status := Fail_Kind;
       when Storage_Error =>
+         Free (Lengths);
+         Free (Scratch);
          D.Add (Diags, D.Out_Of_Memory_Condition, D.Error, "the Vorbis setup");
          Finalize (Item);
          Status := Out_Of_Memory;

@@ -8,6 +8,14 @@
 --  which are valid for every quantiser. No frame asks for noise.
 package Audiolib_Fixtures.AC3 is
 
+   --  How the coupling channel of a random frame is described.
+   --  @enum Standard Coupling as in AC-3, or none.
+   --  @enum Standard_Twin Coupling as in AC-3, limited to what enhanced coupling can say too.
+   --  @enum Enhanced_Twin The frame of Standard_Twin for the same seed, said with enhanced coupling: both have the
+   --  same samples.
+   --  @enum Any Enhanced coupling of any range and band structure, and changes between the two kinds.
+   type Coupling_Kind is (Standard, Standard_Twin, Enhanced_Twin, Any);
+
    --  What a random frame looks like.
    --  @field Enhanced Whether it is Enhanced AC-3.
    --  @field Mode The audio coding mode, 0 to 7.
@@ -19,8 +27,10 @@ package Audiolib_Fixtures.AC3 is
    --  @field Steady Whether it has no dynamic range words.
    --  @field Dependent Whether it is dependent substream 0 (Enhanced AC-3).
    --  @field Map The channel map of a dependent substream, or 0 for none.
-   --  @field New_Coupling Whether it starts with enhanced coupling, which the decoder does not support (Enhanced
-   --  AC-3 with at least two channels).
+   --  @field Coupling The kind of coupling; others than Standard need Enhanced AC-3 with at least two channels, and
+   --  the frame then starts with coupling.
+   --  @field Amplitude The amplitude code of every band of enhanced coupling, or 32 for random ones. With a code,
+   --  Any starts at the lowest frequency and does not change to standard coupling.
    --  @field Common Whether to leave out what FFmpeg's decoder does not read as ETSI TS 102 366 defines it: the
    --  offsets of an Enhanced AC-3 block 0 (it expects a flag before them) and delta bit allocation of the coupling
    --  channel (it counts the bands from the coupling channel's first).
@@ -35,7 +45,8 @@ package Audiolib_Fixtures.AC3 is
       Steady        : Boolean := False;
       Dependent     : Boolean := False;
       Map           : Natural range 0 .. 65_535 := 0;
-      New_Coupling  : Boolean := False;
+      Coupling      : Coupling_Kind := Standard;
+      Amplitude     : Natural range 0 .. 32 := 32;
       Common        : Boolean := False;
    end record;
 

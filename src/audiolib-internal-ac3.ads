@@ -20,7 +20,7 @@ package Audiolib.Internal.AC3 is
    type Problem is
      (No_Problem, Truncated, Reserved_Value, Bad_Checksum, Bad_Reuse, Bad_Exponents, Bad_Mantissas, Bad_Bands,
       Bad_Channel_Map, Missing_Independent,
-      Other_Version, Reduced_Rate, Enhanced_Coupling, Many_Substreams, Layout_Change);
+      Other_Version, Reduced_Rate, Many_Substreams, Layout_Change);
 
    subtype Unsupported_Problem is Problem range Other_Version .. Layout_Change;
 
@@ -197,7 +197,7 @@ private
    type Delta_Table is array (Channel) of Delta_Segments;
 
    --  A band structure: whether each sub-band continues the band before it.
-   subtype Sub_Band is Natural range 0 .. 17;
+   subtype Sub_Band is Natural range 0 .. 21;
    type Band_Structure is array (Sub_Band) of Boolean;
    type Band_Reals is array (Sub_Band) of Long_Float;
    type Band_Table is array (Full_Channel) of Band_Reals;
@@ -226,11 +226,14 @@ private
       --  Coupling.
       Coupled       : Channel_Flags;
       Phase_Flags   : Boolean := False;
-      Couple_Begin  : Natural range 0 .. 15 := 0;
-      Couple_Bands  : Natural range 0 .. 18 := 0;       --  the sub-bands in use
+      Finer         : Boolean := False;                 --  enhanced coupling (ecplinu)
+      Couple_Begin  : Natural range 0 .. 21 := 0;       --  the first sub-band
+      Couple_Bands  : Natural range 0 .. 22 := 0;       --  the sub-bands in use
       Couple_Structure : Band_Structure;
+      Finer_Structure  : Band_Structure;                --  of enhanced coupling
       Couple_Factors : Band_Table;                      --  by sub-band from Couple_Begin
       Factors_Known : Channel_Flags;
+      Factors_Finer : Channel_Flags;                    --  the factors are those of enhanced coupling
       Phases        : Band_Structure;                   --  by coupling band
       Leak_Known    : Boolean := False;
       Fast_Leak, Slow_Leak : Natural := 0;

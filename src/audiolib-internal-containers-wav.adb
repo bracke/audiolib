@@ -57,7 +57,7 @@ package body Audiolib.Internal.Containers.WAV is
 
    function Codec_Of_Tag (Tag : Natural) return Codec_Id is
      (case Tag is
-         when 16#0001# | 16#0003# => Audiolib.PCM,
+         when 16#0001# | 16#0003# | 16#0006# | 16#0007# => Audiolib.PCM,
          when 16#0050# | 16#0055# => Audiolib.MPEG_Audio,
          when 16#00FF# | 16#1600# | 16#1610# | 16#4143# | 16#706D# => AAC,
          when 16#2000# => Audiolib.AC3,
@@ -129,7 +129,7 @@ package body Audiolib.Internal.Containers.WAV is
       Result.Sample_Rate := (if Rate > Unsigned_32 (Natural'Last) then Natural'Last else Natural (Rate));
       Result.Block_Align := Align;
       Result.Framed := Result.Codec in Audiolib.MPEG_Audio | Audiolib.AC3 | AAC;
-      if Sub_Tag not in 16#0001# | 16#0003# and then not Result.Framed then
+      if Result.Codec /= Audiolib.PCM and then not Result.Framed then
          Fail (D.Wav_Unsupported_Format, Unsupported_Codec,
                "format tag" & Sub_Tag'Image & " (" & Codec_Image (Result.Codec) & ")");
          return;
@@ -166,6 +166,14 @@ package body Audiolib.Internal.Containers.WAV is
          end if;
          Result.Layout := (Kind => Audiolib.PCM_Layouts.IEEE_Float, Container_Bits => Bits, Valid_Bits => Bits,
                            Order => Audiolib.PCM_Layouts.Little_Endian);
+      elsif Sub_Tag in 16#0006# | 16#0007# then
+         if Bits /= 8 or else Valid /= 8 then
+            Fail (D.Wav_Bad_Format, Malformed, "A-law or mu-law samples of" & Bits'Image & " bits");
+            return;
+         end if;
+         Result.Layout := (Kind => (if Sub_Tag = 16#0006# then Audiolib.PCM_Layouts.A_Law
+                                    else Audiolib.PCM_Layouts.Mu_Law),
+                           Container_Bits => 8, Valid_Bits => 8, Order => Audiolib.PCM_Layouts.Little_Endian);
       else
          declare
             Container : constant Natural := (if Tag = 16#FFFE# then Bits else (Bits + 7) / 8 * 8);
@@ -455,7 +463,7 @@ package body Audiolib.Internal.Containers.WAV is
       Item.Next := 0;
       Info.Kind := (if Item.Format.Layout.Kind = Audiolib.PCM_Layouts.IEEE_Float then Descriptions.Float_Samples
                     else Descriptions.Integer_Samples);
-      Info.Bits_Per_Sample := Item.Format.Layout.Valid_Bits;
+      Info.Bits_Per_Sample := Audiolib.PCM_Layouts.Decoded_Bits (Item.Format.Layout);
       Info.Channel_Mask_Known := Item.Format.Mask_Known;
       Info.Channel_Mask := Item.Format.Mask;
       Info.Positions := (if Item.Format.Mask_Known
@@ -484,7 +492,8 @@ package body Audiolib.Internal.Containers.WAV is
          Item.Framed.Read (Into, Max_Frames, Diags, Status);
          return;
       end if;
-      Into.Prepare (Item.Format.Channels, Count, Kind, Item.Format.Layout.Valid_Bits, Status);
+      Into.Prepare
+        (Item.Format.Channels, Count, Kind, Audiolib.PCM_Layouts.Decoded_Bits (Item.Format.Layout), Status);
       if Status /= Ok then
          return;
       end if;

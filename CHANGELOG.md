@@ -33,8 +33,12 @@
   that it stays exact.
 - AAC at 64, 88.2 and 96 kHz, and packets with 960-sample frames.
 - The Scalable Sampling Rate (SSR) profile of AAC.
-- M7: AC-3 and Enhanced AC-3 (ETSI TS 102 366): every coding mode and tool except enhanced coupling and halved
-  sampling rates, dependent substreams, raw streams with exact length and seeking; packets of `ac-3`, `ec-3`,
+- A-law and mu-law (ITU-T G.711) in WAVE and Core Audio files and as packets of `alaw`, `ulaw` and WAVEFORMATEX, decoded
+  to 16-bit integers. `PCM_Layouts.A_Law` and `Mu_Law` are new enumeration values.
+- Vorbis: a setup header whose residue ends before it begins no longer raises `Constraint_Error`; it holds nothing. Faulty
+  setup headers are refused without raising an exception internally, and large codebooks no longer need stack.
+- M7: AC-3 and Enhanced AC-3 (ETSI TS 102 366): every coding mode and tool at 32, 44.1 and 48 kHz, enhanced
+  coupling included, dependent substreams, raw streams with exact length and seeking; packets of `ac-3`, `ec-3`,
   `A_AC3` and `A_EAC3`; published streams (fetched by `fetch_vectors`); the offline oracle of random frames
   (`make_ac3_oracle`, 13 committed cases); fuzzing. `Audiolib.AC3_Stream` and the diagnostics `ac3_*` are new
   enumeration values.

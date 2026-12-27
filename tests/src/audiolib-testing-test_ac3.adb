@@ -441,6 +441,73 @@ package body Audiolib.Testing.Test_AC3 is
       end loop;
    end Every_Tool;
 
+   --  Enhanced coupling. No encoder or file that uses it is known, so that it is compared with standard coupling,
+   --  which the oracle covers: where both can say the same thing, they give the same samples.
+   procedure Finer_Coupling (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+
+      function Samples (Item : F.Shape; Seed : Positive; What : String) return Channel_Floats is
+         Got   : Channel_Floats;
+         S     : Status_Code;
+         Diags : DG.Diagnostic_List;
+      begin
+         Decode (Stream_Of (Item, Seed, 8), Got, S, Diags);
+         Check (S = End_Of_Stream and then Diags.Count = 0, What & " decodes: " & S'Image);
+         Check (Count (Got (1)) = 8 * 256 * Item.Blocks, What & " length" & Count (Got (1))'Image);
+         Check ((for some V of Got (1) => abs V > 1.0E-3), What & " is not silent");
+         return Got;
+      end Samples;
+
+      Block_Counts : constant array (0 .. 3) of Positive := [6, 1, 2, 3];
+      Channels     : constant array (2 .. 7) of Positive := [2, 3, 3, 4, 4, 5];
+   begin
+      for Mode in 2 .. 7 loop
+         for Variant in 0 .. 11 loop
+            declare
+               What : constant String := "mode" & Mode'Image & " variant" & Variant'Image;
+               Item : constant F.Shape :=
+                 (Enhanced => True, Mode => Mode, Low_Frequency => Variant mod 2 = 1, Rate_Code => Variant mod 3,
+                  Blocks => Block_Counts (Variant mod 4), Switched => Variant >= 6, Extended => Variant / 2 mod 2 = 1,
+                  Coupling => F.Standard_Twin, others => <>);
+               A    : constant Channel_Floats := Samples (Item, 200 + Variant, What & " with standard coupling");
+               B    : constant Channel_Floats :=
+                 Samples ((Item with delta Coupling => F.Enhanced_Twin), 200 + Variant,
+                          What & " with enhanced coupling");
+            begin
+               Check (Same (A, B, Channels (Mode) + Boolean'Pos (Item.Low_Frequency)),
+                      What & ": both kinds of coupling give the same samples");
+               A_Range : declare
+                  Unused : constant Channel_Floats :=
+                    Samples ((Item with delta Coupling => F.Any), 300 + Variant, What & " with any range");
+               begin
+                  null;
+               end A_Range;
+            end;
+         end loop;
+      end loop;
+
+      --  From the lowest sub-band on, the coupled part of the samples follows the amplitude: 1/2, 1/4 and nothing.
+      for Seed in 1 .. 6 loop
+         declare
+            Item    : constant F.Shape := (Enhanced => True, Coupling => F.Any, Steady => True, others => <>);
+            Half    : constant Channel_Floats := Samples ((Item with delta Amplitude => 4), Seed, "amplitude 1/2");
+            Quarter : constant Channel_Floats := Samples ((Item with delta Amplitude => 8), Seed, "amplitude 1/4");
+            Without : constant Channel_Floats := Samples ((Item with delta Amplitude => 31), Seed, "amplitude 0");
+            Worst, Peak : Long_Float := 0.0;
+         begin
+            for C in 1 .. 2 loop
+               for N in 0 .. Count (Half (C)) - 1 loop
+                  Peak := Long_Float'Max (Peak, abs (Half (C) (N) - Without (C) (N)));
+                  Worst := Long_Float'Max
+                    (Worst, abs (Half (C) (N) - Without (C) (N) - 2.0 * (Quarter (C) (N) - Without (C) (N))));
+               end loop;
+            end loop;
+            Check (Peak > 1.0E-2 and then Worst < 1.0E-12 * Long_Float'Max (1.0, Peak),
+                   "amplitudes scale the coupling channel:" & Image (Worst) & " of" & Image (Peak));
+         end;
+      end loop;
+   end Finer_Coupling;
+
    ---------------------------------------------------------------------------------------------------------------
    --  M7-04
 
@@ -701,9 +768,14 @@ package body Audiolib.Testing.Test_AC3 is
    ---------------------------------------------------------------------------------------------------------------
    --  M7-06
 
-   --  A frame with enhanced coupling.
-   function Coupled_Frame return Byte_Array is
-     (F.Random_Frame ((Enhanced => True, New_Coupling => True, others => <>), 1));
+   --  A frame with a reduced sampling rate, which is not supported.
+   function Reduced_Frame return Byte_Array is
+      Result : Byte_Array := F.Random_Frame ((Enhanced => True, others => <>), 1);
+   begin
+      Result (Result'First + 4) := Result (Result'First + 4) or 16#C0#;
+      F.Seal (Result);
+      return Result;
+   end Reduced_Frame;
 
    procedure Damage (T : in out AUnit.Test_Cases.Test_Case'Class) is
       pragma Unreferenced (T);
@@ -741,16 +813,17 @@ package body Audiolib.Testing.Test_AC3 is
       Refuse (Stream (1 .. Size - 10), Truncated, "a cut frame");
       Refuse (No_Bytes, Truncated, "an empty packet");
       Refuse ([1 .. 40 => 16#55#], Malformed, "no synchronisation word");
-      --  Enhanced coupling, which no known encoder uses.
       Setup (Dec, DEC3 (0, 2), S, Diags, "ec-3");
-      Refuse (Coupled_Frame, Unsupported_Feature, "enhanced coupling", DG.Ac3_Unsupported);
+      Refuse (Reduced_Frame, Unsupported_Feature, "a reduced sampling rate", DG.Ac3_Unsupported);
       declare
          R : Audiolib.Readers.Reader;
       begin
          Got := [others => Float_Vectors.Empty_Vector];
-         R.Open_Memory (F.Random_Frame ((Enhanced => True, others => <>), 1) & Coupled_Frame, S);
+         R.Open_Memory
+           (F.Random_Frame ((Enhanced => True, others => <>), 1)
+            & F.Random_Frame ((Enhanced => True, Mode => 3, others => <>), 1), S);
          Drain (R, Got, S, Diags);
-         Check (S = Unsupported_Feature and then Count (Got (1)) = Frame, "enhanced coupling stops the reader");
+         Check (S = Unsupported_Feature and then Count (Got (1)) = Frame, "another layout stops the reader");
          R.Read (B, 10, S);
          Check_Status (S, Unsupported_Feature, "it stays stopped");
          R.Seek (0, S);
@@ -868,12 +941,15 @@ package body Audiolib.Testing.Test_AC3 is
                          "a mutated stream ends with a status: " & S'Image);
                end;
             end loop;
-            --  Damage under a right checksum reaches the decoder itself.
+            --  Damage under a right checksum reaches the decoder itself. Every other frame with coupling uses the
+            --  enhanced kind.
             Setup (Dec, F.Random_Frame (Item.Shape, 1), S, Diags, (if Item.Shape.Enhanced then "ec-3" else "ac-3"));
             Check_Status (S, Ok, Item.Name.all & " is configured");
             for Run in 1 .. 250 loop
                declare
-                  Packet : Byte_Array := F.Random_Frame (Item.Shape, Run);
+                  Finer  : constant Boolean := Run mod 2 = 0 and then Item.Shape.Enhanced and then Item.Shape.Mode >= 2;
+                  Packet : Byte_Array := F.Random_Frame
+                    ((Item.Shape with delta Coupling => (if Finer then F.Any else F.Standard)), Run);
                begin
                   Damage_Bytes (Packet, 1 + Next (4), 400);
                   F.Seal (Packet);
@@ -900,6 +976,7 @@ package body Audiolib.Testing.Test_AC3 is
       Register_Routine (T, Samples_Of_FFmpeg'Access, "M7-02 real AC-3 and Enhanced AC-3 streams match the references");
       Register_Routine (T, Oracle_Cases'Access, "M7-03 random AC-3 and Enhanced AC-3 frames equal the oracle");
       Register_Routine (T, Every_Tool'Access, "M7-03 every coding mode, block count and coding tool decodes");
+      Register_Routine (T, Finer_Coupling'Access, "M7-03 enhanced coupling gives the samples of standard coupling");
       Register_Routine (T, Framing'Access, "M7-04 AC-3 framing: tags, cut frames, lost and false synchronisation");
       Register_Routine (T, Substreams'Access, "M7-04 dependent substreams extend a programme, others are ignored");
       Register_Routine (T, Seeks'Access, "M7-04 AC-3 seeks give exactly the samples of the linear decode");

@@ -39,7 +39,7 @@ package body Audiolib.Internal.Codecs.PCM is
       Item.Max_Bytes := Bounds.Max_Packet_Bytes;
       Info.Kind := (if Config.Layout.Kind = Audiolib.PCM_Layouts.IEEE_Float then Descriptions.Float_Samples
                     else Descriptions.Integer_Samples);
-      Info.Bits_Per_Sample := Config.Layout.Valid_Bits;
+      Info.Bits_Per_Sample := Audiolib.PCM_Layouts.Decoded_Bits (Config.Layout);
       Info.Positions := Descriptions.Default_Positions (Config.Channels);
       Status := Ok;
    end Configure;
@@ -70,7 +70,7 @@ package body Audiolib.Internal.Codecs.PCM is
          Status := Over_Limit;
          return;
       end if;
-      Into.Prepare (Item.Channels, Frames, Kind, Item.Layout.Valid_Bits, Status);
+      Into.Prepare (Item.Channels, Frames, Kind, Audiolib.PCM_Layouts.Decoded_Bits (Item.Layout), Status);
       if Status /= Ok then
          return;
       end if;

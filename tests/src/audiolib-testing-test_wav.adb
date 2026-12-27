@@ -289,7 +289,7 @@ package body Audiolib.Testing.Test_WAV is
               DG.Wav_Unsupported_Format, "an unknown subformat GUID");
       Expect (Custom_WAV (Format_Chunk (16#FFFE#, 2, 8_000, 16) & [22, 0]), Malformed, DG.Wav_Bad_Format,
               "an extensible tag without its extension");
-      for Tag of Positive_Array'[2, 6, 7, 16#11#, 16#F1AC#] loop
+      for Tag of Positive_Array'[2, 16#11#, 16#F1AC#] loop
          R.Open_Memory (Custom_WAV (Format_Chunk (Tag, 2, 8_000, 16)), S);
          Check_Status (S, Unsupported_Codec, "format tag" & Tag'Image);
          Check_Diagnostic (R.Diagnostics, DG.Wav_Unsupported_Format, "format tag" & Tag'Image);
@@ -452,6 +452,122 @@ package body Audiolib.Testing.Test_WAV is
       Result.Identifier (1 .. Id'Length) := Id;
       return Result;
    end P;
+
+   --  The decoder output values of ITU-T G.711, tables 1a and 2a (column 7): the first of every segment and the last of
+   --  all, with the character signals of column 6. The others stand at equal steps between them.
+   type Table_Row is record
+      Signal : Natural;
+      Value  : Positive;
+      Step   : Positive;
+   end record;
+
+   type Table_Rows is array (Positive range <>) of Table_Row;
+
+   --  Before the inversion of the even bits; the character signal grows with the value.
+   A_Rows : constant Table_Rows :=
+     [(2#1000_0000#, 1, 2), (2#1010_0000#, 66, 4), (2#1011_0000#, 132, 8), (2#1100_0000#, 264, 16),
+      (2#1101_0000#, 528, 32), (2#1110_0000#, 1_056, 64), (2#1111_0000#, 2_112, 128)];
+
+   --  The character signal falls as the value grows.
+   Mu_Rows : constant Table_Rows :=
+     [(2#1111_1110#, 2, 2), (2#1110_1111#, 33, 4), (2#1101_1111#, 99, 8), (2#1100_1111#, 231, 16),
+      (2#1011_1111#, 495, 32), (2#1010_1111#, 1_023, 64), (2#1001_1111#, 2_079, 128), (2#1000_1111#, 4_191, 256)];
+
+   --  What a byte of the law decodes to, in 16 bits.
+   function Expected_Law (A_Law : Boolean; Code : Natural) return Integer is
+      Magnitude : Integer := 0;
+      Signal    : constant Natural := (if A_Law then Natural (Unsigned_8 (Code) xor 2#0101_0101#) else Code);
+      Positive_Signal : constant Natural := Signal mod 128 + 128;
+   begin
+      if A_Law then
+         for Row of A_Rows loop
+            if Positive_Signal >= Row.Signal then
+               Magnitude := 8 * (Row.Value + (Positive_Signal - Row.Signal) * Row.Step);
+            end if;
+         end loop;
+      else
+         for Row of Mu_Rows loop
+            if Positive_Signal <= Row.Signal then
+               Magnitude := 4 * (Row.Value + (Row.Signal - Positive_Signal) * Row.Step);
+            end if;
+         end loop;
+      end if;
+      return (if Signal >= 128 then Magnitude else -Magnitude);
+   end Expected_Law;
+
+   --  A WAVE file of 8-bit samples of a format tag.
+   function Law_WAV (Tag, Channels : Positive; Data : Byte_Array) return Byte_Array is
+      Result : Byte_Array :=
+        Custom_WAV (Format_Chunk (Tag, Channels, 8_000, 8), Data_Bytes => 0, Data_Size => Data'Length) & Data;
+      Size   : constant Natural := Result'Length - 8;
+   begin
+      Result (Result'First + 4) := Byte (Size mod 256);
+      Result (Result'First + 5) := Byte (Size / 256);
+      return Result;
+   end Law_WAV;
+
+   procedure Companded (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      Codes  : constant Byte_Array := [for K in Byte_Offset range 0 .. 511 => Byte (K mod 256)];
+      Config : Audiolib.Decoders.Configuration;
+      Diags  : DG.Diagnostic_List;
+      Dec    : Audiolib.Decoders.Decoder;
+      R      : Audiolib.Readers.Reader;
+      B      : Audiolib.Buffers.Buffer;
+      S      : Status_Code;
+
+      procedure Compare (A_Law : Boolean; Channels : Positive; What : String; First : Natural := 0) is
+      begin
+         Check_Status (S, Ok, What);
+         Check (B.Channels = Channels and then B.Bits = 16
+                and then (for all C in 1 .. Channels =>
+                            (for all N in 0 .. B.Frames - 1 =>
+                               Integer (B.Integer_Sample (C, N))
+                                 = Expected_Law (A_Law, ((First + N) * Channels + C - 1) mod 256))),
+                What & ": the values of the tables");
+      end Compare;
+   begin
+      Check (Expected_Law (True, 2#1010_1010#) = 8 * 4_032 and then Expected_Law (True, 2#0010_1010#) = -(8 * 4_032)
+             and then Expected_Law (False, 2#1000_0000#) = 4 * 8_031 and then Expected_Law (False, 0) = -(4 * 8_031)
+             and then Expected_Law (False, 1) = -(4 * 7_775) and then Expected_Law (False, 255) = 0,
+             "the largest values and the zero of the tables");
+      for A_Law in Boolean loop
+         declare
+            Law  : constant String := (if A_Law then "alaw" else "ulaw");
+            Tag  : constant Positive := (if A_Law then 6 else 7);
+         begin
+            for Channels in 1 .. 2 loop
+               for Form in 1 .. 2 loop
+                  Audiolib.Decoders.From_Container
+                    ((if Form = 1 then Law else "A_MS/ACM"),
+                     (if Form = 1 then [1 .. 0 => 0] else Format_Chunk (Tag, Channels, 8_000, 8)),
+                     8_000, Channels, (if Form = 1 then 16 else 8), Config, Diags, S);
+                  Check_Status (S, Ok, Law & " configuration");
+                  Dec.Configure (Config, S);
+                  Check (S = Ok and then Dec.Description.Codec = PCM and then Dec.Description.Bits_Per_Sample = 16,
+                         Law & " description");
+                  Dec.Decode (Codes, B, S);
+                  Compare (A_Law, Channels, Law & " packets");
+                  Check_Equal (Long_Long_Integer (B.Frames), Long_Long_Integer (512 / Channels), Law & " frames");
+               end loop;
+               R.Open_Memory (Law_WAV (Tag, Channels, Codes), S);
+               Check (S = Ok and then R.Description.Container = WAV and then R.Description.Codec = PCM
+                      and then R.Description.Bits_Per_Sample = 16
+                      and then R.Description.Total_Frames = Frame_Count (512 / Channels),
+                      Law & " in WAVE");
+            end loop;
+            R.Open_Memory (Law_WAV (Tag, 2, Codes), S);
+            R.Read (B, 1_000, S);
+            Compare (A_Law, 2, Law & " samples in WAVE");
+            R.Seek (77, S);
+            R.Read (B, 20, S);
+            Compare (A_Law, 2, Law & " after a seek", 77);
+            R.Open_Memory (Custom_WAV (Format_Chunk (Tag, 2, 8_000, 16)), S);
+            Check_Status (S, Malformed, Law & " of 16 bits");
+            Check_Diagnostic (R.Diagnostics, DG.Wav_Bad_Format, Law & " of 16 bits");
+         end;
+      end loop;
+   end Companded;
 
    procedure Packet_PCM (T : in out AUnit.Test_Cases.Test_Case'Class) is
       pragma Unreferenced (T);
@@ -717,6 +833,7 @@ package body Audiolib.Testing.Test_WAV is
       Register_Routine (T, Blocks_And_Seeks'Access, "M1-02 block reads and exact seeks equal one read");
       Register_Routine (T, Damaged_Inputs'Access, "M1-03 malformed, truncated, unsupported and over-limit WAV");
       Register_Routine (T, Packet_PCM'Access, "M1-04 packet-level PCM of every container identifier");
+      Register_Routine (T, Companded'Access, "M1-04 A-law and mu-law give the values of ITU-T G.711");
       Register_Routine (T, Conversions'Access, "M1-05 interleaving and sample conversions");
       Register_Routine (T, Mutations'Access, "M1-06 mutated WAV fixtures never raise");
    end Register_Tests;

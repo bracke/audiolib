@@ -222,6 +222,26 @@ package body Audiolib.Testing.Test_CAF is
             Compare ("floats of" & Bits'Image & " bits", 3, Bits, 1_200, 0, Float_Value'Access);
          end loop;
       end loop;
+      --  A-law and mu-law: silence, the smallest and the largest values.
+      for A_Law in Boolean loop
+         declare
+            Law : constant String := (if A_Law then "alaw" else "ulaw");
+
+            function Value (Channel : Positive; Frame : Natural) return Long_Float is
+              (if (Frame + Channel) mod 2 = 0 then (if A_Law then 32_256.0 else 32_124.0)
+               else (if A_Law then -8.0 else 0.0));
+
+            Loud  : constant Byte := (if A_Law then 16#AA# else 16#80#);
+            Quiet : constant Byte := (if A_Law then 16#55# else 16#7F#);
+         begin
+            R.Open_Memory
+              (Head & Description (Law, 0, 2, 1, 2, 8)
+               & Chunk ("data", Edits & Byte_Array'([for K in Byte_Offset range 0 .. 2_399 =>
+                                                       (if K / 2 mod 2 = K mod 2 then Quiet else Loud)])), S);
+            Compare (Law, 2, 16, 1_200, 0, Value'Access);
+            Check (R.Description.Codec = PCM, Law & ": the codec");
+         end;
+      end loop;
       --  A packet table presents a part of PCM too.
       Bits_Now := 16;
       R.Open_Memory (PCM_File (1, 16, 900, Extra => Table (900, 700, 150, 50, No_Bytes)), S);
@@ -321,6 +341,10 @@ package body Audiolib.Testing.Test_CAF is
       Expect (Plain (0, 16, 1, 2, 64), Unsupported_Feature, DG.Caf_Unsupported_Format, "64-bit integers");
       Expect (Plain (1, 4, 1, 2, 16), Unsupported_Feature, DG.Caf_Unsupported_Format, "16-bit floats");
       Expect (Plain (1, 16, 1, 2, 32), Malformed, DG.Caf_Bad_Format, "32-bit floats in 64 bits");
+      Expect (Plain (0, 4, 1, 2, 16, "alaw"), Malformed, DG.Caf_Bad_Format, "A-law of 16 bits");
+      Expect (Plain (0, 2, 2, 2, 8, "ulaw"), Malformed, DG.Caf_Bad_Format, "two frames in a mu-law packet");
+      Expect (Plain (0, 2, 1, 2, 8, "alaw"), Over_Limit, DG.Generic_Limit, "Max_Packet_Bytes of A-law",
+              (Default with delta Max_Packet_Bytes => 1));
       Expect (Plain (0, 0, 1_024, 2, 0, "aac "), Unsupported_Codec, DG.Caf_Unsupported_Format, "AAC");
       Expect (Plain (0, 4, 1, 2, 16), Over_Limit, DG.Generic_Limit, "Max_Channels",
               (Default with delta Max_Channels => 1));

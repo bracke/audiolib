@@ -32,6 +32,7 @@ package body Audiolib.Internal.AC3 is
    --  The default band structures (tables E.1.10 and E.1.12), by absolute sub-band.
    Default_Extension : constant Band_Structure := [8 | 10 | 12 | 14 | 16 => True, others => False];
    Default_Coupling  : constant Band_Structure := [8 | 10 | 11 | 13 .. 17 => True, others => False];
+   Default_Finer     : constant Band_Structure := [9 | 11 | 13 | 15 .. 17 | 19 .. 21 => True, others => False];
 
    --  The bits of a mantissa by pointer, ungrouped (table 6.18), and under the hybrid transform (table E.2.2).
    type Bit_Counts is array (Natural range <>) of Natural;
@@ -42,6 +43,26 @@ package body Audiolib.Internal.AC3 is
    --  The first bin of a sub-band of spectral extension (table E.2.11) and of coupling (table 6.24).
    function Extension_Bin (Sub : Natural) return Natural is (25 + 12 * Sub);
    function Coupling_Bin (Sub : Natural) return Natural is (37 + 12 * Sub);
+
+   --  The first bin of a sub-band of enhanced coupling (table E.2.9), and its amplitudes (table E.2.10).
+   function Finer_Bin (Sub : Natural) return Natural is (if Sub < 4 then 13 + 6 * Sub else 37 + 12 * (Sub - 4));
+
+   function Amplitude (Code : Natural) return Long_Float is
+     (case Code is
+         when 0      => 1.0,
+         when 31     => 0.0,
+         when others =>
+           (case Code mod 4 is when 1 => 27.0, when 2 => 23.0, when 3 => 19.0, when others => 16.0)
+           / 32.0 * 2.0 ** (-((Code - 1) / 4)));
+
+   --  The first bin of coupling sub-band Sub, counted from the first in use, and whether the sub-band continues the
+   --  band before it.
+   function Couple_Bin (S : Substream; Sub : Natural) return Natural is
+     (if S.Finer then Finer_Bin (S.Couple_Begin + Sub) else Coupling_Bin (S.Couple_Begin + Sub));
+
+   function Continues (S : Substream; Sub : Natural) return Boolean is
+     (Sub > 0 and then (if S.Finer then S.Finer_Structure (S.Couple_Begin + Sub)
+                        else S.Couple_Structure (S.Couple_Begin + Sub)));
 
    function Image (Item : Problem) return String is
      (case Item is
@@ -57,7 +78,6 @@ package body Audiolib.Internal.AC3 is
          when Missing_Independent => "it does not start with independent substream 0",
          when Other_Version       => "an unknown version of the bit stream",
          when Reduced_Rate        => "a reduced sampling rate",
-         when Enhanced_Coupling   => "enhanced coupling",
          when Many_Substreams     => "more than two dependent substreams",
          when Layout_Change       => "a change of the channels or the sampling rate");
 
@@ -845,6 +865,54 @@ package body Audiolib.Internal.AC3 is
       end loop;
    end Read_Extension;
 
+   --  The amplitudes of enhanced coupling for Bands bands (clause E.1.2.4). The reserved fields are skipped.
+   procedure Read_Amplitudes
+     (S : in out Substream; Data : Byte_Array; Bands : Positive; Result : out Problem)
+   is
+      Later   : Boolean := False;   --  a coupled channel came before
+      Known   : Boolean;
+      Sent    : Boolean;
+      Unused  : Boolean;
+      Factors : Band_Reals := [others => 0.0];
+      Place   : Natural;
+   begin
+      Result := No_Problem;
+      Skip (S.Reader, Data, 1);
+      for C in 1 .. S.Full loop
+         if not S.Coupled (C) then
+            S.Factors_Known (C) := False;
+         else
+            Known := S.Factors_Known (C);
+            Sent := not Known or else Get_Flag (S.Reader, Data);
+            Unused := Later and then (not Known or else Get_Flag (S.Reader, Data));
+            if Sent then
+               for K in 0 .. Bands - 1 loop
+                  Factors (K) := Amplitude (Get (S.Reader, Data, 5));
+               end loop;
+               Place := 0;
+               for K in 0 .. S.Couple_Bands - 1 loop
+                  if K > 0 and then not Continues (S, K) then
+                     Place := Place + 1;
+                  end if;
+                  S.Couple_Factors (C) (K) := Factors (Place);
+               end loop;
+               S.Factors_Known (C) := True;
+               S.Factors_Finer (C) := True;
+            elsif not S.Factors_Finer (C) then
+               Result := Bad_Reuse;
+               return;
+            end if;
+            if Unused then
+               Skip (S.Reader, Data, 9 * (Bands - 1));
+            end if;
+            if Later then
+               Skip (S.Reader, Data, 1);
+            end if;
+            Later := True;
+         end if;
+      end loop;
+   end Read_Amplitudes;
+
    --  The strategy and coordinates of coupling.
    procedure Read_Coupling
      (S : in out Substream; Data : Byte_Array; B : Block_Number; Result : out Problem)
@@ -874,26 +942,39 @@ package body Audiolib.Internal.AC3 is
          Used := S.Coupling_Used (B);
          S.Coupled := [others => False];
          if Used then
-            if Enhanced and then Get_Flag (S.Reader, Data) then
-               Result := Enhanced_Coupling;
-               return;
-            elsif S.Full < 2 then
+            S.Finer := Enhanced and then Get_Flag (S.Reader, Data);
+            if S.Full < 2 then
                Result := Reserved_Value;
                return;
             end if;
             for C in 1 .. S.Full loop
                S.Coupled (C) := (Enhanced and then S.Header.Mode = 2) or else Get_Flag (S.Reader, Data);
             end loop;
-            S.Phase_Flags := S.Header.Mode = 2 and then Get_Flag (S.Reader, Data);
+            S.Phase_Flags := not S.Finer and then S.Header.Mode = 2 and then Get_Flag (S.Reader, Data);
             S.Couple_Begin := Get (S.Reader, Data, 4);
             --  One beyond the last sub-band; spectral extension takes over where it begins.
-            Last := (if S.Extension then S.Extend_Begin - 1 else Get (S.Reader, Data, 4) + 3);
+            if S.Finer then
+               S.Couple_Begin :=
+                 (if S.Couple_Begin < 3 then 2 * S.Couple_Begin
+                  elsif S.Couple_Begin < 13 then S.Couple_Begin + 2
+                  else 2 * S.Couple_Begin - 10);
+               Last := (if S.Extension then S.Extend_Begin + 3 else Get (S.Reader, Data, 4) + 7);
+            else
+               Last := (if S.Extension then S.Extend_Begin - 1 else Get (S.Reader, Data, 4) + 3);
+            end if;
             if Last <= S.Couple_Begin then
                Result := Bad_Bands;
                return;
             end if;
             S.Couple_Bands := Last - S.Couple_Begin;
-            if not Enhanced or else Get_Flag (S.Reader, Data) then
+            if S.Finer then
+               --  The sub-bands up to 8 are always bands of their own.
+               if Get_Flag (S.Reader, Data) then
+                  for K in Natural'Max (9, S.Couple_Begin + 1) .. Last - 1 loop
+                     S.Finer_Structure (K) := Get_Flag (S.Reader, Data);
+                  end loop;
+               end if;
+            elsif not Enhanced or else Get_Flag (S.Reader, Data) then
                for K in S.Couple_Begin + 1 .. Last - 1 loop
                   S.Couple_Structure (K) := Get_Flag (S.Reader, Data);
                end loop;
@@ -909,24 +990,29 @@ package body Audiolib.Internal.AC3 is
       if not S.Coupling_Used (B) then
          return;
       end if;
-      for K in S.Couple_Begin + 1 .. S.Couple_Begin + S.Couple_Bands - 1 loop
-         Bands := Bands + Boolean'Pos (not S.Couple_Structure (K));
+      for K in 1 .. S.Couple_Bands - 1 loop
+         Bands := Bands + Boolean'Pos (not Continues (S, K));
       end loop;
+      if S.Finer then
+         Read_Amplitudes (S, Data, Bands, Result);
+         return;
+      end if;
       for C in 1 .. S.Full loop
          if not S.Coupled (C) then
             S.Factors_Known (C) := False;
          elsif (Enhanced and then not S.Factors_Known (C)) or else Get_Flag (S.Reader, Data) then
             Any_New := Any_New or else C <= 2;
             S.Factors_Known (C) := True;
+            S.Factors_Finer (C) := False;
             Read_Factors (S, Data, 4, Factors, Bands);
             Place := 0;
             for K in 0 .. S.Couple_Bands - 1 loop
-               if K > 0 and then not S.Couple_Structure (S.Couple_Begin + K) then
+               if K > 0 and then not Continues (S, K) then
                   Place := Place + 1;
                end if;
                S.Couple_Factors (C) (K) := 8.0 * Factors (Place);
             end loop;
-         elsif not S.Factors_Known (C) then
+         elsif not S.Factors_Known (C) or else S.Factors_Finer (C) then
             Result := Bad_Reuse;
             return;
          end if;
@@ -935,7 +1021,7 @@ package body Audiolib.Internal.AC3 is
          Place := 0;
          Used := Get_Flag (S.Reader, Data);
          for K in 0 .. S.Couple_Bands - 1 loop
-            if K > 0 and then not S.Couple_Structure (S.Couple_Begin + K) then
+            if K > 0 and then not Continues (S, K) then
                Used := Get_Flag (S.Reader, Data);
             end if;
             S.Phases (K) := Used;
@@ -1201,7 +1287,10 @@ package body Audiolib.Internal.AC3 is
 
       if S.Header.Mode = 2 then
          if (Enhanced and then B = 0) or else Get_Flag (S.Reader, Data) then
-            Bands := (if Used then (if S.Couple_Begin = 0 then 2 elsif S.Couple_Begin < 3 then 3 else 4)
+            Bands := (if Used and then S.Finer
+                      then (case S.Couple_Begin is when 0 => 0, when 1 .. 2 => 1, when 3 .. 4 => 2, when 5 .. 6 => 3,
+                               when others => 4)
+                      elsif Used then (if S.Couple_Begin = 0 then 2 elsif S.Couple_Begin < 3 then 3 else 4)
                       elsif S.Extension and then S.Extend_Begin < 4 then 3
                       else 4);
             S.Rematrix := [others => False];
@@ -1229,14 +1318,14 @@ package body Audiolib.Internal.AC3 is
       end if;
       if Used then
          if S.Strategies (B, 0) = Reuse
-           and then (not S.Exponents_Known (0) or else S.Starts (0) /= Coupling_Bin (S.Couple_Begin)
-                     or else S.Ends (0) /= Coupling_Bin (S.Couple_Begin + S.Couple_Bands))
+           and then (not S.Exponents_Known (0) or else S.Starts (0) /= Couple_Bin (S, 0)
+                     or else S.Ends (0) /= Couple_Bin (S, S.Couple_Bands))
          then
             Result := Bad_Reuse;
             return;
          end if;
-         S.Starts (0) := Coupling_Bin (S.Couple_Begin);
-         S.Ends (0) := Coupling_Bin (S.Couple_Begin + S.Couple_Bands);
+         S.Starts (0) := Couple_Bin (S, 0);
+         S.Ends (0) := Couple_Bin (S, S.Couple_Bands);
       else
          S.Starts (0) := 0;
          S.Ends (0) := 0;
@@ -1321,16 +1410,17 @@ package body Audiolib.Internal.AC3 is
          if S.Coupled (C) then
             for K in 0 .. S.Couple_Bands - 1 loop
                declare
-                  First  : constant Natural := Coupling_Bin (S.Couple_Begin + K);
+                  First  : constant Natural := Couple_Bin (S, K);
+                  Final  : constant Natural := Couple_Bin (S, K + 1) - 1;
                   Factor : constant Long_Float :=
                     (if C = 2 and then S.Phase_Flags and then S.Phases (K) then -1.0 else 1.0)
                     * S.Couple_Factors (C) (K);
                begin
-                  for J in First .. First + 11 loop
+                  for J in First .. Final loop
                      S.Lines (C) (J) := S.Lines (0) (J) * Factor;
                   end loop;
                   if S.Dithered (C) then
-                     Add_Noise (S, C, 0, First, First + 11, Factor);
+                     Add_Noise (S, C, 0, First, Final, Factor);
                   end if;
                end;
             end loop;
@@ -1610,7 +1700,10 @@ package body Audiolib.Internal.AC3 is
       S.Couple_Begin := 0;
       S.Couple_Bands := 0;
       S.Couple_Structure := Default_Coupling;
+      S.Finer := False;
+      S.Finer_Structure := Default_Finer;
       S.Factors_Known := [others => False];
+      S.Factors_Finer := [others => False];
       S.Leak_Known := False;
       S.Extension := False;
       S.Extended := [others => False];

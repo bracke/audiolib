@@ -24,12 +24,13 @@
 - A decoder of AAC Main or LTP packets that starts in the middle of a stream is exact only after up to 300 or 128
   blocks. The readers of this crate decode them before a seek's target; a caller with its own container does the same.
 - AC-3 at halved sampling rates (Enhanced AC-3 `fscod2`, and the `bsid` 9 and 10 variants, which the
-  specification does not describe) and Enhanced AC-3 with enhanced coupling are refused; no encoder or stream is
-  known to the project that uses them.
+  specification does not describe) is refused; no encoder or stream is known to the project that uses it.
+- Enhanced coupling in Enhanced AC-3 is decoded, but no encoder or stream is known to the project that uses it: it is
+  tested with generated frames only (`docs/TESTING.md`).
 - MPEG audio: checksums are not checked. A stream whose version, layer or sampling rate changes is read only as far
   as its first kind of frame goes; the others are skipped. MPEG-2 multichannel extensions are ignored: the two
   compatible channels are decoded.
-- Core Audio files (`.caf`) are read with linear PCM and ALAC; other codecs in them are refused.
+- Core Audio files (`.caf`) are read with PCM and ALAC; other codecs in them are refused.
 - Opus forward error correction is not
   used (LBRR data is skipped, as the reference decoder does when FEC is off).
 - After an Opus seek, SILK frames do not return exactly to the samples of a linear decode: a decoder reset
