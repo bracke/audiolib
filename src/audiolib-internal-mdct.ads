@@ -5,9 +5,10 @@ with Ada.Finalization;
 --     y (n) = sum over k in 0 .. N/2 - 1 of X (k) * cos (2 pi / N * (n + 1/2 + N/4) * (k + 1/2)),
 --     n in 0 .. N - 1,
 --
---  for block sizes N that are powers of two from 64 to 8192. It is computed from a DCT-IV of size N/2, which
---  the output's symmetries give, and the DCT-IV from a complex FFT of size N/4 with a twiddle before and
---  after it (docs/SPECIFICATION.md derives both steps). Direct evaluates the definition for the tests.
+--  for block sizes N that are powers of two from 64 to 8192, and 240 and 1920 for AAC with 960-line frames. It is
+--  computed from a DCT-IV of size N/2, which the output's symmetries give, and the DCT-IV from a complex FFT of
+--  size N/4 with a twiddle before and after it (docs/SPECIFICATION.md derives both steps). Direct evaluates the
+--  definition for the tests.
 package Audiolib.Internal.MDCT is
 
    --  Real vectors.
@@ -20,9 +21,12 @@ package Audiolib.Internal.MDCT is
    function Valid_Size (N : Natural) return Boolean is
      (N in 64 | 128 | 256 | 512 | 1_024 | 2_048 | 4_096 | 8_192);
 
+   --  Whether N is a block size Prepare accepts: those, and 15 times a power of two for AAC.
+   function Supported_Size (N : Natural) return Boolean is (Valid_Size (N) or else N in 240 | 1_920);
+
    --  Prepare Item for block size N.
    procedure Prepare (Item : in out Plan; N : Positive)
-     with Pre => Valid_Size (N);
+     with Pre => Supported_Size (N);
 
    --  The block size Item was prepared for (0 before Prepare).
    function Size (Item : Plan) return Natural;

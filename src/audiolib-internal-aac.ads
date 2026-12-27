@@ -5,13 +5,14 @@ with Audiolib.Internal.AAC_Tables;
 with Audiolib.Internal.MDCT;
 
 --  MPEG-4 AAC, the Low Complexity, Main and Long Term Prediction profiles, with 1024-line frames
---  (ISO/IEC 14496-3 subpart 4): the configuration, the ADTS frame header and the decoding of raw data blocks.
+--  or, when the configuration says so, 960-line ones (ISO/IEC 14496-3 subpart 4): the configuration, the ADTS
+--  frame header and the decoding of raw data blocks.
 --  docs/STANDARDS.md says what it was written from.
 package Audiolib.Internal.AAC is
 
    use type Byte_Offset;
 
-   --  The sample frames of one raw data block.
+   --  The most sample frames of one raw data block, and those of nearly every stream.
    Frame_Length : constant := 1_024;
 
    --  The channel elements a configuration can hold: 15 front, 15 side, 15 back and 3 low-frequency ones.
@@ -38,7 +39,7 @@ package Audiolib.Internal.AAC is
    type Problem is
      (No_Problem, Truncated, Reserved_Value, Bad_Bands, Bad_Section, Bad_Scale_Factor, Bad_Spectrum, Bad_Pulse,
       Bad_Shaping, Unexpected_Element, Missing_Element, No_Channels,
-      Other_Profile, High_Efficiency, Short_Frames, Unsupported_Rate, Unsupported_Layout, Prediction, Gain_Control,
+      Other_Profile, High_Efficiency, Unsupported_Layout, Prediction,
       Layout_Change);
 
    subtype Unsupported_Problem is Problem range Other_Profile .. Layout_Change;
@@ -46,8 +47,9 @@ package Audiolib.Internal.AAC is
    --  A sentence for a problem.
    function Image (Item : Problem) return String;
 
-   --  The object types that are decoded: they differ in how they predict spectral lines.
-   type Profile_Kind is (Main, Low_Complexity, Long_Term);
+   --  The object types that are decoded. They differ in how they predict spectral lines, and Scalable_Rate (SSR) has
+   --  gain control and a filterbank of its own.
+   type Profile_Kind is (Main, Low_Complexity, Scalable_Rate, Long_Term);
 
    --  The coupling channels a layout can have, and their tags.
    Max_Couplings : constant := 15;
@@ -57,6 +59,7 @@ package Audiolib.Internal.AAC is
    --  @field Layout_Known Whether Elements and Channels are set; an ADTS stream may leave them to its first block.
    --  @field By_Tag Whether elements are matched by tag.
    --  @field Couplings The coupling channels, which are mixed into the others; Coupling_Tags are their tags.
+   --  @field Compact Whether blocks have 960 sample frames and not 1024.
    --  @field Band_Replication Whether the configuration announces spectral band replication on top of AAC-LC.
    type Configuration is record
       Profile          : Profile_Kind := Low_Complexity;
@@ -70,8 +73,12 @@ package Audiolib.Internal.AAC is
       Positions        : Descriptions.Position_Array := [others => Descriptions.Unassigned];
       Couplings        : Natural range 0 .. Max_Couplings := 0;
       Coupling_Tags    : Tag_List := [others => 0];
+      Compact          : Boolean := False;
       Band_Replication : Boolean := False;
    end record;
+
+   --  The sample frames of one raw data block of a stream.
+   function Block_Length (Compact : Boolean) return Positive is (if Compact then 960 else Frame_Length);
 
    --  Parse an AudioSpecificConfig.
    procedure Parse_Configuration (Data : Byte_Array; Config : out Configuration; Result : out Problem);
@@ -99,10 +106,11 @@ package Audiolib.Internal.AAC is
    end record;
 
    --  How many blocks before the one wanted a decoder starts at after a seek. Blocks of the Low Complexity profile
-   --  overlap the next one. The predictors of the others remember more: long term prediction settled within 64 blocks
-   --  on the conformance streams; those of the Main profile settle when the stream resets them, all within 300 blocks.
+   --  overlap the next one; the merge filter of Scalable_Rate reaches back into one more. The predictors of the others
+   --  remember more: long term prediction settled within 64 blocks on the conformance streams; those of the Main
+   --  profile settle when the stream resets them, all within 300 blocks.
    function History (Profile : Profile_Kind) return Positive is
-     (case Profile is when Low_Complexity => 1, when Long_Term => 128, when Main => 360);
+     (case Profile is when Low_Complexity => 1, when Scalable_Rate => 2, when Long_Term => 128, when Main => 360);
 
    --  The bytes of the part of an ADTS header that Parse_ADTS reads, and the longest frame.
    ADTS_Header_Bytes : constant := 7;
@@ -145,6 +153,10 @@ package Audiolib.Internal.AAC is
    function Sample (Item : Decoder; Channel : Positive; Frame : Natural) return Long_Float
      with Pre => Initialized (Item) and then Frame < Frame_Length, Inline;
 
+   --  The sample frames each block gives.
+   function Block_Length (Item : Decoder) return Positive
+     with Pre => Initialized (Item);
+
    --  Whether a block so far carried spectral band replication data, which is not decoded.
    function Band_Replication_Seen (Item : Decoder) return Boolean;
 
@@ -183,6 +195,7 @@ private
    --  The window information of an individual channel stream. Predicted and Reset_Group belong to the Main profile;
    --  group 0 is none.
    type Window_Info is record
+      Compact     : Boolean := False;             --  960 lines and not 1024
       Sequence    : Window_Sequence := Only_Long;
       Shape       : Window_Shape := Sine;
       Bands       : Natural range 0 .. 51 := 0;   --  coded bands (max_sfb)
@@ -216,6 +229,25 @@ private
    type Filter_Table is array (Window_Index, 1 .. 3) of Shaping_Filter;
    type Filter_Counts is array (Window_Index) of Natural range 0 .. 3;
 
+   --  Gain control of the Scalable Sampling Rate profile, which halves the spectrum twice: Rate_Bands bands of
+   --  Band_Length lines. The upper three have, for each window (or part of a long window that meets a short one), up to
+   --  seven changes of gain: Levels, the exponent of 2 of the gain up to there, and Places, the sample it is at.
+   Rate_Bands  : constant := 4;
+   Band_Length : constant := Frame_Length / Rate_Bands;
+   subtype Change_Index is Positive range 1 .. 7;
+   type Change_Levels is array (Change_Index) of Integer range -4 .. 11;
+   type Change_Places is array (Change_Index) of Natural range 0 .. 248;
+   type Gain_Changes is record
+      Count  : Natural range 0 .. 7 := 0;
+      Levels : Change_Levels := [others => 0];
+      Places : Change_Places := [others => 0];
+   end record;
+   type Gain_Change_Table is array (1 .. Rate_Bands - 1, Window_Index) of Gain_Changes;
+
+   --  The four bands put together with a filter of 96 taps: the samples of each band it still needs.
+   Merge_Taps : constant := 96;
+   type Band_Delay is array (0 .. Rate_Bands - 1, 1 .. Merge_Taps / Rate_Bands - 1) of Long_Float;
+
    --  One individual channel stream while its element is decoded.
    type Channel_Stream is record
       Window    : Window_Info;
@@ -223,6 +255,7 @@ private
       Scales    : Band_Scales := [others => [others => 0]];
       Shapings  : Filter_Counts := [others => 0];
       Filters   : Filter_Table;
+      Changes   : Gain_Change_Table;
       Quantised : Quantised_Lines := [others => 0];
       Lines     : Line_Values := [others => 0.0];
    end record;
@@ -241,7 +274,9 @@ private
    type Predictor_List is array (0 .. Max_Predictors - 1) of Predictor;
 
    --  One channel: its stream until the block is complete, and its history. Before is the output of the block before
-   --  the last (long term prediction), Mixed the output with the independent coupling channels.
+   --  the last (long term prediction), Mixed the output with the independent coupling channels. Curve and Delayed are
+   --  those of Scalable_Rate: the gain curve of each band that the next block starts with, and the merge filter's
+   --  history.
    type Channel_State is record
       Stream     : Channel_Stream;
       Previous   : Window_Shape := Sine;
@@ -250,6 +285,8 @@ private
       Before     : Line_Values := [others => 0.0];
       Mixed      : Line_Values := [others => 0.0];
       Predictors : Predictor_List;
+      Curve      : Line_Values := [others => 1.0];
+      Delayed    : Band_Delay := [others => [others => 0.0]];
    end record;
 
    type Channel_States is array (Positive range <>) of Channel_State;
@@ -296,6 +333,8 @@ private
 
    function Initialized (Item : Decoder) return Boolean is
      (Item.States /= null and then Item.Work /= null and then Item.Couplings /= null);
+
+   function Block_Length (Item : Decoder) return Positive is (Block_Length (Item.Config.Compact));
 
    function Sample (Item : Decoder; Channel : Positive; Frame : Natural) return Long_Float is
      (Item.States (Channel).Mixed (Frame));

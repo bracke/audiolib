@@ -51,6 +51,7 @@ package body Audiolib.Internal.Codecs.AAC is
         [(case Profile is
              when Internal.AAC.Main           => 16#0F#,
              when Internal.AAC.Low_Complexity => 16#17#,
+             when Internal.AAC.Scalable_Rate  => 16#1F#,
              when Internal.AAC.Long_Term      => 16#27#),
          Byte (128 + Rate / 2 ** 17),
          Byte (Rate / 2 ** 9 mod 256),
@@ -75,7 +76,7 @@ package body Audiolib.Internal.Codecs.AAC is
       elsif Config.Sample_Rate > Bounds.Max_Sample_Rate then
          D.Add (Diags, D.Generic_Limit, D.Error, "the AAC sample rate exceeds Max_Sample_Rate");
          return;
-      elsif A.Frame_Length > Bounds.Max_Block_Frames then
+      elsif A.Block_Length (Config.Compact) > Bounds.Max_Block_Frames then
          D.Add (Diags, D.Generic_Limit, D.Error, "an AAC block exceeds Max_Block_Frames");
          return;
       elsif A.Memory (Config) > Bounds.Max_Decoder_Memory then
@@ -142,6 +143,7 @@ package body Audiolib.Internal.Codecs.AAC is
       Problem : A.Problem;
       Next    : Byte_Offset;
       Plane   : Buffers.Float_Samples (0 .. A.Frame_Length - 1);
+      Length  : Positive;
    begin
       Into.Clear;
       if not Item.Core.Initialized then
@@ -164,18 +166,19 @@ package body Audiolib.Internal.Codecs.AAC is
          Item.Told := True;
          Report_Band_Replication (Diags);
       end if;
-      Into.Prepare (Item.Channels, A.Frame_Length, Descriptions.Float_Samples, 0, Status);
+      Length := Item.Core.Block_Length;
+      Into.Prepare (Item.Channels, Length, Descriptions.Float_Samples, 0, Status);
       if Status /= Ok then
          D.Add (Diags, D.Out_Of_Memory_Condition, D.Error, "the output buffer");
          return;
       end if;
       for C in 1 .. Item.Channels loop
-         for K in Plane'Range loop
+         for K in 0 .. Length - 1 loop
             Plane (K) := Item.Core.Sample (C, K);
          end loop;
-         Into.Put (C, 0, Plane);
+         Into.Put (C, 0, Plane (0 .. Length - 1));
       end loop;
-      Into.Set_Frames (A.Frame_Length);
+      Into.Set_Frames (Length);
    end Decode;
 
    procedure Decode_ADTS

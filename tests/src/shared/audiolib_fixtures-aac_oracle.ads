@@ -38,6 +38,26 @@ package Audiolib_Fixtures.AAC_Oracle is
    --  Every case.
    function Cases return Case_Array;
 
+   --  A stream of 960-sample frames of ISO/IEC 14496-26 (Audiolib_Fixtures.External). There is no reference waveform of
+   --  its AAC-LC part, so blocks of FFmpeg's decoder output are kept: Name.f32, 32-bit float samples.
+   --  @field Name The base name of the stream and of the samples.
+   --  @field Channels The channel count.
+   --  @field First The first block kept, counted from 0.
+   --  @field Blocks How many are kept.
+   --  @field PCM_Digest The SHA-256 of the samples.
+   type Compact_Case is record
+      Name       : Text;
+      Channels   : Positive;
+      First      : Natural;
+      Blocks     : Positive;
+      PCM_Digest : Text;
+   end record;
+
+   type Compact_Array is array (Positive range <>) of Compact_Case;
+
+   --  Every such stream. The first has a block of short windows among those kept.
+   function Compact_Cases return Compact_Array;
+
    --  The signal of a case as a 32-bit float WAV file.
    function Signal_WAV (Item : Case_Info) return Byte_Array;
 

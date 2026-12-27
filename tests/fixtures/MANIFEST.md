@@ -122,6 +122,16 @@ lane) and the tests verify these digests.
 | aac_51_48000 | 6 | 48000 Hz, 256 kbit/s | 19254 | d240bf923dd074f2f626762f71382eb17d7ea899764c2b2525e8cdfdb05dfad1 | 614400 | 4a38e64d2030d809426be749407cadca2fa2d4b611605b19dfc91842c054ae0a |
 | aac_71_48000 | 8 | 48000 Hz, 320 kbit/s | 16620 | 02d7d08c559ac440fb4baa8f1ece1e915fe2b40f69425c58e3a11f3e6423ff2d | 622592 | 263e32e2f535f52ef81bd8d96ee432a791c647de6abe8e87acdd0ef61dfc9b82 |
 
+Streams of 960-sample frames: `make_aac_oracle` takes the ISO/IEC 14496-26 stream NAME.mp4 (fetched, not committed), adds
+to its configuration that there is no spectral band replication, decodes it with FFmpeg and keeps some blocks.
+
+| Case | Channels | First block | Blocks | f32 size | f32 SHA-256 |
+|---|---|---|---|---|---|
+| al960_sbr_ps_01 | 1 | 50 | 12 | 46080 | 758b648a8387d185e66b6b121c4d12d44c2a0e804b78d47340147ed44b676db9 |
+| al960_sbr_e_48_1 | 1 | 1 | 8 | 30720 | 08604f5605b1e22ec5f37c263e4cd6240ba46891e467de1aec9ba361e4d13d5d |
+| al960_sbr_i_32_2 | 2 | 1 | 8 | 61440 | ecfe04206a5822949e733813e2f7ae120d436f655fd8d5cefe6f377d4ea99d10 |
+| al960_sbr_s_44_2 | 2 | 8 | 8 | 61440 | 02892c71a2c88fc2712486059175f24d9cd64610fd58c8534bd0acf6db4771c9 |
+
 ## AC-3 oracle (`tests/fixtures/oracle/`)
 
 The streams are random frames of the project's own generator (`Audiolib_Fixtures.AC3`), not encoded sound: they use

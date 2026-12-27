@@ -254,9 +254,11 @@ package body Audiolib.Testing.Test_Vorbis is
       pragma Unreferenced (T);
       use Audiolib.Internal.MDCT;
    begin
-      for Exponent in 6 .. 13 loop
+      --  The powers of two of Vorbis, then the two sizes of AAC with 960-sample frames.
+      for Case_Number in 6 .. 15 loop
          declare
-            N    : constant Positive := 2 ** Exponent;
+            N    : constant Positive :=
+              (case Case_Number is when 14 => 240, when 15 => 1_920, when others => 2 ** Case_Number);
             P    : Plan;
             S    : Real_Array (0 .. N / 2 - 1);
             Fast : Real_Array (0 .. N - 1);
@@ -270,7 +272,7 @@ package body Audiolib.Testing.Test_Vorbis is
             end loop;
             P.Prepare (N);
             P.Inverse (S, Fast);
-            if Exponent <= 11 then
+            if N <= 2_048 then
                Direct (S, Slow);
                for K in Fast'Range loop
                   Worst := Long_Float'Max (Worst, abs (Fast (K) - Slow (K)));

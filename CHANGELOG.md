@@ -31,6 +31,8 @@
 - AAC: the Main and Long Term Prediction profiles and coupling channels (M6 extended), in ADTS, WAVE and packets, against
   the ISO/IEC 14496-26 streams of these profiles. A seek decodes 128 (LTP) or 360 (Main) blocks before its target, so
   that it stays exact.
+- AAC at 64, 88.2 and 96 kHz, and packets with 960-sample frames.
+- The Scalable Sampling Rate (SSR) profile of AAC.
 - M7: AC-3 and Enhanced AC-3 (ETSI TS 102 366): every coding mode and tool except enhanced coupling and halved
   sampling rates, dependent substreams, raw streams with exact length and seeking; packets of `ac-3`, `ec-3`,
   `A_AC3` and `A_EAC3`; published streams (fetched by `fetch_vectors`); the offline oracle of random frames

@@ -80,6 +80,12 @@ package body Audiolib.Internal.AAC is
    Long_Kaiser  : constant Long_Window := Kaiser_Bessel_Window (1_024, 4.0);
    Short_Kaiser : constant Short_Window := Kaiser_Bessel_Window (128, 6.0);
 
+   --  Those of 960-line frames.
+   Compact_Long_Sine    : constant Real_Array := Sine_Window (960);
+   Compact_Short_Sine   : constant Real_Array := Sine_Window (120);
+   Compact_Long_Kaiser  : constant Real_Array := Kaiser_Bessel_Window (960, 4.0);
+   Compact_Short_Kaiser : constant Real_Array := Kaiser_Bessel_Window (120, 6.0);
+
    function Image (Item : Problem) return String is
      (case Item is
          when No_Problem         => "no problem",
@@ -94,13 +100,10 @@ package body Audiolib.Internal.AAC is
          when Unexpected_Element => "a channel element is not part of the configuration",
          when Missing_Element    => "a channel element of the configuration is missing",
          when No_Channels        => "the configuration has no channels",
-         when Other_Profile      => "only the Low Complexity, Main and Long Term Prediction profiles are supported",
+         when Other_Profile      => "only the LC, Main, SSR and LTP profiles are supported",
          when High_Efficiency    => "HE-AAC (spectral band replication) is not supported",
-         when Short_Frames       => "960-sample frames are not supported",
-         when Unsupported_Rate   => "sampling rates above 48 kHz are not supported",
          when Unsupported_Layout => "this channel configuration is not supported",
          when Prediction         => "the Low Complexity profile has no prediction",
-         when Gain_Control       => "gain control belongs to a profile that is not supported",
          when Layout_Change      => "the channel layout changes within the stream");
 
    -------------------
@@ -118,11 +121,11 @@ package body Audiolib.Internal.AAC is
       Result := No_Problem;
       if Rate = 0 then
          Result := Reserved_Value;
-      elsif Rate >= 55_426 then
-         Result := Unsupported_Rate;
       else
          Config.Class :=
-           (if Rate >= 46_009 then 0
+           (if Rate >= 75_132 then 9
+            elsif Rate >= 55_426 then 10
+            elsif Rate >= 46_009 then 0
             elsif Rate >= 37_566 then 1
             elsif Rate >= 27_713 then 2
             elsif Rate >= 23_004 then 3
@@ -328,19 +331,18 @@ package body Audiolib.Internal.AAC is
       if Kind in 5 | 29 then
          Result := High_Efficiency;
          return;
-      elsif Kind not in 1 | 2 | 4 then
+      elsif Kind not in 1 .. 4 then
          Result := (if Kind = 0 then Reserved_Value else Other_Profile);
          return;
       end if;
-      Config.Profile := (case Kind is when 1 => Main, when 4 => Long_Term, when others => Low_Complexity);
+      Config.Profile := (case Kind is
+                            when 1 => Main, when 3 => Scalable_Rate, when 4 => Long_Term,
+                            when others => Low_Complexity);
       Classify (Config, Result);
       if Result /= No_Problem then
          return;
       end if;
-      if Flag (Reader, Data) then
-         Result := Short_Frames;
-         return;
-      end if;
+      Config.Compact := Flag (Reader, Data);
       if Flag (Reader, Data) then
          --  The delay of a core coder.
          Skip (Reader, Data, 14);
@@ -426,10 +428,9 @@ package body Audiolib.Internal.AAC is
       Make_Configuration
         ((if Header.Rate_Index in Rates'Range then Rates (Header.Rate_Index) else 0),
          Header.Channel_Configuration, Config, Result);
-      Config.Profile := (case Header.Profile is when 0 => Main, when 3 => Long_Term, when others => Low_Complexity);
-      if Header.Profile = 2 then
-         Result := Other_Profile;
-      end if;
+      Config.Profile := (case Header.Profile is
+                            when 0 => Main, when 2 => Scalable_Rate, when 3 => Long_Term,
+                            when others => Low_Complexity);
    end Configuration_Of;
 
    -----------
@@ -451,8 +452,13 @@ package body Audiolib.Internal.AAC is
       Item.States := new Channel_States (1 .. Config.Channels);
       Item.Work := new Stream_Pair;
       Item.Couplings := new Coupling_States (1 .. Config.Couplings);
-      MDCT.Prepare (Item.Long_Plan, 2_048);
-      MDCT.Prepare (Item.Short_Plan, 256);
+      if Config.Profile = Scalable_Rate then
+         MDCT.Prepare (Item.Long_Plan, 2 * Band_Length);
+         MDCT.Prepare (Item.Short_Plan, Band_Length / 4);
+      else
+         MDCT.Prepare (Item.Long_Plan, 2 * Block_Length (Config.Compact));
+         MDCT.Prepare (Item.Short_Plan, Block_Length (Config.Compact) / 4);
+      end if;
    end Initialize_For;
 
    procedure Reset (Item : in out Decoder) is
@@ -513,10 +519,19 @@ package body Audiolib.Internal.AAC is
    end Get_Symbol;
 
    function First_Line (Class : Rate_Class; Window : Window_Info; Band : Natural) return Line_Offset is
-     (if Window.Sequence = Eight_Short then Short_Bands (Class, Band) else Long_Bands (Class, Band));
+     (if Window.Sequence = Eight_Short
+      then Natural'Min (Block_Length (Window.Compact) / 8, Short_Bands (Class, Band))
+      else Natural'Min (Block_Length (Window.Compact), Long_Bands (Class, Band)));
+
+   --  The bands of a long window. Frames of 960 lines have those that start below line 960, the last one cut off;
+   --  short windows lose no band.
+   function Long_Band_Count (Class : Rate_Class; Compact : Boolean) return Positive is
+     (if not Compact or else Long_Bands (Class, Long_Count (Class) - 1) < 960 then Long_Count (Class)
+      elsif Long_Bands (Class, Long_Count (Class) - 2) < 960 then Long_Count (Class) - 1
+      else Long_Count (Class) - 2);
 
    --  The bands with predictors in the Main profile.
-   Predicted_Bands : constant Count_Table := [40, 40, 40, 41, 41, 37, 37, 37, 34];
+   Predicted_Bands : constant Count_Table := [40, 40, 40, 41, 41, 37, 37, 37, 34, 33, 38];
 
    procedure Read_Long_Term (Reader : in out Bits.Reader; Data : Byte_Array; Bands : Natural;
                              Info : out Long_Term_Info) is
@@ -533,11 +548,11 @@ package body Audiolib.Internal.AAC is
    end Read_Long_Term;
 
    procedure Read_Window (Reader : in out Bits.Reader; Data : Byte_Array; Profile : Profile_Kind; Class : Rate_Class;
-                          Window : out Window_Info; Result : out Problem) is
+                          Compact : Boolean; Window : out Window_Info; Result : out Problem) is
       Grouping : Natural;
       Bands    : Natural;
    begin
-      Window := (others => <>);
+      Window := (Compact => Compact, others => <>);
       Result := No_Problem;
       if Flag (Reader, Data) then
          Result := Reserved_Value;
@@ -558,7 +573,7 @@ package body Audiolib.Internal.AAC is
             end if;
          end loop;
       else
-         Window.Total := Long_Count (Class);
+         Window.Total := Long_Band_Count (Class, Compact);
          Bands := Get (Reader, Data, 6);
          Window.Prediction := Flag (Reader, Data);
       end if;
@@ -567,7 +582,7 @@ package body Audiolib.Internal.AAC is
       elsif Window.Prediction then
          Window.Bands := Bands;
          case Profile is
-            when Low_Complexity =>
+            when Low_Complexity | Scalable_Rate =>
                Result := Prediction;
             when Long_Term =>
                Read_Long_Term (Reader, Data, Bands, Window.Behind);
@@ -701,10 +716,10 @@ package body Audiolib.Internal.AAC is
       if Pulses.Count = 0 then
          return;
       end if;
-      Place := Long_Bands (Class, Pulses.Band);
+      Place := First_Line (Class, Stream.Window, Pulses.Band);
       for Item of Pulses.Pulses (1 .. Pulses.Count) loop
          Place := Place + Item.Offset;
-         if Place not in Line then
+         if Place >= Block_Length (Stream.Window.Compact) then
             Result := Bad_Pulse;
             return;
          end if;
@@ -897,15 +912,44 @@ package body Audiolib.Internal.AAC is
       end loop;
    end Rescale;
 
+   --  Read the gain changes of the upper three bands.
+   procedure Read_Gain_Changes (Reader : in out Bits.Reader; Data : Byte_Array; Stream : in out Channel_Stream) is
+      Bands : constant Natural := Get (Reader, Data, 2);
+      Parts : constant Positive :=
+        (case Stream.Window.Sequence is when Only_Long => 1, when Eight_Short => 8, when others => 2);
+
+      --  The bits of a place, in units of eight samples.
+      function Width (Part : Natural) return Positive is
+        (case Stream.Window.Sequence is
+            when Only_Long   => 5,
+            when Eight_Short => 2,
+            when Long_Start  => (if Part = 0 then 4 else 2),
+            when Long_Stop   => (if Part = 0 then 4 else 5));
+   begin
+      for Band in 1 .. Bands loop
+         for Part in 0 .. Parts - 1 loop
+            declare
+               Item : Gain_Changes renames Stream.Changes (Band, Part);
+            begin
+               Item.Count := Get (Reader, Data, 3);
+               for K in 1 .. Item.Count loop
+                  Item.Levels (K) := Get (Reader, Data, 4) - 4;
+                  Item.Places (K) := 8 * Get (Reader, Data, Width (Part));
+               end loop;
+            end;
+         end loop;
+      end loop;
+   end Read_Gain_Changes;
+
    --  Read an individual channel stream. With Shared_Window, Stream.Window is already set.
    procedure Read_Stream (Reader : in out Bits.Reader; Data : Byte_Array; Profile : Profile_Kind; Class : Rate_Class;
-                          Shared_Window : Boolean; Stream : in out Channel_Stream; Result : out Problem) is
+                          Compact, Shared_Window : Boolean; Stream : in out Channel_Stream; Result : out Problem) is
       Gain   : constant Natural := Get (Reader, Data, 8);
       Pulses : Pulse_Data;
    begin
       Result := No_Problem;
       if not Shared_Window then
-         Read_Window (Reader, Data, Profile, Class, Stream.Window, Result);
+         Read_Window (Reader, Data, Profile, Class, Compact, Stream.Window, Result);
       end if;
       if Result = No_Problem then
          Read_Sections (Reader, Data, Stream, Result);
@@ -919,8 +963,13 @@ package body Audiolib.Internal.AAC is
       if Result = No_Problem then
          Read_Shaping (Reader, Data, Profile, Stream, Result);
       end if;
+      Stream.Changes := [others => [others => (others => <>)]];
       if Result = No_Problem and then Flag (Reader, Data) then
-         Result := Gain_Control;
+         if Profile = Scalable_Rate then
+            Read_Gain_Changes (Reader, Data, Stream);
+         else
+            Result := Reserved_Value;
+         end if;
       end if;
       if Result = No_Problem then
          Read_Spectrum (Reader, Data, Class, Stream, Result);
@@ -1108,12 +1157,15 @@ package body Audiolib.Internal.AAC is
 
    --  Temporal noise shaping: an all-pole filter along the lines of each window, or, with Forward, its inverse,
    --  which an encoder applies.
-   procedure Shape_Noise (Class : Rate_Class; Shared : Window_Info; Shapings : Filter_Counts; Filters : Filter_Table;
-                          Lines : in out Line_Values; Forward : Boolean := False) is
+   procedure Shape_Noise (Class : Rate_Class; Profile : Profile_Kind; Shared : Window_Info;
+                          Shapings : Filter_Counts; Filters : Filter_Table; Lines : in out Line_Values;
+                          Forward : Boolean := False) is
       Given   : constant Line_Values := (if Forward then Lines else [others => 0.0]);
       Limit : constant Natural :=
         Natural'Min (Shared.Bands,
-                     (if Shared.Sequence = Eight_Short then TNS_Short_Limit (Class)
+                     (if Profile = Scalable_Rate then
+                        (if Shared.Sequence = Eight_Short then Rate_Short_Limit (Class) else Rate_Long_Limit (Class))
+                      elsif Shared.Sequence = Eight_Short then TNS_Short_Limit (Class)
                       else TNS_Long_Limit (Class)));
       Direct  : Reflection;
       Mirror  : Reflection;
@@ -1182,22 +1234,31 @@ package body Audiolib.Internal.AAC is
    -- Filterbank --
    ----------------
 
-   function Long_Slope (Shape : Window_Shape; K : Natural) return Long_Float is
-     (if Shape = Sine then Long_Sine (K) else Long_Kaiser (K)) with Inline;
+   function Long_Slope (Shape : Window_Shape; Compact : Boolean; K : Natural) return Long_Float is
+     (if Compact then (if Shape = Sine then Compact_Long_Sine (K) else Compact_Long_Kaiser (K))
+      elsif Shape = Sine then Long_Sine (K)
+      else Long_Kaiser (K)) with Inline;
 
-   function Short_Slope (Shape : Window_Shape; K : Natural) return Long_Float is
-     (if Shape = Sine then Short_Sine (K) else Short_Kaiser (K)) with Inline;
+   function Short_Slope (Shape : Window_Shape; Compact : Boolean; K : Natural) return Long_Float is
+     (if Compact then (if Shape = Sine then Compact_Short_Sine (K) else Compact_Short_Kaiser (K))
+      elsif Shape = Sine then Short_Sine (K)
+      else Short_Kaiser (K)) with Inline;
+
+   --  The first line after the flat part of a long window that meets a short one.
+   function Flat_Part (Compact : Boolean) return Positive is (Block_Length (Compact) * 7 / 16);
 
    --  The weight of sample K of a block that is one long transform: the rising half meets the window before.
-   function Long_Weight (Sequence : Window_Sequence; Previous, Shape : Window_Shape; K : Natural) return Long_Float is
-      Flat : constant := 448;
-      Edge : constant Natural := (if K < Frame_Length then K else 2 * Frame_Length - 1 - K);
-      Slope : constant Window_Shape := (if K < Frame_Length then Previous else Shape);
+   function Long_Weight (Sequence : Window_Sequence; Previous, Shape : Window_Shape; Compact : Boolean;
+                         K : Natural) return Long_Float is
+      Length : constant Positive := Block_Length (Compact);
+      Flat   : constant Positive := Flat_Part (Compact);
+      Edge   : constant Natural := (if K < Length then K else 2 * Length - 1 - K);
+      Slope  : constant Window_Shape := (if K < Length then Previous else Shape);
    begin
       return
-        (if Sequence /= (if K < Frame_Length then Long_Stop else Long_Start) then Long_Slope (Slope, Edge)
+        (if Sequence /= (if K < Length then Long_Stop else Long_Start) then Long_Slope (Slope, Compact, Edge)
          elsif Edge < Flat then 0.0
-         elsif Edge < Flat + 128 then Short_Slope (Slope, Edge - Flat)
+         elsif Edge < Flat + Length / 8 then Short_Slope (Slope, Compact, Edge - Flat)
          else 1.0);
    end Long_Weight;
 
@@ -1208,29 +1269,31 @@ package body Audiolib.Internal.AAC is
         [0.570_829, 0.696_616, 0.813_004, 0.911_304, 0.984_900, 1.067_894, 1.194_601, 1.369_533];
       Stream : Channel_Stream renames State.Stream;
       Info   : Long_Term_Info renames Stream.Window.Behind;
-      Half   : constant := Frame_Length / 2;
+      Length : constant Positive := Block_Length (Stream.Window.Compact);
+      Half   : constant Positive := Length / 2;
       Gain   : constant Long_Float := Gains (Info.Gain);
-      Folded : Line_Values;
-      Result : Real_Array (0 .. 2 * Frame_Length - 1);
-      Lines  : Line_Values;
+      Folded : Real_Array (0 .. Length - 1);
+      Result : Real_Array (0 .. 2 * Length - 1);
+      Lines  : Line_Values := [others => 0.0];
       --  Gains above 1 could make the output of a damaged stream grow without end.
       Largest : constant := 1.0E+12;
 
       --  Windowed sample N of the block predicted.
       function Past (N : Natural) return Long_Float is
-         Place : constant Natural := N + 2 * Frame_Length - Info.Lag;
+         Place : constant Natural := N + 2 * Length - Info.Lag;
       begin
          return
-           (if Place >= 3 * Frame_Length then 0.0
-            else Gain * Long_Weight (Stream.Window.Sequence, State.Previous, Stream.Window.Shape, N)
-              * (if Place < Frame_Length then State.Before (Place)
-                 elsif Place < 2 * Frame_Length then State.Output (Place - Frame_Length)
-                 else State.Overlap (Place - 2 * Frame_Length)));
+           (if Place >= 3 * Length then 0.0
+            else Gain * Long_Weight (Stream.Window.Sequence, State.Previous, Stream.Window.Shape,
+                                   Stream.Window.Compact, N)
+              * (if Place < Length then State.Before (Place)
+                 elsif Place < 2 * Length then State.Output (Place - Length)
+                 else State.Overlap (Place - 2 * Length)));
       end Past;
    begin
       --  The forward transform, 2 sum of x (n) cos (..), folds the block to the DCT-IV that the inverse contains.
       for M in 0 .. Half - 1 loop
-         Folded (Half + M) := Past (M) - Past (Frame_Length - 1 - M);
+         Folded (Half + M) := Past (M) - Past (Length - 1 - M);
          Folded (M) := -Past (3 * Half - 1 - M) - Past (3 * Half + M);
       end loop;
       MDCT.Inverse (Long_Plan, Folded, Result);
@@ -1238,7 +1301,7 @@ package body Audiolib.Internal.AAC is
          Lines (Half + M) := 2.0 * Result (M);
          Lines (M) := -2.0 * Result (3 * Half - 1 - M);
       end loop;
-      Shape_Noise (Class, Stream.Window, Stream.Shapings, Stream.Filters, Lines, Forward => True);
+      Shape_Noise (Class, Long_Term, Stream.Window, Stream.Shapings, Stream.Filters, Lines, Forward => True);
       for Band in 0 .. Natural'Min (Stream.Window.Bands, Max_Long_Term_Bands) - 1 loop
          if Info.Used (Band) then
             for K in First_Line (Class, Stream.Window, Band) .. First_Line (Class, Stream.Window, Band + 1) - 1 loop
@@ -1250,36 +1313,231 @@ package body Audiolib.Internal.AAC is
 
    --  Turn the spectrum of a channel into samples and overlap them with the previous block.
    procedure Synthesise (Long_Plan, Short_Plan : MDCT.Plan; State : in out Channel_State) is
-      Time  : Real_Array (0 .. 2_047) := [others => 0.0];
-      Block : Real_Array (0 .. 255);
       Window : Window_Info renames State.Stream.Window;
-      --  The first line after the flat part of a long window that meets a short one.
-      Flat  : constant := 448;
+      Length : constant Positive := Block_Length (Window.Compact);
+      Short  : constant Positive := Length / 8;
+      Flat   : constant Positive := Flat_Part (Window.Compact);
+      Time   : Real_Array (0 .. 2 * Length - 1) := [others => 0.0];
+      Block  : Real_Array (0 .. 2 * Short - 1);
    begin
       if Window.Sequence = Eight_Short then
          for W in 0 .. 7 loop
-            MDCT.Inverse (Short_Plan, State.Stream.Lines (128 * W .. 128 * W + 127), Block);
-            for K in 0 .. 127 loop
-               Time (Flat + 128 * W + K) := Time (Flat + 128 * W + K)
-                 + Block (K) * Short_Slope ((if W = 0 then State.Previous else Window.Shape), K) / 128.0;
-               Time (Flat + 128 * W + 128 + K) := Time (Flat + 128 * W + 128 + K)
-                 + Block (128 + K) * Short_Slope (Window.Shape, 127 - K) / 128.0;
+            MDCT.Inverse (Short_Plan, State.Stream.Lines (128 * W .. 128 * W + Short - 1), Block);
+            for K in 0 .. Short - 1 loop
+               Time (Flat + Short * W + K) := Time (Flat + Short * W + K)
+                 + Block (K) * Short_Slope ((if W = 0 then State.Previous else Window.Shape), Window.Compact, K)
+                   / Long_Float (Short);
+               Time (Flat + Short * W + Short + K) := Time (Flat + Short * W + Short + K)
+                 + Block (Short + K) * Short_Slope (Window.Shape, Window.Compact, Short - 1 - K) / Long_Float (Short);
             end loop;
          end loop;
       else
-         MDCT.Inverse (Long_Plan, State.Stream.Lines, Time);
+         MDCT.Inverse (Long_Plan, State.Stream.Lines (0 .. Length - 1), Time);
          for K in Time'Range loop
-            Time (K) := Time (K) / 1_024.0 * Long_Weight (Window.Sequence, State.Previous, Window.Shape, K);
+            Time (K) := Time (K) / Long_Float (Length)
+              * Long_Weight (Window.Sequence, State.Previous, Window.Shape, Window.Compact, K);
          end loop;
       end if;
       State.Before := State.Output;
-      for K in Line loop
+      for K in 0 .. Length - 1 loop
          State.Output (K) := State.Overlap (K) + Time (K);
-         State.Overlap (K) := Time (Frame_Length + K);
+         State.Overlap (K) := Time (Length + K);
       end loop;
       State.Mixed := State.Output;
       State.Previous := Window.Shape;
    end Synthesise;
+
+   --------------------------------------
+   -- Scalable Sampling Rate filterbank --
+   --------------------------------------
+
+   Band_Sine   : constant Real_Array := Sine_Window (Band_Length);
+   Part_Length : constant := Band_Length / 8;
+   Part_Sine   : constant Real_Array := Sine_Window (Part_Length);
+   Band_Kaiser : constant Real_Array := Kaiser_Bessel_Window (Band_Length, 4.0);
+   Part_Kaiser : constant Real_Array := Kaiser_Bessel_Window (Part_Length, 6.0);
+
+   --  The merge filter: the first half of its symmetrical prototype.
+   Half_Prototype : constant Real_Array (0 .. Merge_Taps / 2 - 1) :=
+     [1.2206911375946939E-05, 1.7261986723798209E-05, 1.2300093657077942E-05, -1.0833943097791965E-05,
+      -5.7772498639901686E-05, -1.2764767618947719E-04, -2.0965186675013334E-04, -2.8166673689263850E-04,
+      -3.1234860429017460E-04, -2.6738519958452353E-04, -1.1949424681824722E-04, 1.3965139412648678E-04,
+      4.8864136409185725E-04, 8.7044629275148344E-04, 1.1949430269934793E-03, 1.3519708175026700E-03,
+      1.2346314373964412E-03, 7.6953209114159191E-04, -5.2242432579537141E-05, -1.1516092887213454E-03,
+      -2.3538469841711277E-03, -3.4033123072127277E-03, -4.0028551071986133E-03, -3.8745415659693259E-03,
+      -2.8321073426874310E-03, -8.5038892323704195E-04, 1.8856751185350931E-03, 4.9688741735340923E-03,
+      7.8056704536795926E-03, 9.7027909685901654E-03, 9.9960423120166159E-03, 8.2019366335594487E-03,
+      4.1642072876103365E-03, -1.8364453822737758E-03, -9.0384863094167686E-03, -1.6241528177129844E-02,
+      -2.1939551286300665E-02, -2.4533179947088161E-02, -2.2591663337768787E-02, -1.5122066420044672E-02,
+      -1.7971713448186293E-03, 1.6903413428575379E-02, 3.9672315874127042E-02, 6.4487527248102796E-02,
+      8.8850025474701726E-02, 0.1101132906105560, 0.1258540205143761, 0.1342239368467012];
+
+   type Merge_Table is array (0 .. Rate_Bands - 1, 0 .. Merge_Taps - 1) of Long_Float;
+
+   --  The filter of each band: the prototype, moved to the band.
+   Merge_Filters : constant Merge_Table :=
+     [for Band in 0 .. Rate_Bands - 1 =>
+        [for Tap in 0 .. Merge_Taps - 1 =>
+           8.0 * Half_Prototype (Natural'Min (Tap, Merge_Taps - 1 - Tap))
+           * Cos (Long_Float ((2 * Band + 1) * (2 * Tap - 3)) * Pi / 16.0)]];
+
+   --  The gain, relative to its end, that the encoder's changes give a window or part of Curve'Length samples. Each
+   --  change takes eight samples.
+   procedure Draw (Changes : Gain_Changes; Curve : out Real_Array) is
+      Change : Natural := 0;   --  the last change begun
+
+      function Level (K : Natural) return Integer is
+        (if Changes.Count = 0 or else K > Changes.Count then 0 else Changes.Levels (Natural'Max (1, K)));
+   begin
+      for K in 0 .. Curve'Length - 1 loop
+         while Change < Changes.Count and then Changes.Places (Change + 1) <= K loop
+            Change := Change + 1;
+         end loop;
+         Curve (Curve'First + K) :=
+           (if Change = 0 then 2.0 ** Level (0)
+            elsif K - Changes.Places (Change) < 8 then
+              Exp (Log (2.0) * Long_Float (Level (Change) * (8 - (K - Changes.Places (Change)))
+                                           + Level (Change + 1) * (K - Changes.Places (Change))) / 8.0)
+            else 2.0 ** Level (Change + 1));
+      end loop;
+   end Draw;
+
+   --  Turn the spectrum of a channel into samples: each band by a transform of its own, whose output is divided by the
+   --  gain curve and overlapped; then the bands are merged.
+   procedure Synthesise_Bands (Long_Plan, Short_Plan : MDCT.Plan; State : in out Channel_State) is
+      Window : Window_Info renames State.Stream.Window;
+      Flat   : constant := (Band_Length - Part_Length) / 2;
+      Time   : Real_Array (0 .. 2 * Band_Length - 1);
+      Merged : Line_Values;
+
+      function Long_Slope (Shape : Window_Shape; K : Natural) return Long_Float is
+        (if Shape = Sine then Band_Sine (K) else Band_Kaiser (K));
+      function Short_Slope (Shape : Window_Shape; K : Natural) return Long_Float is
+        (if Shape = Sine then Part_Sine (K) else Part_Kaiser (K));
+
+      function Start_Gain (Band, Part : Natural) return Long_Float is
+        (if Band = 0 or else State.Stream.Changes (Band, Part).Count = 0 then 1.0
+         else 2.0 ** State.Stream.Changes (Band, Part).Levels (1));
+
+      procedure Draw_Part (Band, Part : Natural; Curve : out Real_Array) is
+      begin
+         if Band = 0 then
+            Curve := [others => 1.0];
+         else
+            Draw (State.Stream.Changes (Band, Part), Curve);
+         end if;
+      end Draw_Part;
+
+      procedure Transform_Long (Band : Natural; Lines : Real_Array) is
+         Curve : Real_Array (0 .. 2 * Band_Length - 1) := [others => 1.0];
+         Last  : Real_Array renames State.Curve (Band * Band_Length .. (Band + 1) * Band_Length - 1);
+         Edge  : Natural;
+         Slope : Window_Shape;
+      begin
+         MDCT.Inverse (Long_Plan, Lines, Time);
+         case Window.Sequence is
+            when Only_Long =>
+               for K in 0 .. Band_Length - 1 loop
+                  Curve (K) := Start_Gain (Band, 0) * Last (Last'First + K);
+               end loop;
+               Draw_Part (Band, 0, Curve (Band_Length .. 2 * Band_Length - 1));
+               Last := Curve (Band_Length .. 2 * Band_Length - 1);
+            when Long_Start =>
+               for K in 0 .. Band_Length - 1 loop
+                  Curve (K) := Start_Gain (Band, 0) * Start_Gain (Band, 1) * Last (Last'First + K);
+               end loop;
+               Draw_Part (Band, 0, Curve (Band_Length .. Band_Length + Flat - 1));
+               for K in Band_Length .. Band_Length + Flat - 1 loop
+                  Curve (K) := Curve (K) * Start_Gain (Band, 1);
+               end loop;
+               Draw_Part (Band, 1, Curve (Band_Length + Flat .. Band_Length + Flat + Part_Length - 1));
+               Last (Last'First .. Last'First + Part_Length - 1) :=
+                 Curve (Band_Length + Flat .. Band_Length + Flat + Part_Length - 1);
+            when Long_Stop | Eight_Short =>
+               for K in 0 .. Part_Length - 1 loop
+                  Curve (Flat + K) := Start_Gain (Band, 0) * Start_Gain (Band, 1) * Last (Last'First + K);
+               end loop;
+               Draw_Part (Band, 0, Curve (Flat + Part_Length .. Band_Length - 1));
+               for K in Flat + Part_Length .. Band_Length - 1 loop
+                  Curve (K) := Curve (K) * Start_Gain (Band, 1);
+               end loop;
+               Draw_Part (Band, 1, Curve (Band_Length .. 2 * Band_Length - 1));
+               Last := Curve (Band_Length .. 2 * Band_Length - 1);
+         end case;
+         for K in Time'Range loop
+            Edge := (if K < Band_Length then K else 2 * Band_Length - 1 - K);
+            Slope := (if K < Band_Length then State.Previous else Window.Shape);
+            Time (K) := Time (K) / Long_Float (Band_Length) / Curve (K)
+              * (if Window.Sequence /= (if K < Band_Length then Long_Stop else Long_Start) then Long_Slope (Slope, Edge)
+                 elsif Edge < Flat then 0.0
+                 elsif Edge < Flat + Part_Length then Short_Slope (Slope, Edge - Flat)
+                 else 1.0);
+         end loop;
+      end Transform_Long;
+
+      procedure Transform_Short (Band : Natural; Lines : Line_Values) is
+         Last  : Real_Array renames State.Curve (Band * Band_Length .. Band * Band_Length + Part_Length - 1);
+         Curve : Real_Array (0 .. Part_Length - 1);
+         Part  : Real_Array (0 .. 2 * Part_Length - 1);
+         First : Natural;
+      begin
+         --  Only the first short window meets the block before. A long window without the slope for this leaves samples
+         --  after that one, which the reference decoder of ISO/IEC 14496-26 leaves out.
+         State.Overlap (Band * Band_Length + Flat + Part_Length .. (Band + 1) * Band_Length - 1) := [others => 0.0];
+         Time := [others => 0.0];
+         for W in 0 .. 7 loop
+            for K in 0 .. Part_Length - 1 loop
+               Part (K) := Lines (128 * W + Part_Length * Band
+                                  + (if Band mod 2 = 1 then Part_Length - 1 - K else K));
+            end loop;
+            MDCT.Inverse (Short_Plan, Real_Array'(Part (0 .. Part_Length - 1)), Part);
+            First := Flat + Part_Length * W;
+            Draw_Part (Band, W, Curve);
+            for K in 0 .. Part_Length - 1 loop
+               Time (First + K) := Time (First + K)
+                 + Part (K) * Short_Slope ((if W = 0 then State.Previous else Window.Shape), K)
+                   / Long_Float (Part_Length) / (Start_Gain (Band, W) * Last (Last'First + K));
+               Time (First + Part_Length + K) := Time (First + Part_Length + K)
+                 + Part (Part_Length + K) * Short_Slope (Window.Shape, Part_Length - 1 - K)
+                   / Long_Float (Part_Length) / Curve (K);
+            end loop;
+            Last := Curve;
+         end loop;
+      end Transform_Short;
+   begin
+      for Band in 0 .. Rate_Bands - 1 loop
+         if Window.Sequence = Eight_Short then
+            Transform_Short (Band, State.Stream.Lines);
+         else
+            --  The lines of the odd bands are in descending order of frequency.
+            Transform_Long
+              (Band, [for K in 0 .. Band_Length - 1 =>
+                        State.Stream.Lines (Band * Band_Length
+                                            + (if Band mod 2 = 1 then Band_Length - 1 - K else K))]);
+         end if;
+         for K in 0 .. Band_Length - 1 loop
+            Merged (Band * Band_Length + K) := State.Overlap (Band * Band_Length + K) + Time (K);
+            State.Overlap (Band * Band_Length + K) := Time (Band_Length + K);
+         end loop;
+      end loop;
+      State.Before := State.Output;
+      State.Output := [others => 0.0];
+      for Band in 0 .. Rate_Bands - 1 loop
+         for N in 0 .. Frame_Length - 1 loop
+            for Step in 0 .. Merge_Taps / Rate_Bands - 1 loop
+               State.Output (N) := State.Output (N)
+                 + Merge_Filters (Band, Rate_Bands * Step + N mod Rate_Bands)
+                   * (if N / Rate_Bands >= Step then Merged (Band * Band_Length + N / Rate_Bands - Step)
+                      else State.Delayed (Band, Step - N / Rate_Bands));
+            end loop;
+         end loop;
+         for Step in 1 .. Merge_Taps / Rate_Bands - 1 loop
+            State.Delayed (Band, Step) := Merged ((Band + 1) * Band_Length - Step);
+         end loop;
+      end loop;
+      State.Mixed := State.Output;
+      State.Previous := Window.Shape;
+   end Synthesise_Bands;
 
    ---------------------
    -- Raw data blocks --
@@ -1324,7 +1582,7 @@ package body Audiolib.Internal.AAC is
          if Kind = Pair then
             Shared := Flag (Reader, Data);
             if Shared then
-               Read_Window (Reader, Data, Profile, Class, Item.Work (1).Window, Result);
+               Read_Window (Reader, Data, Profile, Class, Item.Config.Compact, Item.Work (1).Window, Result);
                if Result /= No_Problem then
                   return;
                end if;
@@ -1345,7 +1603,7 @@ package body Audiolib.Internal.AAC is
             end if;
          end if;
          for K in 1 .. (if Kind = Pair then 2 else 1) loop
-            Read_Stream (Reader, Data, Profile, Class, Shared, Item.Work (K), Result);
+            Read_Stream (Reader, Data, Profile, Class, Item.Config.Compact, Shared, Item.Work (K), Result);
             if Result /= No_Problem then
                return;
             end if;
@@ -1488,7 +1746,7 @@ package body Audiolib.Internal.AAC is
             Coupling.Shaped := Flag (Reader, Data);
             Signs := Flag (Reader, Data);
             Step := 0.125 * 2.0 ** Get (Reader, Data, 2);
-            Read_Stream (Reader, Data, Profile, Class, False, Item.Work (1), Result);
+            Read_Stream (Reader, Data, Profile, Class, Item.Config.Compact, False, Item.Work (1), Result);
             if Result /= No_Problem then
                return;
             end if;
@@ -1525,7 +1783,8 @@ package body Audiolib.Internal.AAC is
 
       procedure Shape (State : in out Channel_State) is
       begin
-         Shape_Noise (Class, State.Stream.Window, State.Stream.Shapings, State.Stream.Filters, State.Stream.Lines);
+         Shape_Noise (Class, Profile, State.Stream.Window, State.Stream.Shapings, State.Stream.Filters,
+                      State.Stream.Lines);
       end Shape;
 
       procedure Skip_Bytes (Count : Natural) is
@@ -1567,6 +1826,15 @@ package body Audiolib.Internal.AAC is
             Skip_Bytes (Count - 1);
          end if;
       end Skip_Fill_Element;
+
+      procedure Synthesise_Channel (State : in out Channel_State) is
+      begin
+         if Profile = Scalable_Rate then
+            Synthesise_Bands (Item.Long_Plan, Item.Short_Plan, State);
+         else
+            Synthesise (Item.Long_Plan, Item.Short_Plan, State);
+         end if;
+      end Synthesise_Channel;
 
       procedure Check_Program is
          Program : Configuration := Item.Config;
@@ -1634,12 +1902,12 @@ package body Audiolib.Internal.AAC is
       end loop;
       Couple_Lines (Shaped => True);
       for State of Item.States.all loop
-         Synthesise (Item.Long_Plan, Item.Short_Plan, State);
+         Synthesise_Channel (State);
       end loop;
       --  An independent coupling channel is mixed as samples. A dependent one needs its output only to predict from.
       for Coupling of Item.Couplings.all loop
          if Coupling.Present and then (Coupling.Independent or else Profile = Long_Term) then
-            Synthesise (Item.Long_Plan, Item.Short_Plan, Coupling.Channel);
+            Synthesise_Channel (Coupling.Channel);
          end if;
          if Coupling.Present and then Coupling.Independent then
             for Target of Coupling.Targets (1 .. Coupling.Count) loop

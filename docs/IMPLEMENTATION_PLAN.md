@@ -123,7 +123,7 @@ in `docs/SPECIFICATION.md` for owner review.
 | FLAC | Native streams (`fLaC`) and Ogg FLAC; every metadata block type parsed or skipped within limits; all subframe types, orders, partitions, wasted bits and stereo decorrelations; bit depths 4 to 32; CRC-8, CRC-16 and the STREAMINFO MD5 verified; seek table and bisection seeking |
 | Vorbis | Ogg Vorbis I; all codebook lookup types, floor 0 and floor 1, residue 0, 1 and 2, every mapping and mode; chained streams are reported, the first logical Vorbis stream is decoded; granule-exact seeking with pre-skip and end trimming |
 | Opus | SILK, CELT and hybrid packets of every configuration, code 0 to 3 framing, mono and stereo streams, decoded at 48 kHz; Ogg Opus with channel mapping families 0, 1 and 255 (multistream), pre-skip, output gain, end trimming and exact seeking with pre-roll |
-| AAC | The Low Complexity, Main and Long Term Prediction profiles with 1024-sample blocks, 7.35 to 48 kHz, channel configurations 1 to 7 and program configurations; ADTS files with exact length and seeking (M6) |
+| AAC | The Low Complexity, Main, Scalable Sampling Rate and Long Term Prediction profiles with blocks of 1024 or 960 samples, 7.35 to 96 kHz, channel configurations 1 to 7 and program configurations; ADTS files with exact length and seeking (M6) |
 | AC-3 | AC-3 and Enhanced AC-3 at 32, 44.1 and 48 kHz with every coding mode, dependent substreams; raw streams with exact length and seeking (M7) |
 | ALAC | Packets of 16, 20, 24 and 32 bits with 1 to 8 channels (M9) |
 | MPEG audio | MPEG-1 and MPEG-2 Layers I, II and III and MPEG-2.5 Layer III, 1 and 2 channels, every bit rate and free format; raw streams with exact length and seeking (M10) |

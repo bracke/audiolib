@@ -8,7 +8,7 @@
 | M3 Ogg and Vorbis | complete |
 | M4 Integration and release qualification | complete |
 | M5 Opus | complete |
-| M6 AAC: the LC, Main and LTP profiles | complete |
+| M6 AAC: the LC, Main, SSR and LTP profiles | complete |
 | M7 AC-3 and Enhanced AC-3 | complete |
 | M8 Opus in ISO BMFF | complete |
 | M9 ALAC | complete |
@@ -21,8 +21,6 @@
 - HE-AAC (spectral band replication, parametric stereo) is not supported: streams that announce it explicitly
   are refused; of streams that announce it compatibly, or not at all, only the AAC-LC part is decoded, with the
   warning `aac_band_replication`.
-- AAC above 48 kHz is refused (the source read as the specification has no tables for 64 to 96 kHz), and so are
-  960-sample frames and the SSR profile.
 - A decoder of AAC Main or LTP packets that starts in the middle of a stream is exact only after up to 300 or 128
   blocks. The readers of this crate decode them before a seek's target; a caller with its own container does the same.
 - AC-3 at halved sampling rates (Enhanced AC-3 `fscod2`, and the `bsid` 9 and 10 variants, which the

@@ -34,8 +34,7 @@ package body Audiolib.Decoders is
 
    --  The codec a known but unsupported identifier names, or Unknown_Codec.
    function Recognised (Identifier : String) return Codec_Id is
-     (if Identifier in "A_AAC/MPEG2/SSR" | "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/SSR" | "A_AAC/MPEG4/LC/SBR"
-      then AAC
+     (if Identifier in "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/LC/SBR" then AAC
       elsif Identifier in "A_MPEG/L1" | "A_MPEG/L2" | "A_MPEG/L3" | ".mp3" then MPEG_Audio
       elsif Identifier in "A_DTS" | "A_TRUEHD" | "A_WAVPACK4" | "A_TTA1"
                         | "A_QUICKTIME" | "A_REAL/14_4" | "A_REAL/28_8" | "A_REAL/COOK" | "A_REAL/SIPR"
@@ -278,7 +277,7 @@ package body Audiolib.Decoders is
          end;
          return;
       elsif Identifier in "mp4a" | "A_AAC" | "A_AAC/MPEG2/LC" | "A_AAC/MPEG4/LC" | "A_AAC/MPEG2/MAIN"
-                           | "A_AAC/MPEG4/MAIN" | "A_AAC/MPEG4/LTP"
+                           | "A_AAC/MPEG4/MAIN" | "A_AAC/MPEG4/LTP" | "A_AAC/MPEG2/SSR" | "A_AAC/MPEG4/SSR"
       then
          --  An AudioSpecificConfig (ISO/IEC 14496-3 section 1.6.2.1). The older Matroska identifiers name the
          --  profile and may leave it out.
@@ -298,6 +297,7 @@ package body Audiolib.Decoders is
                  (Internal.Codecs.AAC.Plain_Setup
                       ((if Identifier in "A_AAC/MPEG2/MAIN" | "A_AAC/MPEG4/MAIN" then Internal.AAC.Main
                         elsif Identifier = "A_AAC/MPEG4/LTP" then Internal.AAC.Long_Term
+                        elsif Identifier in "A_AAC/MPEG2/SSR" | "A_AAC/MPEG4/SSR" then Internal.AAC.Scalable_Rate
                         else Internal.AAC.Low_Complexity),
                        Sample_Rate, (if Channels = 8 then 7 else Channels)));
             else

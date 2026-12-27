@@ -41,9 +41,9 @@ package body Audiolib.Internal.MDCT is
       Item.N := N;
    end Prepare;
 
-   --  The forward complex DFT, sum over k of a (k) exp (-2 pi i n k / Q), in place: iterative radix 2 with
-   --  the input in bit-reversed order.
-   procedure FFT (Item : Plan; Re, Im : in out Real_Array) is
+   --  The forward complex DFT, sum over k of a (k) exp (-2 pi i n k / Q), in place, where Q is a power of two:
+   --  iterative radix 2 with the input in bit-reversed order.
+   procedure Radix_2 (Item : Plan; Re, Im : in out Real_Array) is
       Q    : constant Natural := Re'Length;
       J    : Natural := 0;
       Span : Natural := 1;
@@ -72,7 +72,7 @@ package body Audiolib.Internal.MDCT is
       end loop;
       while Span < Q loop
          declare
-            Stride : constant Positive := Q / (2 * Span);   --  root index step
+            Stride : constant Positive := Item.N / 4 / (2 * Span);   --  root index step
          begin
             for Start in 0 .. Q / (2 * Span) - 1 loop
                for K in 0 .. Span - 1 loop
@@ -94,6 +94,50 @@ package body Audiolib.Internal.MDCT is
          end;
          Span := 2 * Span;
       end loop;
+   end Radix_2;
+
+   --  The same for every supported size: Q = R * P, P a power of two, by R transforms of every R-th value.
+   procedure FFT (Item : Plan; Re, Im : in out Real_Array) is
+      Q : constant Positive := Re'Length;
+      R : constant Positive := (if Q mod 15 = 0 then 15 else 1);
+      P : constant Positive := Q / R;
+   begin
+      if R = 1 then
+         Radix_2 (Item, Re, Im);
+         return;
+      end if;
+      declare
+         Part_Re, Part_Im : array (0 .. R - 1) of Real_Array (0 .. P - 1);
+      begin
+         for J in 0 .. R - 1 loop
+            for M in 0 .. P - 1 loop
+               Part_Re (J) (M) := Re (Re'First + J + R * M);
+               Part_Im (J) (M) := Im (Im'First + J + R * M);
+            end loop;
+            Radix_2 (Item, Part_Re (J), Part_Im (J));
+         end loop;
+         for K in 0 .. Q - 1 loop
+            declare
+               Sum_Re : Long_Float := Part_Re (0) (K mod P);
+               Sum_Im : Long_Float := Part_Im (0) (K mod P);
+            begin
+               for J in 1 .. R - 1 loop
+                  declare
+                     Turn : constant Natural := J * K mod Q;
+                     --  The roots of the second half are those of the first, negated.
+                     Sign : constant Long_Float := (if Turn < Q / 2 then 1.0 else -1.0);
+                     W_Re : constant Long_Float := Sign * Item.Root_Re (Turn mod (Q / 2));
+                     W_Im : constant Long_Float := Sign * Item.Root_Im (Turn mod (Q / 2));
+                  begin
+                     Sum_Re := Sum_Re + W_Re * Part_Re (J) (K mod P) - W_Im * Part_Im (J) (K mod P);
+                     Sum_Im := Sum_Im + W_Re * Part_Im (J) (K mod P) + W_Im * Part_Re (J) (K mod P);
+                  end;
+               end loop;
+               Re (Re'First + K) := Sum_Re;
+               Im (Im'First + K) := Sum_Im;
+            end;
+         end loop;
+      end;
    end FFT;
 
    procedure Inverse (Item : Plan; Spectrum : Real_Array; Output : out Real_Array) is

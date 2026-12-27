@@ -6,8 +6,9 @@ package Audiolib.Internal.AAC_Tables
   with Preelaborate
 is
 
-   --  The sampling rates with their own bands: 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000 Hz.
-   type Rate_Class is range 0 .. 8;
+   --  The sampling rates with their own bands: 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000 Hz,
+   --  then 96000 (and 88200) and 64000 Hz.
+   type Rate_Class is range 0 .. 10;
 
    --  A spectral line, or the end of the last band.
    subtype Line_Offset is Natural range 0 .. 1_024;
@@ -20,8 +21,8 @@ is
    type Short_Band_Table is array (Rate_Class, Short_Band) of Line_Offset;
    type Count_Table is array (Rate_Class) of Positive;
 
-   Long_Count  : constant Count_Table := [49, 49, 51, 47, 47, 43, 43, 43, 40];
-   Short_Count : constant Count_Table := [14, 14, 14, 15, 15, 15, 15, 15, 15];
+   Long_Count  : constant Count_Table := [49, 49, 51, 47, 47, 43, 43, 43, 40, 41, 47];
+   Short_Count : constant Count_Table := [14, 14, 14, 15, 15, 15, 15, 15, 15, 12, 12];
 
    Long_Bands : constant Long_Band_Table :=
      [[0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 80, 88, 96, 108, 120, 132, 144, 160, 176, 196, 216,
@@ -50,7 +51,13 @@ is
        1024, 1024, 1024, 1024, 1024, 1024],
       [0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 132, 144, 156, 172, 188, 204, 220, 236, 252, 268, 288, 308, 328,
        348, 372, 396, 420, 448, 476, 508, 544, 580, 620, 664, 712, 764, 820, 880, 944, 1024, 1024, 1024, 1024, 1024,
-       1024, 1024, 1024, 1024, 1024, 1024, 1024]];
+       1024, 1024, 1024, 1024, 1024, 1024, 1024],
+      [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 64, 72, 80, 88, 96, 108, 120, 132, 144, 156, 172,
+       188, 212, 240, 276, 320, 384, 448, 512, 576, 640, 704, 768, 832, 896, 960, 1024, 1024, 1024, 1024, 1024, 1024,
+       1024, 1024, 1024, 1024, 1024],
+      [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 64, 72, 80, 88, 100, 112, 124, 140, 156, 172, 192,
+       216, 240, 268, 304, 344, 384, 424, 464, 504, 544, 584, 624, 664, 704, 744, 784, 824, 864, 904, 944, 984, 1024,
+       1024, 1024, 1024, 1024]];
 
    Short_Bands : constant Short_Band_Table :=
      [[0, 4, 8, 12, 16, 20, 28, 36, 44, 56, 68, 80, 96, 112, 128, 128],
@@ -61,11 +68,16 @@ is
       [0, 4, 8, 12, 16, 20, 24, 28, 32, 40, 48, 60, 72, 88, 108, 128],
       [0, 4, 8, 12, 16, 20, 24, 28, 32, 40, 48, 60, 72, 88, 108, 128],
       [0, 4, 8, 12, 16, 20, 24, 28, 32, 40, 48, 60, 72, 88, 108, 128],
-      [0, 4, 8, 12, 16, 20, 24, 28, 36, 44, 52, 60, 72, 88, 108, 128]];
+      [0, 4, 8, 12, 16, 20, 24, 28, 36, 44, 52, 60, 72, 88, 108, 128],
+      [0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 92, 128, 128, 128, 128],
+      [0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 92, 128, 128, 128, 128]];
 
    --  The bands that temporal noise shaping may reach.
-   TNS_Long_Limit  : constant Count_Table := [40, 42, 51, 46, 46, 42, 42, 42, 39];
-   TNS_Short_Limit : constant Count_Table := [14, 14, 14, 14, 14, 14, 14, 14, 14];
+   TNS_Long_Limit  : constant Count_Table := [40, 42, 51, 46, 46, 42, 42, 42, 39, 31, 34];
+   --  The same in the Scalable Sampling Rate profile, for long and short windows.
+   Rate_Long_Limit  : constant Count_Table := [26, 26, 26, 29, 29, 23, 23, 23, 19, 28, 27];
+   Rate_Short_Limit : constant Count_Table := [6, 6, 6, 7, 7, 8, 8, 8, 7, 7, 7];
+   TNS_Short_Limit : constant Count_Table := [14, 14, 14, 14, 14, 14, 14, 14, 14, 9, 10];
 
    --  A canonical code: Counts (L) codewords of length L; their symbols in codeword order.
    subtype Code_Length is Positive range 1 .. 19;

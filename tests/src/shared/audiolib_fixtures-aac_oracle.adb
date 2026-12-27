@@ -55,4 +55,14 @@ package body Audiolib_Fixtures.AAC_Oracle is
       return B.To_Array;
    end Signal_WAV;
 
+   function Compact_Cases return Compact_Array is
+     ([(new String'("al960_sbr_ps_01"), 1, 50, 12,
+        new String'("758b648a8387d185e66b6b121c4d12d44c2a0e804b78d47340147ed44b676db9")),
+       (new String'("al960_sbr_e_48_1"), 1, 1, 8,
+        new String'("08604f5605b1e22ec5f37c263e4cd6240ba46891e467de1aec9ba361e4d13d5d")),
+       (new String'("al960_sbr_i_32_2"), 2, 1, 8,
+        new String'("ecfe04206a5822949e733813e2f7ae120d436f655fd8d5cefe6f377d4ea99d10")),
+       (new String'("al960_sbr_s_44_2"), 2, 8, 8,
+        new String'("02892c71a2c88fc2712486059175f24d9cd64610fd58c8534bd0acf6db4771c9"))]);
+
 end Audiolib_Fixtures.AAC_Oracle;

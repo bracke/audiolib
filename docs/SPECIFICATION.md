@@ -225,6 +225,9 @@ stays normative; this file records how its open points were read.
   area has several, whose positions are then `Unassigned`.
 - **Noise substitution** uses random numbers derived from the block's own bytes, so a seek gives exactly the
   samples of a linear decode.
+- **Blocks of 960 samples**: the bands are those of 1024 lines cut off at line 960, and those of a short window at line
+  120; the windows are the same functions at these lengths. The transform of size 1920 and 240 needs a Fourier
+  transform of 480 or 60 points, made of 15 transforms of a power of two.
 - **Prediction in the Main profile**: one second-order backward-adaptive lattice predictor for each of the first lines,
   in single precision with the rounding the standard gives, reset by groups and by short blocks. It runs on every long
   block, whether the block uses it or not.
@@ -234,8 +237,14 @@ stays normative; this file records how its open points were read.
   independent, as samples. One that the program configuration does not declare is damage.
 - **Seeking**: LTP is exact after at most 128 blocks on the conformance streams and Main after at most 300, when the
   stream has reset every group of predictors. ADTS and WAVE seeks decode 128 and 360 blocks before the target.
-- **Unsupported, not approximated**: gain
-  control (the SSR profile), 960-sample frames, rates above 48 kHz. HE-AAC signalled explicitly (object types 5 and 29) is refused;
+- **SSR**: the source read for AAC-LC leaves this profile out. The filterbank (a transform for each of four bands, the odd
+  ones with their lines in descending order, merged by a filter of 96 taps), the layout of the gain control data and the
+  limits of noise shaping were read in FAAD2, whose gain curve is a stub. How a curve follows from its data (changes of
+  eight samples, geometric; levels counted back from the end of the window; the curve of the block before scaled by the
+  first level of this one) was worked out so that the aliasing of neighbouring blocks cancels and the curve has no steps,
+  and the reference waveforms of ISO/IEC 14496-26 confirm it to the last bit for short windows. Where short windows
+  follow a long one without its short slope, only the first of them meets the block before, as in those waveforms.
+- **Unsupported, not approximated**: HE-AAC signalled explicitly (object types 5 and 29) is refused;
   signalled compatibly, or found as fill data, its AAC-LC part is decoded with one warning.
 - **ADTS**: opening reads every frame header, so the length is exact. Checksums are not checked. A damaged block
   gives silence of its length, and so do the blocks behind it in its frame, whose places are not known. A block

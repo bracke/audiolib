@@ -8,8 +8,8 @@ is
    --  Common types of the audio library: bytes, counts, status codes, containers and codecs.
    --  @description
    --  audiolib reads, inspects, decodes and seeks audio: uncompressed PCM (WAV and packets), FLAC, Vorbis, Opus,
-   --  AAC (LC, Main and LTP), AC-3, Enhanced AC-3, ALAC and MPEG audio (MP3). It is read-only, native Ada and binds
-   --  no foreign codec. Every operation reports a Status_Code; a failure carries bounded diagnostics
+   --  AAC (LC, Main, SSR and LTP), AC-3, Enhanced AC-3, ALAC and MPEG audio (MP3). It is read-only, native Ada and
+   --  binds no foreign codec. Every operation reports a Status_Code; a failure carries bounded diagnostics
    --  (Audiolib.Diagnostics). Damaged input never raises an exception: an exception is a programming error and is
    --  never turned into apparent success.
 
