@@ -151,11 +151,11 @@ package body Audiolib.Testing.Test_AAC is
 
    --  A program configuration element without its identifier, for 44.1 kHz; the lists are cpe flag and tag.
    function Program (Front, Side, Back, Low_Count : Natural; Elements : String; Coupled : Natural := 0;
-                     Prefix_Bits : Natural := 0) return String
+                     Prefix_Bits : Natural := 0; Couplings : String := "") return String
    is
       Fixed : constant String :=
         "0000" & "01" & "0100" & F.Bits (Front, 4) & F.Bits (Side, 4) & F.Bits (Back, 4) & F.Bits (Low_Count, 2)
-        & "000" & F.Bits (Coupled, 4) & "000" & Elements;
+        & "000" & F.Bits (Coupled, 4) & "000" & Elements & Couplings;
       Pad   : constant Natural := (-(Prefix_Bits + Fixed'Length)) mod 8;
    begin
       return Fixed & [1 .. Pad => '0'] & "00000000";
@@ -243,8 +243,9 @@ package body Audiolib.Testing.Test_AAC is
       Expect (ASC (4, 0, Tail => "000" & Program (0, 0, 0, 0, "", Prefix_Bits => 16)), Malformed,
               DG.Aac_Bad_Configuration, "a program without channels");
       Expect (ASC (4, 0), Malformed, DG.Aac_Bad_Configuration, "a missing program");
-      Expect (ASC (4, 0, Tail => "000" & Program (1, 0, 0, 0, "00000", Coupled => 1, Prefix_Bits => 16) & "00000"),
-              Unsupported_Feature, DG.Aac_Unsupported, "a program with a coupling channel");
+      Layout (ASC (4, 0, Tail => "000" & Program (1, 0, 0, 0, "00000", Coupled => 1, Prefix_Bits => 16,
+                                                  Couplings => "00000")),
+              [Mono, others => Unassigned], 1, "a program with a coupling channel");
       --  An explicit rate.
       declare
          Dec : Audiolib.Decoders.Decoder;
@@ -256,8 +257,12 @@ package body Audiolib.Testing.Test_AAC is
               "an explicit rate of 0");
       Expect (ASC (13, 2), Malformed, DG.Aac_Bad_Configuration, "a reserved rate index");
       --  Other profiles and variants.
-      for Object_Type of Positive_Array'[1, 3, 4, 5, 6, 17, 23, 29] loop
+      for Object_Type of Positive_Array'[3, 5, 6, 17, 23, 29] loop
          Expect (ASC (4, 2, Object_Type), Unsupported_Feature, DG.Aac_Unsupported,
+                 "audio object type" & Object_Type'Image);
+      end loop;
+      for Object_Type of Positive_Array'[1, 4] loop
+         Layout (ASC (4, 2, Object_Type), [Front_Left, Front_Right, others => Unassigned], 2,
                  "audio object type" & Object_Type'Image);
       end loop;
       Expect (F.From_Bits ("11111" & "001010" & "0100" & "0010" & "000"), Unsupported_Feature, DG.Aac_Unsupported,
@@ -290,8 +295,18 @@ package body Audiolib.Testing.Test_AAC is
                    "the description of A_AAC/MPEG4/LC with" & Channels'Image & " channels");
          end;
       end loop;
-      for Id of String_Array'[new String'("A_AAC/MPEG2/MAIN"), new String'("A_AAC/MPEG2/SSR"),
-                              new String'("A_AAC/MPEG4/LTP"), new String'("A_AAC/MPEG4/LC/SBR")]
+      for Id of String_Array'[new String'("A_AAC/MPEG2/MAIN"), new String'("A_AAC/MPEG4/MAIN"),
+                              new String'("A_AAC/MPEG4/LTP")]
+      loop
+         declare
+            Dec : Audiolib.Decoders.Decoder;
+         begin
+            Setup (Dec, No_Bytes, S, Diags, Id.all, 44_100, 2);
+            Check (S = Ok and then Dec.Description.Channels = 2, Id.all & " without a configuration");
+         end;
+      end loop;
+      for Id of String_Array'[new String'("A_AAC/MPEG2/SSR"), new String'("A_AAC/MPEG4/SSR"),
+                              new String'("A_AAC/MPEG4/LC/SBR")]
       loop
          declare
             Dec : Audiolib.Decoders.Decoder;
@@ -341,7 +356,11 @@ package body Audiolib.Testing.Test_AAC is
             Stream  : constant String := File (File'First .. File'First + 6);
             Number  : constant String := File (File'First + 2 .. File'First + 3);
             --  These references keep the encoder's delay of two blocks.
-            Skip    : constant Natural := (if Number in "14" | "16" then 0 else 2 * Block);
+            Skip    : constant Natural :=
+              (if File (File'First + 1) /= 'l' or else Number in "14" | "16" then 0 else 2 * Block);
+            --  The predictors of the Main profile round to single precision, where decoders differ (FFmpeg's from
+            --  ISO's by as much): for those the limits of ISO/IEC 14496-26 hold.
+            Main    : constant Boolean := File (File'First + 1) = 'm';
             Got     : Channel_Floats;
             Status  : Status_Code;
             Diags   : DG.Diagnostic_List;
@@ -350,6 +369,7 @@ package body Audiolib.Testing.Test_AAC is
             procedure Compare (Reference : String; First_Channel : Positive) is
                Want  : Channel_Floats;
                Worst : Long_Float := 0.0;
+               Power : Long_Float := 0.0;
                R     : Audiolib.Readers.Reader;
                B     : Audiolib.Buffers.Buffer;
                S     : Status_Code;
@@ -373,32 +393,39 @@ package body Audiolib.Testing.Test_AAC is
                   for C in 1 .. R.Description.Channels loop
                      for N in 0 .. Count (Want (C)) - 1 loop
                         Worst := Long_Float'Max (Worst, abs (Want (C) (N) - Got (First_Channel + C - 1) (N + Skip)));
+                        Power := Power + (Want (C) (N) - Got (First_Channel + C - 1) (N + Skip)) ** 2;
                      end loop;
                   end loop;
-                  Check (Worst <= Conformance_Tolerance, Reference & " differs by" & Image (Worst));
+                  Check (Worst <= (if Main then 2.0 ** (-14) else Conformance_Tolerance),
+                         Reference & " differs by" & Image (Worst));
+                  Power := Power / Long_Float (R.Description.Channels * Count (Want (1)));
+                  Check (Power < 2.0 ** (-30) / 12.0, Reference & " has a mean square error of" & Image (Power));
                   Compared := Compared + 1;
                end if;
             end Compare;
          begin
-            if Ada.Directories.Extension (File) = "mp4" and then Number not in "07" | "18" then
+            if Ada.Directories.Extension (File) = "mp4" and then Stream (1 .. 4) /= "al18" then
                Decode_Packets (F.Packets_Of_MP4 (Load (Directory & "/" & File)), Got, Channels, Status, Diags);
                Check_Status (Status, Ok, File & " decodes");
                for Reference of X.AAC_Files loop
                   if Reference.Name (1 .. 7) = Stream and then Ada.Directories.Extension (Reference.Name.all) = "wav"
                   then
-                     --  NAME_f02.wav is the third channel; NAME.wav holds all.
+                     --  NAME_f02.wav is the third channel, NAME_b00.wav the fourth and NAME_l00.wav the sixth;
+                     --  NAME.wav holds all.
                      Compare (Reference.Name.all,
                               (if Reference.Name'Length = 15
-                               then Character'Pos (Reference.Name (11)) - Character'Pos ('0') + 1 else 1));
+                               then Character'Pos (Reference.Name (11)) - Character'Pos ('0')
+                                    + (case Reference.Name (9) is when 'f' => 1, when 'b' => 4, when others => 6)
+                               else 1));
                   end if;
                end loop;
             end if;
          end;
       end loop;
-      Check (Compared = 28, "every reference was compared:" & Compared'Image);
+      Check (Compared = 58, "every reference was compared:" & Compared'Image);
    end Conformance;
 
-   procedure Noise_And_Coupling (T : in out AUnit.Test_Cases.Test_Case'Class) is
+   procedure Noise (T : in out AUnit.Test_Cases.Test_Case'Class) is
       pragma Unreferenced (T);
       use Ada.Numerics.Long_Elementary_Functions;
       Directory : constant String := Conformance_Directory;
@@ -431,15 +458,7 @@ package body Audiolib.Testing.Test_AAC is
       Check (N > 100_000 and then Channels = 1, "al18_44 is long enough:" & N'Image);
       Check (abs (10.0 * Log (Ours / Reference, 10.0)) < 0.2,
              "the noise level of al18_44 is off by" & Image (10.0 * Log (Ours / Reference, 10.0)) & " dB");
-      --  Coupling channels are refused, not ignored: without them the mix would be wrong.
-      declare
-         None : Channel_Floats;
-      begin
-         Decode_Packets (F.Packets_Of_MP4 (Load (Directory & "/al07_44.mp4")), None, Channels, Status, Diags);
-         Check_Status (Status, Unsupported_Feature, "al07_44 uses coupling channels");
-         Check_Diagnostic (Diags, DG.Aac_Unsupported, "al07_44");
-      end;
-   end Noise_And_Coupling;
+   end Noise;
 
    ---------------------------------------------------------------------------------------------------------------
    --  M6-03
@@ -575,8 +594,8 @@ package body Audiolib.Testing.Test_AAC is
          R.Open_Memory (F.ADTS_Frame (List, 1, 1, 4, 0), S);
          Check_Status (S, Malformed, "no layout anywhere");
          Check_Diagnostic (R.Diagnostics, DG.Aac_Bad_Configuration, "no layout anywhere");
-         R.Open_Memory (F.ADTS_Frame (List, 1, 1, 4, 2, Profile => 0), S);
-         Check_Status (S, Unsupported_Feature, "the Main profile");
+         R.Open_Memory (F.ADTS_Frame (List, 1, 1, 4, 2, Profile => 2), S);
+         Check_Status (S, Unsupported_Feature, "the SSR profile");
          R.Open_Memory (F.ADTS_Frame (List, 1, 1, 0, 2), S);
          Check_Status (S, Unsupported_Feature, "96 kHz");
          declare
@@ -648,6 +667,11 @@ package body Audiolib.Testing.Test_AAC is
       --  Noise substitution: the random samples depend on the block, not on how it was reached.
       Noisy.Set_Length (81);
       One (F.ADTS_Stream (Noisy, 1, 4, 1), 1, "noise substitution");
+      --  Prediction from earlier blocks: these settle before the target.
+      Noisy := F.Packets_Of_MP4 (Load (Conformance_Directory & "/ap02_48.mp4"));
+      One (F.ADTS_Stream (Noisy, 1, 3, 2, Profile => 3), 2, "long term prediction");
+      Noisy := F.Packets_Of_MP4 (Load (Conformance_Directory & "/am02_44.mp4"));
+      One (F.ADTS_Stream (Noisy, 1, 4, 2, Profile => 0), 2, "the Main profile");
       --  More frames than the index holds: silence, with one marked block.
       declare
          Long   : F.Packet_Vectors.Vector;
@@ -723,13 +747,14 @@ package body Audiolib.Testing.Test_AAC is
       pragma Unreferenced (T);
 
       procedure Expect (Bits : String; Channels : Positive; Want : Status_Code; What : String;
-                        Code : DG.Diagnostic_Code := DG.Aac_Bad_Block) is
+                        Code : DG.Diagnostic_Code := DG.Aac_Bad_Block; Object_Type : Positive := 2;
+                        Tail : String := "000") is
          Dec   : Audiolib.Decoders.Decoder;
          B     : Audiolib.Buffers.Buffer;
          S     : Status_Code;
          Diags : DG.Diagnostic_List;
       begin
-         Setup (Dec, ASC (4, Channels), S, Diags);
+         Setup (Dec, ASC (4, (if Tail = "000" then Channels else 0), Object_Type, Tail), S, Diags);
          Check_Status (S, Ok, What & ": the configuration");
          Dec.Decode (F.From_Bits (Bits), B, S);
          Check_Status (S, Want, What);
@@ -763,8 +788,45 @@ package body Audiolib.Testing.Test_AAC is
               "prediction", DG.Aac_Unsupported);
       Expect (Single (0, Long_Window & "000000" & "0" & "0" & "0" & "1") & End_Bits, 1, Unsupported_Feature,
               "gain control", DG.Aac_Unsupported);
-      Expect ("010" & "0000" & Silent & End_Bits, 1, Unsupported_Feature, "a coupling channel element",
-              DG.Aac_Unsupported);
+      --  Main profile prediction with a reset of group 1, and of the groups that do not exist; long term prediction.
+      Expect (Single (0, "01100100" & "0" & "00" & "0" & "000001" & "1" & "1" & "00001" & "1" & "0000" & "00001"
+                         & "000") & End_Bits, 1, Ok, "prediction in the Main profile", Object_Type => 1);
+      for Group of Positive_Array'[31, 32] loop
+         Expect (Single (0, "01100100" & "0" & "00" & "0" & "000001" & "1" & "1" & F.Bits (Group mod 32, 5) & "1"
+                            & "0000" & "00001" & "000") & End_Bits, 1, Malformed, "a reserved predictor reset group",
+                 Object_Type => 1);
+      end loop;
+      Expect (Single (0, "01100100" & "0" & "00" & "0" & "000001" & "1" & "1" & "11111111111" & "111" & "1" & "0000"
+                         & "00001" & "000") & End_Bits, 1, Ok, "long term prediction", Object_Type => 4);
+      --  A noise shaping filter of order 13 over no band.
+      for Object_Type in 1 .. 2 loop
+         Expect (Single (0, Long_Window & "000000" & "0" & "0" & "1" & "01" & "0" & "000000" & "01101" & "0" & "0"
+                            & [1 .. 39 => '0'] & "0") & End_Bits, 1, (if Object_Type = 1 then Ok else Malformed),
+                 "a filter of order 13", Object_Type => Object_Type);
+      end loop;
+      --  Coupling channels: only the ones of the program, to elements it has.
+      Expect ("010" & "0000" & Silent & End_Bits, 1, Malformed, "a coupling channel the layout has not");
+      declare
+         With_One : constant String :=
+           "000" & Program (1, 0, 0, 0, "00000", Coupled => 1, Prefix_Bits => 11, Couplings => "00011");
+         --  Tag 3, dependent or independent, one target: single element 0 or 1.
+         function Coupling (Independent, Target : String; Channel : String := Silent) return String is
+           ("010" & "0011" & Independent & "000" & "0" & "000" & Target & "0" & "0" & "00" & Channel);
+      begin
+         for Independent of String_Array'[new String'("0"), new String'("1")] loop
+            Expect (Coupling (Independent.all, "0") & Single (0) & End_Bits, 1, Ok, "a coupling channel",
+                    Tail => With_One);
+            Expect (Coupling (Independent.all, "1") & Single (0) & End_Bits, 1, Malformed,
+                    "a coupling channel for an element that is not there", Tail => With_One);
+         end loop;
+         Expect (Single (0) & Coupling ("0", "0") & Coupling ("0", "0") & End_Bits, 1, Malformed,
+                 "a coupling channel twice", Tail => With_One);
+         Expect (Single (0) & "010" & "0100" & End_Bits, 1, Malformed, "a coupling channel of another tag",
+                 Tail => With_One);
+         --  Two targets need a gain: common, 60 steps of a factor of two down pass, 61 do not fit a code.
+         Expect (Single (0) & "010" & "0011" & "1" & "001" & "00000" & "00000" & "0" & "0" & "00" & Silent & "0"
+                 & End_Bits, 1, Ok, "two gain lists", Tail => With_One);
+      end;
       Expect (Single (0, "01100100" & "0" & "10" & "0" & "0000" & "1111111" & "1" & F.Bits (0, 19))
               & End_Bits, 1, Malformed,
               "pulses with short windows");
@@ -806,8 +868,9 @@ package body Audiolib.Testing.Test_AAC is
       Check (S = End_Of_Stream and then Count (Got (1)) = Count (Want (1)), "four blocks per frame: the length stays");
       Check ((for all N in 12 * Block .. 16 * Block - 1 => Got (1) (N) = 0.0), "silence to the end of the frame");
       Check ((for all N in 17 * Block .. Count (Want (1)) - 1 => Got (1) (N) = Want (1) (N)), "then the samples");
-      --  A block that needs an unsupported tool stops the reader, and it stays stopped.
-      Blocks.Replace_Element (Bad, F.From_Bits ("010" & "0000" & Silent & End_Bits));
+      --  A block that needs an unsupported tool (gain control) stops the reader, and it stays stopped.
+      Blocks.Replace_Element
+        (Bad, F.From_Bits ("001" & "0000" & "0" & Long_Window & "000000" & "0" & "0" & "0" & "1" & End_Bits));
       declare
          R : Audiolib.Readers.Reader;
          B : Audiolib.Buffers.Buffer;
@@ -815,8 +878,8 @@ package body Audiolib.Testing.Test_AAC is
          Got := [others => Float_Vectors.Empty_Vector];
          R.Open_Memory (F.ADTS_Stream (Blocks, 0, 4, 2), S);
          Drain (R, Got, S, Diags);
-         Check (S = Unsupported_Feature and then Count (Got (1)) = Bad * Block, "a coupling channel stops the reader");
-         Check_Diagnostic (R.Diagnostics, DG.Aac_Unsupported, "a coupling channel");
+         Check (S = Unsupported_Feature and then Count (Got (1)) = Bad * Block, "gain control stops the reader");
+         Check_Diagnostic (R.Diagnostics, DG.Aac_Unsupported, "gain control");
          R.Read (B, 10, S);
          Check_Status (S, Unsupported_Feature, "it stays stopped");
          R.Seek (0, S);
@@ -960,6 +1023,34 @@ package body Audiolib.Testing.Test_AAC is
             end if;
          end;
       end loop;
+      --  Prediction and coupling channels.
+      for Name of String_Array'[new String'("am05_16"), new String'("al07_44"), new String'("am02_44"),
+                                new String'("ap02_48")]
+      loop
+         declare
+            Packets : constant F.Packet_Vectors.Vector :=
+              F.Packets_Of_MP4 (Load (Conformance_Directory & "/" & Name.all & ".mp4"));
+            Dec     : Audiolib.Decoders.Decoder;
+            B       : Audiolib.Buffers.Buffer;
+            S       : Status_Code;
+            Diags   : DG.Diagnostic_List;
+         begin
+            Setup (Dec, Packets (0), S, Diags);
+            Check_Status (S, Ok, Name.all & " configures");
+            for Run in 1 .. 1_000 loop
+               declare
+                  Packet : Byte_Array := Packets (1 + Next (Natural (Packets.Length) - 1));
+               begin
+                  Damage_Bytes (Packet, 1 + Next (3));
+                  Dec.Decode (Packet, B, S);
+                  Check (S in Ok | Malformed | Truncated | Unsupported_Feature,
+                         Name.all & ", a mutated packet: " & S'Image);
+                  Check (S /= Ok or else (for all N in 0 .. B.Frames - 1 => B.Float_Sample (1, N)'Valid),
+                         "finite samples");
+               end;
+            end loop;
+         end;
+      end loop;
       Check (Decoded > 100 and then Refused > 100, "both outcomes occur:" & Decoded'Image & Refused'Image);
    end Mutations;
 
@@ -968,7 +1059,7 @@ package body Audiolib.Testing.Test_AAC is
    begin
       Register_Routine (T, Configurations'Access, "M6-01 AAC configurations: rates, layouts, profiles, variants");
       Register_Routine (T, Conformance'Access, "M6-02 ISO/IEC 14496-26 streams equal the reference waveforms");
-      Register_Routine (T, Noise_And_Coupling'Access, "M6-02 noise substitution has the reference level");
+      Register_Routine (T, Noise'Access, "M6-02 noise substitution has the reference level");
       Register_Routine (T, Oracle_Cases'Access, "M6-03 ADTS streams equal the oracle, mono to 7.1");
       Register_Routine (T, Framing'Access, "M6-03 ADTS framing: blocks per frame, checksums, tags, lost sync");
       Register_Routine (T, Seeks'Access, "M6-04 ADTS seeks give exactly the samples of the linear decode");

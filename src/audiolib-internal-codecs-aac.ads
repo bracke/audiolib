@@ -1,4 +1,4 @@
---  The AAC-LC packet decoder: configured from an AudioSpecificConfig, it decodes raw data blocks (the packets of
+--  The AAC packet decoder: configured from an AudioSpecificConfig, it decodes raw data blocks (the packets of
 --  ISO BMFF, QuickTime and Matroska) to 1024 float samples each. The encoder's delay is the container's: the
 --  decoder returns every decoded sample.
 
@@ -60,9 +60,10 @@ package Audiolib.Internal.Codecs.AAC is
    --  Tell that the upper part of the spectrum of an HE-AAC stream is missing.
    procedure Report_Band_Replication (Diags : in out Diagnostics.Diagnostic_List);
 
-   --  An AudioSpecificConfig of a sample rate and a channel configuration (1 .. 7), for containers that give only
-   --  those.
-   function Plain_Setup (Sample_Rate : Positive; Channel_Configuration : Positive) return Byte_Array
+   --  An AudioSpecificConfig of a profile, a sample rate and a channel configuration (1 .. 7), for containers that give
+   --  only those.
+   function Plain_Setup (Profile : Internal.AAC.Profile_Kind; Sample_Rate : Positive; Channel_Configuration : Positive)
+                         return Byte_Array
      with Pre => Sample_Rate < 2 ** 24 and then Channel_Configuration <= 7;
 
 private

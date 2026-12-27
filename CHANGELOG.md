@@ -28,6 +28,9 @@
   files with exact length and seeking; packet-level AAC from `mp4a` and `A_AAC`; ISO/IEC 14496-26 streams (fetched
   by `fetch_vectors`) against the reference waveforms; the offline AAC oracle (`make_aac_oracle`, 4 committed
   cases); AAC fuzzing. `Audiolib.ADTS` and the diagnostics `aac_*` and `adts_*` are new enumeration values.
+- AAC: the Main and Long Term Prediction profiles and coupling channels (M6 extended), in ADTS, WAVE and packets, against
+  the ISO/IEC 14496-26 streams of these profiles. A seek decodes 128 (LTP) or 360 (Main) blocks before its target, so
+  that it stays exact.
 - M7: AC-3 and Enhanced AC-3 (ETSI TS 102 366): every coding mode and tool except enhanced coupling and halved
   sampling rates, dependent substreams, raw streams with exact length and seeking; packets of `ac-3`, `ec-3`,
   `A_AC3` and `A_EAC3`; published streams (fetched by `fetch_vectors`); the offline oracle of random frames

@@ -4,8 +4,9 @@ with Audiolib.Descriptions;
 with Audiolib.Internal.AAC_Tables;
 with Audiolib.Internal.MDCT;
 
---  MPEG-4 AAC, Low Complexity profile, with 1024-line frames (ISO/IEC 14496-3 subpart 4): the configuration, the
---  ADTS frame header and the decoding of raw data blocks. docs/STANDARDS.md says what it was written from.
+--  MPEG-4 AAC, the Low Complexity, Main and Long Term Prediction profiles, with 1024-line frames
+--  (ISO/IEC 14496-3 subpart 4): the configuration, the ADTS frame header and the decoding of raw data blocks.
+--  docs/STANDARDS.md says what it was written from.
 package Audiolib.Internal.AAC is
 
    use type Byte_Offset;
@@ -38,18 +39,27 @@ package Audiolib.Internal.AAC is
      (No_Problem, Truncated, Reserved_Value, Bad_Bands, Bad_Section, Bad_Scale_Factor, Bad_Spectrum, Bad_Pulse,
       Bad_Shaping, Unexpected_Element, Missing_Element, No_Channels,
       Other_Profile, High_Efficiency, Short_Frames, Unsupported_Rate, Unsupported_Layout, Prediction, Gain_Control,
-      Coupling, Layout_Change);
+      Layout_Change);
 
    subtype Unsupported_Problem is Problem range Other_Profile .. Layout_Change;
 
    --  A sentence for a problem.
    function Image (Item : Problem) return String;
 
+   --  The object types that are decoded: they differ in how they predict spectral lines.
+   type Profile_Kind is (Main, Low_Complexity, Long_Term);
+
+   --  The coupling channels a layout can have, and their tags.
+   Max_Couplings : constant := 15;
+   type Tag_List is array (1 .. Max_Couplings) of Natural range 0 .. 15;
+
    --  A stream configuration.
    --  @field Layout_Known Whether Elements and Channels are set; an ADTS stream may leave them to its first block.
    --  @field By_Tag Whether elements are matched by tag.
+   --  @field Couplings The coupling channels, which are mixed into the others; Coupling_Tags are their tags.
    --  @field Band_Replication Whether the configuration announces spectral band replication on top of AAC-LC.
    type Configuration is record
+      Profile          : Profile_Kind := Low_Complexity;
       Sample_Rate      : Natural := 0;
       Class            : AAC_Tables.Rate_Class := 0;
       Channels         : Natural range 0 .. Max_Element_Channels := 0;
@@ -58,6 +68,8 @@ package Audiolib.Internal.AAC is
       Count            : Natural range 0 .. Max_Elements := 0;
       Elements         : Element_List;
       Positions        : Descriptions.Position_Array := [others => Descriptions.Unassigned];
+      Couplings        : Natural range 0 .. Max_Couplings := 0;
+      Coupling_Tags    : Tag_List := [others => 0];
       Band_Replication : Boolean := False;
    end record;
 
@@ -86,6 +98,12 @@ package Audiolib.Internal.AAC is
       Blocks                : Positive range 1 .. 4 := 1;
    end record;
 
+   --  How many blocks before the one wanted a decoder starts at after a seek. Blocks of the Low Complexity profile
+   --  overlap the next one. The predictors of the others remember more: long term prediction settled within 64 blocks
+   --  on the conformance streams; those of the Main profile settle when the stream resets them, all within 300 blocks.
+   function History (Profile : Profile_Kind) return Positive is
+     (case Profile is when Low_Complexity => 1, when Long_Term => 128, when Main => 360);
+
    --  The bytes of the part of an ADTS header that Parse_ADTS reads, and the longest frame.
    ADTS_Header_Bytes : constant := 7;
    Max_ADTS_Frame    : constant := 8_191;
@@ -104,8 +122,8 @@ package Audiolib.Internal.AAC is
    --  The state of one stream.
    type Decoder is new Ada.Finalization.Limited_Controlled with private;
 
-   --  The memory a decoder of this many channels holds.
-   function Memory (Channels : Positive) return Byte_Count;
+   --  The memory a decoder of this configuration holds.
+   function Memory (Config : Configuration) return Byte_Count;
 
    --  Allocate and clear the state. May raise Storage_Error.
    procedure Initialize_For (Item : in out Decoder; Config : Configuration)
@@ -150,21 +168,40 @@ private
    subtype Band_Index is Natural range 0 .. 50;
    type Group_Lengths is array (Window_Index) of Natural range 0 .. 8;
 
-   --  The window information of an individual channel stream.
+   --  Long term prediction reaches the first 40 bands.
+   Max_Long_Term_Bands : constant := 40;
+   type Band_Flags is array (Band_Index) of Boolean;
+
+   --  Long term prediction of a channel: the distance back in samples, the gain and the bands it applies to.
+   type Long_Term_Info is record
+      Present : Boolean := False;
+      Lag     : Natural range 0 .. 2_047 := 0;
+      Gain    : Natural range 0 .. 7 := 0;
+      Used    : Band_Flags := [others => False];
+   end record;
+
+   --  The window information of an individual channel stream. Predicted and Reset_Group belong to the Main profile;
+   --  group 0 is none.
    type Window_Info is record
-      Sequence  : Window_Sequence := Only_Long;
-      Shape     : Window_Shape := Sine;
-      Bands     : Natural range 0 .. 51 := 0;   --  coded bands (max_sfb)
-      Total     : Natural range 0 .. 51 := 0;   --  bands of the sampling rate
-      Groups    : Natural range 0 .. 8 := 1;
-      Lengths   : Group_Lengths := [1, others => 0];
+      Sequence    : Window_Sequence := Only_Long;
+      Shape       : Window_Shape := Sine;
+      Bands       : Natural range 0 .. 51 := 0;   --  coded bands (max_sfb)
+      Total       : Natural range 0 .. 51 := 0;   --  bands of the sampling rate
+      Groups      : Natural range 0 .. 8 := 1;
+      Lengths     : Group_Lengths := [1, others => 0];
+      Predicted   : Band_Flags := [others => False];
+      Reset_Group : Natural range 0 .. 30 := 0;
+      Prediction  : Boolean := False;
+      Behind      : Long_Term_Info;
    end record;
 
    subtype Book_Number is Natural range 0 .. 15;
    type Band_Books is array (Window_Index, Band_Index) of Book_Number;
    type Band_Scales is array (Window_Index, Band_Index) of Integer;
 
-   Max_Shaping_Order : constant := 12;
+   --  The longest filter: of long windows in the Main profile, and in the others.
+   Max_Shaping_Order   : constant := 20;
+   Other_Shaping_Order : constant := 12;
    subtype Shaping_Order is Natural range 0 .. Max_Shaping_Order;
    type Reflection is array (1 .. Max_Shaping_Order) of Long_Float;
 
@@ -192,24 +229,63 @@ private
 
    type Stream_Pair is array (1 .. 2) of Channel_Stream;
 
-   --  One output channel: its spectrum and window until the block is complete, and its history.
+   --  The adaptive predictor of one spectral line (Main profile), in the single precision the format defines.
+   type Predictor is record
+      Correlation_0, Correlation_1 : Interfaces.IEEE_Float_32 := 0.0;
+      Variance_0, Variance_1       : Interfaces.IEEE_Float_32 := 1.0;
+      Delayed_0, Delayed_1         : Interfaces.IEEE_Float_32 := 0.0;
+   end record;
+
+   --  The most lines with a predictor.
+   Max_Predictors : constant := 672;
+   type Predictor_List is array (0 .. Max_Predictors - 1) of Predictor;
+
+   --  One channel: its stream until the block is complete, and its history. Before is the output of the block before
+   --  the last (long term prediction), Mixed the output with the independent coupling channels.
    type Channel_State is record
-      Lines     : Line_Values := [others => 0.0];
-      Sequence  : Window_Sequence := Only_Long;
-      Shape     : Window_Shape := Sine;
-      Previous  : Window_Shape := Sine;
-      Overlap   : Line_Values := [others => 0.0];
-      Output    : Line_Values := [others => 0.0];
+      Stream     : Channel_Stream;
+      Previous   : Window_Shape := Sine;
+      Overlap    : Line_Values := [others => 0.0];
+      Output     : Line_Values := [others => 0.0];
+      Before     : Line_Values := [others => 0.0];
+      Mixed      : Line_Values := [others => 0.0];
+      Predictors : Predictor_List;
    end record;
 
    type Channel_States is array (Positive range <>) of Channel_State;
    type States_Access is access Channel_States;
    type Pair_Access is access Stream_Pair;
 
+   --  A coupling channel is mixed into up to eight elements, that is 16 channels; each has one of the gain lists,
+   --  which have a gain for each band, or one gain (group 0, band 0) when Independent.
+   Max_Targets : constant := 16;
+   type Coupling_Target is record
+      Channel : Natural range 0 .. Max_Element_Channels := 0;
+      List    : Natural range 0 .. Max_Targets - 1 := 0;
+   end record;
+   type Target_List is array (1 .. Max_Targets) of Coupling_Target;
+   type Gain_Table is array (0 .. Max_Targets - 1, Window_Index, Band_Index) of Long_Float;
+
+   --  One coupling channel. Present is whether the block had it; Independent, whether it is mixed as samples and not as
+   --  lines; Shaped, whether lines are added after the noise shaping of the target.
+   type Coupling_State is record
+      Channel     : Channel_State;
+      Present     : Boolean := False;
+      Independent : Boolean := False;
+      Shaped      : Boolean := False;
+      Count       : Natural range 0 .. Max_Targets := 0;
+      Targets     : Target_List;
+      Gains       : Gain_Table := [others => [others => [others => 0.0]]];
+   end record;
+
+   type Coupling_States is array (Positive range <>) of Coupling_State;
+   type Couplings_Access is access Coupling_States;
+
    type Decoder is new Ada.Finalization.Limited_Controlled with record
       Config     : Configuration;
       States     : States_Access;
       Work       : Pair_Access;
+      Couplings  : Couplings_Access;
       Long_Plan  : MDCT.Plan;
       Short_Plan : MDCT.Plan;
       Seed       : Interfaces.Unsigned_32 := 1;
@@ -218,10 +294,11 @@ private
 
    overriding procedure Finalize (Item : in out Decoder);
 
-   function Initialized (Item : Decoder) return Boolean is (Item.States /= null and then Item.Work /= null);
+   function Initialized (Item : Decoder) return Boolean is
+     (Item.States /= null and then Item.Work /= null and then Item.Couplings /= null);
 
    function Sample (Item : Decoder; Channel : Positive; Frame : Natural) return Long_Float is
-     (Item.States (Channel).Output (Frame));
+     (Item.States (Channel).Mixed (Frame));
 
    function Band_Replication_Seen (Item : Decoder) return Boolean is (Item.Extended);
 

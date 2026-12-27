@@ -21,7 +21,7 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ FLAC                  STREAMINFO, frame headers, subframes, residuals, decorrelation
      ├─ Vorbis_Comments       Vorbis comment blocks into tags and a channel mask
      ├─ Opus                  range decoder, packets, SILK, CELT, the elementary and multistream decoders
-     ├─ AAC, AAC_Tables       configurations, ADTS headers, the AAC-LC block decoder and its constants
+     ├─ AAC, AAC_Tables       configurations, ADTS headers, the block decoder and its constants
      ├─ AC3, AC3_Tables       AC-3 and Enhanced AC-3 headers, the frame decoder and its constants
      ├─ MPEG_Audio, .._Tables frame headers, the decoder of Layers I to III and its constants
      ├─ Containers            abstract container reader; WAV; native FLAC; Ogg; ADTS; AC-3; MPEG audio; CAF
@@ -59,7 +59,8 @@ by the Xiph-laced headers; Ogg FLAC reuses `Codecs.FLAC`.
 
 **AAC.** `Internal.AAC` parses configurations and ADTS headers and decodes raw data blocks: every element is
 read and checked before any of its channels is written, a channel's spectrum goes through stereo and noise
-shaping in place, and the filterbank runs once per channel at the end of the block. `Codecs.AAC` is the packet
+shaping in place, and the filterbank runs once per channel at the end of the block. Predictors and the last
+blocks of output belong to a channel and exist only for the profiles that use them. `Codecs.AAC` is the packet
 decoder over it and `Containers.ADTS` the file reader, which indexes the frame headers when it opens.
 
 **AC-3.** `Internal.AC3` parses frame headers and decodes access units: each substream reads its blocks into

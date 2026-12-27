@@ -42,7 +42,8 @@ package body Audiolib.Capabilities is
       elsif Kind = WAV and then Codec = AC3 then
          "format tag 0x2000: AC-3 frames in the data chunk, exact seeking"
       elsif Kind = WAV and then Codec = AAC then
-         "format tags 0x00FF, 0x1600 and their like: AAC-LC in ADTS frames in the data chunk, exact seeking"
+         "format tags 0x00FF, 0x1600 and their like: AAC-LC, Main and LTP in ADTS frames in the data chunk, exact"
+         & " seeking"
       elsif Kind = Unknown_Container and then Codec = PCM then
          "Matroska A_PCM and A_MS/ACM, ISO BMFF and QuickTime sowt, twos, raw, in24, in32, fl32, fl64, lpcm,"
          & " ipcm, fpcm, and WAVEFORMATEX"
@@ -66,11 +67,13 @@ package body Audiolib.Capabilities is
          "Matroska A_OPUS (an OpusHead) and ISO BMFF Opus (a dOps payload):"
          & " one Opus packet per packet, every sample returned"
       elsif Kind = ADTS and then Codec = AAC then
-         "AAC-LC in ADTS frames: 7.35 to 48 kHz, 1 to 8 channels, one to four blocks per frame, exact seeking;"
+         "AAC-LC, Main and LTP in ADTS frames: 7.35 to 48 kHz, 1 to 8 channels, one to four blocks per frame, exact"
+         & " seeking;"
          & " checksums are not checked; of HE-AAC streams only the AAC-LC part"
       elsif Kind = Unknown_Container and then Codec = AAC then
-         "ISO BMFF and QuickTime mp4a and Matroska A_AAC (an AudioSpecificConfig): AAC-LC, 7.35 to 48 kHz, 1 to 8"
-         & " channels, 1024-sample blocks; of compatibly signalled HE-AAC only the AAC-LC part"
+         "ISO BMFF and QuickTime mp4a and Matroska A_AAC (an AudioSpecificConfig): AAC-LC, Main and LTP,"
+         & " 7.35 to 48 kHz, 1 to 8 channels, coupling channels,"
+         & " 1024-sample blocks; of compatibly signalled HE-AAC only the AAC-LC part"
       elsif Kind = AC3_Stream and then Codec = AC3 then
          "AC-3 (bsid 0 to 8) frames: 32, 44.1 and 48 kHz, 1 to 5.1 channels, every coding tool, the dynamic range"
          & " words applied, frame checksums checked, exact seeking"

@@ -22,7 +22,7 @@ package Audiolib_Fixtures.AAC is
    --  An ADTS frame of the blocks First .. Last (at most four) of Blocks.
    --  @param Channels The channel configuration, 0 when the first block starts with a program configuration.
    --  @param Checked Whether the header has checksums (written as zeros: the decoder does not check them).
-   --  @param Profile The profile field: 1 for the Low Complexity profile.
+   --  @param Profile The profile field: 0 Main, 1 Low Complexity, 3 Long Term Prediction.
    function ADTS_Frame
      (Blocks      : Packet_Vectors.Vector;
       First, Last : Natural;
@@ -38,7 +38,8 @@ package Audiolib_Fixtures.AAC is
       Rate      : Natural;
       Channels  : Natural;
       Per_Frame : Positive := 1;
-      Checked   : Boolean := False) return Byte_Array;
+      Checked   : Boolean := False;
+      Profile   : Natural := 1) return Byte_Array;
 
    --  The bytes of a string of 0 and 1 (other characters are ignored), filled up with zero bits.
    function From_Bits (Text : String) return Byte_Array;

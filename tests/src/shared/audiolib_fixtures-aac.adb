@@ -160,7 +160,8 @@ package body Audiolib_Fixtures.AAC is
       Rate      : Natural;
       Channels  : Natural;
       Per_Frame : Positive := 1;
-      Checked   : Boolean := False) return Byte_Array
+      Checked   : Boolean := False;
+      Profile   : Natural := 1) return Byte_Array
    is
       Result : Builder;
       Next   : Natural := First;
@@ -168,7 +169,7 @@ package body Audiolib_Fixtures.AAC is
    begin
       while Next <= Blocks.Last_Index loop
          Last := Natural'Min (Next + Per_Frame - 1, Blocks.Last_Index);
-         Result.Bytes (ADTS_Frame (Blocks, Next, Last, Rate, Channels, Checked));
+         Result.Bytes (ADTS_Frame (Blocks, Next, Last, Rate, Channels, Checked, Profile));
          Next := Last + 1;
       end loop;
       return Result.To_Array;

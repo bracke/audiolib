@@ -69,6 +69,8 @@ The requirements here are normative unless labelled an example, a target or a de
   source read as its specification (section 1.1). AAC was not pursued at that time.
 - Owner decision 2026-12-27: AAC is added as M6: the Low Complexity profile, in ADTS files and as packets of
   ISO BMFF, QuickTime and Matroska. HE-AAC is left out.
+- Owner instruction 2026-12-27: everything missing in audio except HE-AAC. The Main and Long Term Prediction profiles
+  and coupling channels extend M6.
 
 ## 2. Standards and test material
 
@@ -121,7 +123,7 @@ in `docs/SPECIFICATION.md` for owner review.
 | FLAC | Native streams (`fLaC`) and Ogg FLAC; every metadata block type parsed or skipped within limits; all subframe types, orders, partitions, wasted bits and stereo decorrelations; bit depths 4 to 32; CRC-8, CRC-16 and the STREAMINFO MD5 verified; seek table and bisection seeking |
 | Vorbis | Ogg Vorbis I; all codebook lookup types, floor 0 and floor 1, residue 0, 1 and 2, every mapping and mode; chained streams are reported, the first logical Vorbis stream is decoded; granule-exact seeking with pre-skip and end trimming |
 | Opus | SILK, CELT and hybrid packets of every configuration, code 0 to 3 framing, mono and stereo streams, decoded at 48 kHz; Ogg Opus with channel mapping families 0, 1 and 255 (multistream), pre-skip, output gain, end trimming and exact seeking with pre-roll |
-| AAC | The Low Complexity profile with 1024-sample blocks, 7.35 to 48 kHz, channel configurations 1 to 7 and program configurations; ADTS files with exact length and seeking (M6) |
+| AAC | The Low Complexity, Main and Long Term Prediction profiles with 1024-sample blocks, 7.35 to 48 kHz, channel configurations 1 to 7 and program configurations; ADTS files with exact length and seeking (M6) |
 | AC-3 | AC-3 and Enhanced AC-3 at 32, 44.1 and 48 kHz with every coding mode, dependent substreams; raw streams with exact length and seeking (M7) |
 | ALAC | Packets of 16, 20, 24 and 32 bits with 1 to 8 channels (M9) |
 | MPEG audio | MPEG-1 and MPEG-2 Layers I, II and III and MPEG-2.5 Layer III, 1 and 2 channels, every bit rate and free format; raw streams with exact length and seeking (M10) |
@@ -131,7 +133,7 @@ in `docs/SPECIFICATION.md` for owner review.
 
 Encoding, editing, resampling (beyond none), mixing beyond a documented down-mix helper, device output,
 network protocols, DRM, playlists, embedded-picture decoding, ReplayGain application, lossy codecs other than
-Vorbis, Opus, AAC-LC and AC-3, HE-AAC, Opus output at rates other than 48 kHz, Opus packet loss concealment beyond a documented
+Vorbis, Opus, AAC, AC-3 and MPEG audio, HE-AAC, Opus output at rates other than 48 kHz, Opus packet loss concealment beyond a documented
 reset, Opus Custom.
 
 ## 4. Architecture
@@ -327,7 +329,7 @@ Acceptance:
 - M5-05: packet-level Opus from Matroska `A_OPUS` matches the Ogg decode.
 - M5-06: malformed headers and packets fail with their documented status; fuzzing mutated Opus input never raises.
 
-### M6 — AAC-LC
+### M6 — AAC
 
 Tasks:
 1. The AudioSpecificConfig, program configuration elements and the ADTS header; the profiles, rates and
@@ -335,10 +337,11 @@ Tasks:
 2. Raw data blocks: sections, scale factors, spectral codes, pulses, mid/side and intensity stereo, noise
    substitution, temporal noise shaping, the filterbank with its four window sequences and two shapes.
 3. ADTS files with exact length and seeking, resynchronisation after damage; packets of `mp4a` and `A_AAC`.
+4. The Main and Long Term Prediction profiles and coupling channels.
 
 Acceptance:
 - M6-01: configurations of every rate, channel configuration and profile are accepted, or refused with their documented status.
-- M6-02: ISO/IEC 14496-26 streams of every tool of the profile and every rate from 8 to 48 kHz equal the reference waveforms within 2^-22; noise substitution has the reference level.
+- M6-02: ISO/IEC 14496-26 streams of every tool of the profile and every rate from 8 to 48 kHz equal the reference waveforms within 2^-22, those of the Main profile within the limits of ISO/IEC 14496-26; noise substitution has the reference level.
 - M6-03: ADTS streams of 1, 2, 6 and 8 channels equal the offline oracle; one to four blocks per frame, checksums, a leading ID3 tag and lost synchronisation.
 - M6-04: every ADTS seek gives exactly the samples of the linear decode.
 - M6-05: packets of `mp4a` and `A_AAC` decode as the ADTS stream does.

@@ -559,7 +559,7 @@ package body Audiolib.Testing.Test_WAV is
          Check (S = Malformed and then Config.Codec = ALAC, "alac without its cookie (supported from M9)");
          Audiolib.Decoders.From_Container ("mp4a", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
          Check (S = Malformed and then Config.Codec = AAC, "mp4a without its configuration (supported from M6)");
-         for Id of String_Array'[new String'("A_AAC/MPEG4/LTP"), new String'("A_AAC/MPEG4/LC/SBR"),
+         for Id of String_Array'[new String'("A_AAC/MPEG4/SSR"), new String'("A_AAC/MPEG4/LC/SBR"),
                                  new String'("A_DTS")]
          loop
             Audiolib.Decoders.From_Container (Id.all, [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);

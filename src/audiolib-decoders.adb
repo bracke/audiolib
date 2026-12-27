@@ -34,8 +34,7 @@ package body Audiolib.Decoders is
 
    --  The codec a known but unsupported identifier names, or Unknown_Codec.
    function Recognised (Identifier : String) return Codec_Id is
-     (if Identifier in "A_AAC/MPEG2/MAIN" | "A_AAC/MPEG2/SSR" | "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/MAIN"
-                        | "A_AAC/MPEG4/SSR" | "A_AAC/MPEG4/LTP" | "A_AAC/MPEG4/LC/SBR"
+     (if Identifier in "A_AAC/MPEG2/SSR" | "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/SSR" | "A_AAC/MPEG4/LC/SBR"
       then AAC
       elsif Identifier in "A_MPEG/L1" | "A_MPEG/L2" | "A_MPEG/L3" | ".mp3" then MPEG_Audio
       elsif Identifier in "A_DTS" | "A_TRUEHD" | "A_WAVPACK4" | "A_TTA1"
@@ -278,7 +277,9 @@ package body Audiolib.Decoders is
             Result.Setup := Byte_Holders.To_Holder (Private_Data);
          end;
          return;
-      elsif Identifier in "mp4a" | "A_AAC" | "A_AAC/MPEG2/LC" | "A_AAC/MPEG4/LC" then
+      elsif Identifier in "mp4a" | "A_AAC" | "A_AAC/MPEG2/LC" | "A_AAC/MPEG4/LC" | "A_AAC/MPEG2/MAIN"
+                           | "A_AAC/MPEG4/MAIN" | "A_AAC/MPEG4/LTP"
+      then
          --  An AudioSpecificConfig (ISO/IEC 14496-3 section 1.6.2.1). The older Matroska identifiers name the
          --  profile and may leave it out.
          declare
@@ -286,7 +287,7 @@ package body Audiolib.Decoders is
             Problem : Internal.AAC.Problem;
          begin
             Result.Codec := AAC;
-            if Private_Data'Length = 0 and then Identifier in "A_AAC/MPEG2/LC" | "A_AAC/MPEG4/LC" then
+            if Private_Data'Length = 0 and then Identifier not in "mp4a" | "A_AAC" then
                if Sample_Rate not in 1 .. 2 ** 24 - 1 or else Channels not in 1 .. 6 | 8 then
                   D.Add (Diags, D.Config_Bad_Private, D.Error,
                          "AAC without an AudioSpecificConfig needs a sample rate and 1 to 6 or 8 channels");
@@ -294,7 +295,11 @@ package body Audiolib.Decoders is
                   return;
                end if;
                Result.Setup := Byte_Holders.To_Holder
-                 (Internal.Codecs.AAC.Plain_Setup (Sample_Rate, (if Channels = 8 then 7 else Channels)));
+                 (Internal.Codecs.AAC.Plain_Setup
+                      ((if Identifier in "A_AAC/MPEG2/MAIN" | "A_AAC/MPEG4/MAIN" then Internal.AAC.Main
+                        elsif Identifier = "A_AAC/MPEG4/LTP" then Internal.AAC.Long_Term
+                        else Internal.AAC.Low_Complexity),
+                       Sample_Rate, (if Channels = 8 then 7 else Channels)));
             else
                Result.Setup := Byte_Holders.To_Holder (Private_Data);
             end if;
@@ -368,7 +373,8 @@ package body Audiolib.Decoders is
                   then Private_Data (Format.Setup_First .. Format.Setup_Last)
                   elsif Format.Channels in 1 .. 6 | 8 and then Format.Sample_Rate in 1 .. 2 ** 24 - 1
                   then Internal.Codecs.AAC.Plain_Setup
-                    (Format.Sample_Rate, (if Format.Channels = 8 then 7 else Format.Channels))
+                    (Internal.AAC.Low_Complexity, Format.Sample_Rate,
+                     (if Format.Channels = 8 then 7 else Format.Channels))
                   else Byte_Array'(1 .. 0 => 0));
             end if;
          end;

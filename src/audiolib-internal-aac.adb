@@ -1,4 +1,5 @@
 with Ada.Numerics.Long_Elementary_Functions;
+with Ada.Unchecked_Conversion;
 with Ada.Unchecked_Deallocation;
 with Audiolib.Internal.MSB_Bits;
 
@@ -14,6 +15,7 @@ package body Audiolib.Internal.AAC is
 
    procedure Free is new Ada.Unchecked_Deallocation (Channel_States, States_Access);
    procedure Free is new Ada.Unchecked_Deallocation (Stream_Pair, Pair_Access);
+   procedure Free is new Ada.Unchecked_Deallocation (Coupling_States, Couplings_Access);
 
    --  The largest quantised magnitude a stream may code.
    Max_Quantised : constant := 8_191;
@@ -92,14 +94,13 @@ package body Audiolib.Internal.AAC is
          when Unexpected_Element => "a channel element is not part of the configuration",
          when Missing_Element    => "a channel element of the configuration is missing",
          when No_Channels        => "the configuration has no channels",
-         when Other_Profile      => "only the Low Complexity profile is supported",
+         when Other_Profile      => "only the Low Complexity, Main and Long Term Prediction profiles are supported",
          when High_Efficiency    => "HE-AAC (spectral band replication) is not supported",
          when Short_Frames       => "960-sample frames are not supported",
          when Unsupported_Rate   => "sampling rates above 48 kHz are not supported",
          when Unsupported_Layout => "this channel configuration is not supported",
-         when Prediction         => "prediction is not part of the Low Complexity profile",
-         when Gain_Control       => "gain control is not part of the Low Complexity profile",
-         when Coupling           => "coupling channel elements are not supported",
+         when Prediction         => "the Low Complexity profile has no prediction",
+         when Gain_Control       => "gain control belongs to a profile that is not supported",
          when Layout_Change      => "the channel layout changes within the stream");
 
    -------------------
@@ -275,8 +276,11 @@ package body Audiolib.Internal.AAC is
          Skip (Reader, Data, 4);
       end loop;
       for K in 1 .. Side_Coupling loop
-         Skip (Reader, Data, 5);
+         --  Whether it is independent, which the element repeats, and its tag.
+         Skip (Reader, Data, 1);
+         Config.Coupling_Tags (K) := Get (Reader, Data, 4);
       end loop;
+      Config.Couplings := Side_Coupling;
       Bits.Align (Reader);
       for K in 1 .. Get (Reader, Data, 8) loop
          Skip (Reader, Data, 8);
@@ -288,7 +292,6 @@ package body Audiolib.Internal.AAC is
       Config.Layout_Known := Config.Channels > 0;
       Result := (if Bits.Overrun (Reader) then Truncated
                  elsif Config.Channels = 0 then No_Channels
-                 elsif Side_Coupling > 0 then Coupling
                  else No_Problem);
    end Read_Program;
 
@@ -325,10 +328,11 @@ package body Audiolib.Internal.AAC is
       if Kind in 5 | 29 then
          Result := High_Efficiency;
          return;
-      elsif Kind /= 2 then
+      elsif Kind not in 1 | 2 | 4 then
          Result := (if Kind = 0 then Reserved_Value else Other_Profile);
          return;
       end if;
+      Config.Profile := (case Kind is when 1 => Main, when 4 => Long_Term, when others => Low_Complexity);
       Classify (Config, Result);
       if Result /= No_Problem then
          return;
@@ -422,7 +426,8 @@ package body Audiolib.Internal.AAC is
       Make_Configuration
         ((if Header.Rate_Index in Rates'Range then Rates (Header.Rate_Index) else 0),
          Header.Channel_Configuration, Config, Result);
-      if Header.Profile /= 1 then
+      Config.Profile := (case Header.Profile is when 0 => Main, when 3 => Long_Term, when others => Low_Complexity);
+      if Header.Profile = 2 then
          Result := Other_Profile;
       end if;
    end Configuration_Of;
@@ -431,18 +436,21 @@ package body Audiolib.Internal.AAC is
    -- State --
    -----------
 
-   function Memory (Channels : Positive) return Byte_Count is
-     (Byte_Count (Channels) * Byte_Count (Channel_State'Object_Size / 8)
+   function Memory (Config : Configuration) return Byte_Count is
+     (Byte_Count (Config.Channels) * Byte_Count (Channel_State'Object_Size / 8)
+      + Byte_Count (Config.Couplings) * Byte_Count (Coupling_State'Object_Size / 8)
       + Byte_Count (Stream_Pair'Object_Size / 8) + 40 * 1_024);
 
    procedure Initialize_For (Item : in out Decoder; Config : Configuration) is
    begin
       Free (Item.States);
       Free (Item.Work);
+      Free (Item.Couplings);
       Item.Config := Config;
       Item.Extended := False;
       Item.States := new Channel_States (1 .. Config.Channels);
       Item.Work := new Stream_Pair;
+      Item.Couplings := new Coupling_States (1 .. Config.Couplings);
       MDCT.Prepare (Item.Long_Plan, 2_048);
       MDCT.Prepare (Item.Short_Plan, 256);
    end Initialize_For;
@@ -454,12 +462,18 @@ package body Audiolib.Internal.AAC is
             State := (others => <>);
          end loop;
       end if;
+      if Item.Couplings /= null then
+         for Coupling of Item.Couplings.all loop
+            Coupling := (others => <>);
+         end loop;
+      end if;
    end Reset;
 
    overriding procedure Finalize (Item : in out Decoder) is
    begin
       Free (Item.States);
       Free (Item.Work);
+      Free (Item.Couplings);
    end Finalize;
 
    ---------------------------
@@ -501,7 +515,24 @@ package body Audiolib.Internal.AAC is
    function First_Line (Class : Rate_Class; Window : Window_Info; Band : Natural) return Line_Offset is
      (if Window.Sequence = Eight_Short then Short_Bands (Class, Band) else Long_Bands (Class, Band));
 
-   procedure Read_Window (Reader : in out Bits.Reader; Data : Byte_Array; Class : Rate_Class;
+   --  The bands with predictors in the Main profile.
+   Predicted_Bands : constant Count_Table := [40, 40, 40, 41, 41, 37, 37, 37, 34];
+
+   procedure Read_Long_Term (Reader : in out Bits.Reader; Data : Byte_Array; Bands : Natural;
+                             Info : out Long_Term_Info) is
+   begin
+      Info := (others => <>);
+      Info.Present := Flag (Reader, Data);
+      if Info.Present then
+         Info.Lag := Get (Reader, Data, 11);
+         Info.Gain := Get (Reader, Data, 3);
+         for Band in 0 .. Natural'Min (Bands, Max_Long_Term_Bands) - 1 loop
+            Info.Used (Band) := Flag (Reader, Data);
+         end loop;
+      end if;
+   end Read_Long_Term;
+
+   procedure Read_Window (Reader : in out Bits.Reader; Data : Byte_Array; Profile : Profile_Kind; Class : Rate_Class;
                           Window : out Window_Info; Result : out Problem) is
       Grouping : Natural;
       Bands    : Natural;
@@ -529,13 +560,30 @@ package body Audiolib.Internal.AAC is
       else
          Window.Total := Long_Count (Class);
          Bands := Get (Reader, Data, 6);
-         if Flag (Reader, Data) then
-            Result := Prediction;
-            return;
-         end if;
+         Window.Prediction := Flag (Reader, Data);
       end if;
       if Bands > Window.Total then
          Result := Bad_Bands;
+      elsif Window.Prediction then
+         Window.Bands := Bands;
+         case Profile is
+            when Low_Complexity =>
+               Result := Prediction;
+            when Long_Term =>
+               Read_Long_Term (Reader, Data, Bands, Window.Behind);
+            when Main =>
+               if Flag (Reader, Data) then
+                  Grouping := Get (Reader, Data, 5);
+                  if Grouping not in 1 .. 30 then
+                     Result := Reserved_Value;
+                     return;
+                  end if;
+                  Window.Reset_Group := Grouping;
+               end if;
+               for Band in 0 .. Natural'Min (Bands, Predicted_Bands (Class)) - 1 loop
+                  Window.Predicted (Band) := Flag (Reader, Data);
+               end loop;
+         end case;
       else
          Window.Bands := Bands;
       end if;
@@ -665,8 +713,8 @@ package body Audiolib.Internal.AAC is
       end loop;
    end Add_Pulses;
 
-   procedure Read_Shaping (Reader : in out Bits.Reader; Data : Byte_Array; Stream : in out Channel_Stream;
-                           Result : out Problem) is
+   procedure Read_Shaping (Reader : in out Bits.Reader; Data : Byte_Array; Profile : Profile_Kind;
+                           Stream : in out Channel_Stream; Result : out Problem) is
       Short   : constant Boolean := Stream.Window.Sequence = Eight_Short;
       Fine    : Boolean;
       Bottom, Length, Order, Width, Coded : Natural;
@@ -687,7 +735,8 @@ package body Audiolib.Internal.AAC is
             for K in 1 .. Stream.Shapings (Window) loop
                Length := Get (Reader, Data, (if Short then 4 else 6));
                Order := Get (Reader, Data, (if Short then 3 else 5));
-               if Length > Bottom or else Order > Max_Shaping_Order then
+               if Length > Bottom or else Order > (if Profile = Main then Max_Shaping_Order else Other_Shaping_Order)
+               then
                   Result := Bad_Shaping;
                   return;
                end if;
@@ -849,14 +898,14 @@ package body Audiolib.Internal.AAC is
    end Rescale;
 
    --  Read an individual channel stream. With Shared_Window, Stream.Window is already set.
-   procedure Read_Stream (Reader : in out Bits.Reader; Data : Byte_Array; Class : Rate_Class;
+   procedure Read_Stream (Reader : in out Bits.Reader; Data : Byte_Array; Profile : Profile_Kind; Class : Rate_Class;
                           Shared_Window : Boolean; Stream : in out Channel_Stream; Result : out Problem) is
       Gain   : constant Natural := Get (Reader, Data, 8);
       Pulses : Pulse_Data;
    begin
       Result := No_Problem;
       if not Shared_Window then
-         Read_Window (Reader, Data, Class, Stream.Window, Result);
+         Read_Window (Reader, Data, Profile, Class, Stream.Window, Result);
       end if;
       if Result = No_Problem then
          Read_Sections (Reader, Data, Stream, Result);
@@ -868,7 +917,7 @@ package body Audiolib.Internal.AAC is
          Read_Pulses (Reader, Data, Stream.Window, Pulses, Result);
       end if;
       if Result = No_Problem then
-         Read_Shaping (Reader, Data, Stream, Result);
+         Read_Shaping (Reader, Data, Profile, Stream, Result);
       end if;
       if Result = No_Problem and then Flag (Reader, Data) then
          Result := Gain_Control;
@@ -929,8 +978,8 @@ package body Audiolib.Internal.AAC is
 
    type Stereo_Mask is array (Window_Index, Band_Index) of Boolean;
 
-   --  Undo mid/side and intensity coding of a pair whose noise bands are filled.
-   procedure Apply_Stereo (Class : Rate_Class; Mask : Stereo_Mask; Work : in out Stream_Pair) is
+   --  Undo mid/side coding of a pair whose noise bands are filled.
+   procedure Undo_Mid_Side (Class : Rate_Class; Mask : Stereo_Mask; Work : in out Stream_Pair) is
       Shared : Window_Info renames Work (2).Window;
       Window : Natural := 0;
       Factor : Long_Float;
@@ -946,13 +995,7 @@ package body Audiolib.Internal.AAC is
             begin
                for W in Window .. Window + Shared.Lengths (Group) - 1 loop
                   if Right in Intensity_Book then
-                     Factor := 0.5 ** (0.25 * Long_Float (Work (2).Scales (Group, Band)));
-                     if (Right = Out_Of_Phase) /= Mask (Group, Band) then
-                        Factor := -Factor;
-                     end if;
-                     for K in 128 * W + First .. 128 * W + Last loop
-                        Work (2).Lines (K) := Work (1).Lines (K) * Factor;
-                     end loop;
+                     null;
                   elsif Mask (Group, Band) and then Left = Noise_Book and then Right = Noise_Book then
                      --  Correlated noise: both channels use the same random lines.
                      Factor := 2.0 ** (0.25 * Long_Float (Work (2).Scales (Group, Band)
@@ -973,26 +1016,117 @@ package body Audiolib.Internal.AAC is
          end loop;
          Window := Window + Shared.Lengths (Group);
       end loop;
-   end Apply_Stereo;
+   end Undo_Mid_Side;
 
-   --  Temporal noise shaping: an all-pole filter along the lines of each window.
-   procedure Shape_Noise (Class : Rate_Class; Stream : in out Channel_Stream) is
+   --  Undo intensity coding of a pair: its bands on the right are those of the left, scaled.
+   procedure Undo_Intensity (Class : Rate_Class; Mask : Stereo_Mask; Work : in out Stream_Pair) is
+      Shared : Window_Info renames Work (2).Window;
+      Window : Natural := 0;
+      Factor : Long_Float;
+   begin
+      for Group in 0 .. Shared.Groups - 1 loop
+         for Band in 0 .. Shared.Bands - 1 loop
+            if Work (2).Books (Group, Band) in Intensity_Book then
+               Factor := 0.5 ** (0.25 * Long_Float (Work (2).Scales (Group, Band)));
+               if (Work (2).Books (Group, Band) = Out_Of_Phase) /= Mask (Group, Band) then
+                  Factor := -Factor;
+               end if;
+               for W in Window .. Window + Shared.Lengths (Group) - 1 loop
+                  for K in 128 * W + First_Line (Class, Shared, Band)
+                    .. 128 * W + First_Line (Class, Shared, Band + 1) - 1
+                  loop
+                     Work (2).Lines (K) := Work (1).Lines (K) * Factor;
+                  end loop;
+               end loop;
+            end if;
+         end loop;
+         Window := Window + Shared.Lengths (Group);
+      end loop;
+   end Undo_Intensity;
+
+   function Pattern is new Ada.Unchecked_Conversion (IEEE_Float_32, Unsigned_32);
+   function Value is new Ada.Unchecked_Conversion (Unsigned_32, IEEE_Float_32);
+
+   --  The predictors keep 16 bits of each number: cut off, rounded, or rounded to even.
+   High_Half : constant Unsigned_32 := 16#FFFF_0000#;
+
+   function Cut (X : IEEE_Float_32) return IEEE_Float_32 is (Value (Pattern (X) and High_Half)) with Inline;
+
+   function Rounded (X : IEEE_Float_32) return IEEE_Float_32 is
+     (Value ((Pattern (X) + 16#8000#) and High_Half)) with Inline;
+
+   function Rounded_Even (X : IEEE_Float_32) return IEEE_Float_32 is
+     (Value ((Pattern (X) + 16#7FFF# + (Shift_Right (Pattern (X), 16) and 1)) and High_Half)) with Inline;
+
+   --  Prediction of the Main profile: each line has a lattice predictor of two stages that adapts to the lines of the
+   --  blocks before. It runs in every block; its result is added in the bands that say so.
+   procedure Predict (Class : Rate_Class; State : in out Channel_State; Stream : in out Channel_Stream) is
+      Damping : constant IEEE_Float_32 := 0.953_125;
+      Decay   : constant IEEE_Float_32 := 0.906_25;
+      Scale   : constant := 32_768.0;
+      --  Larger lines than any encoder writes would leave the range of single precision.
+      Largest : constant := 1.0E+12;
+   begin
+      if Stream.Window.Sequence = Eight_Short then
+         State.Predictors := [others => <>];
+         return;
+      end if;
+      for Band in 0 .. Predicted_Bands (Class) - 1 loop
+         for K in First_Line (Class, Stream.Window, Band) .. First_Line (Class, Stream.Window, Band + 1) - 1 loop
+            declare
+               P      : Predictor renames State.Predictors (K);
+               Gain_0 : constant IEEE_Float_32 :=
+                 (if P.Variance_0 > 1.0 then P.Correlation_0 * Rounded_Even (Damping / P.Variance_0) else 0.0);
+               Gain_1 : constant IEEE_Float_32 :=
+                 (if P.Variance_1 > 1.0 then P.Correlation_1 * Rounded_Even (Damping / P.Variance_1) else 0.0);
+               Line_0, Line_1 : IEEE_Float_32;
+            begin
+               Line_0 := IEEE_Float_32
+                 (Long_Float'Min (Largest, Long_Float'Max (-Largest, Stream.Lines (K) * Scale)));
+               if Stream.Window.Predicted (Band) then
+                  Line_0 := Line_0 + Rounded (Gain_0 * P.Delayed_0 + Gain_1 * P.Delayed_1);
+                  Stream.Lines (K) := Long_Float (Line_0) / Scale;
+               end if;
+               Line_1 := Line_0 - Gain_0 * P.Delayed_0;
+               P.Correlation_1 := Cut (Decay * P.Correlation_1 + P.Delayed_1 * Line_1);
+               P.Variance_1 := Cut (Decay * P.Variance_1 + 0.5 * (P.Delayed_1 * P.Delayed_1 + Line_1 * Line_1));
+               P.Correlation_0 := Cut (Decay * P.Correlation_0 + P.Delayed_0 * Line_0);
+               P.Variance_0 := Cut (Decay * P.Variance_0 + 0.5 * (P.Delayed_0 * P.Delayed_0 + Line_0 * Line_0));
+               P.Delayed_1 := Cut (Damping * (P.Delayed_0 - Gain_0 * Line_0));
+               P.Delayed_0 := Cut (Damping * Line_0);
+            end;
+         end loop;
+      end loop;
+      if Stream.Window.Reset_Group > 0 then
+         for K in State.Predictors'Range loop
+            if K mod 30 = Stream.Window.Reset_Group - 1 then
+               State.Predictors (K) := (others => <>);
+            end if;
+         end loop;
+      end if;
+   end Predict;
+
+   --  Temporal noise shaping: an all-pole filter along the lines of each window, or, with Forward, its inverse,
+   --  which an encoder applies.
+   procedure Shape_Noise (Class : Rate_Class; Shared : Window_Info; Shapings : Filter_Counts; Filters : Filter_Table;
+                          Lines : in out Line_Values; Forward : Boolean := False) is
+      Given   : constant Line_Values := (if Forward then Lines else [others => 0.0]);
       Limit : constant Natural :=
-        Natural'Min (Stream.Window.Bands,
-                     (if Stream.Window.Sequence = Eight_Short then TNS_Short_Limit (Class)
+        Natural'Min (Shared.Bands,
+                     (if Shared.Sequence = Eight_Short then TNS_Short_Limit (Class)
                       else TNS_Long_Limit (Class)));
       Direct  : Reflection;
       Mirror  : Reflection;
       Sum     : Long_Float;
    begin
       for Window in Window_Index loop
-         for F in 1 .. Stream.Shapings (Window) loop
+         for F in 1 .. Shapings (Window) loop
             declare
-               Filter : Shaping_Filter renames Stream.Filters (Window, F);
+               Filter : Shaping_Filter renames Filters (Window, F);
                First  : constant Natural :=
-                 128 * Window + First_Line (Class, Stream.Window, Natural'Min (Filter.First, Limit));
+                 128 * Window + First_Line (Class, Shared, Natural'Min (Filter.First, Limit));
                After  : constant Natural :=
-                 128 * Window + First_Line (Class, Stream.Window, Natural'Min (Filter.Last, Limit));
+                 128 * Window + First_Line (Class, Shared, Natural'Min (Filter.Last, Limit));
                Place  : Natural;
             begin
                if Filter.Order > 0 and then After > First then
@@ -1007,18 +1141,42 @@ package body Audiolib.Internal.AAC is
                   end loop;
                   for N in 0 .. After - First - 1 loop
                      Place := (if Filter.Downward then After - 1 - N else First + N);
-                     Sum := Stream.Lines (Place);
+                     Sum := Lines (Place);
                      for K in 1 .. Natural'Min (Filter.Order, N) loop
-                        Sum := Sum - Direct (K)
-                                     * Stream.Lines (if Filter.Downward then Place + K else Place - K);
+                        if Forward then
+                           Sum := Sum + Direct (K) * Given (if Filter.Downward then Place + K else Place - K);
+                        else
+                           Sum := Sum - Direct (K) * Lines (if Filter.Downward then Place + K else Place - K);
+                        end if;
                      end loop;
-                     Stream.Lines (Place) := Sum;
+                     Lines (Place) := Sum;
                   end loop;
                end if;
             end;
          end loop;
       end loop;
    end Shape_Noise;
+
+   --  Add the lines of a coupling channel to Lines, with the gains of a list.
+   procedure Add_Lines (Class : Rate_Class; Stream : Channel_Stream; Gains : Gain_Table; List : Natural;
+                        Lines : in out Line_Values) is
+      Window : Natural := 0;
+   begin
+      for Group in 0 .. Stream.Window.Groups - 1 loop
+         for Band in 0 .. Stream.Window.Bands - 1 loop
+            if Stream.Books (Group, Band) /= Zero_Book then
+               for W in Window .. Window + Stream.Window.Lengths (Group) - 1 loop
+                  for K in 128 * W + First_Line (Class, Stream.Window, Band)
+                    .. 128 * W + First_Line (Class, Stream.Window, Band + 1) - 1
+                  loop
+                     Lines (K) := Lines (K) + Gains (List, Group, Band) * Stream.Lines (K);
+                  end loop;
+               end loop;
+            end if;
+         end loop;
+         Window := Window + Stream.Window.Lengths (Group);
+      end loop;
+   end Add_Lines;
 
    ----------------
    -- Filterbank --
@@ -1030,43 +1188,97 @@ package body Audiolib.Internal.AAC is
    function Short_Slope (Shape : Window_Shape; K : Natural) return Long_Float is
      (if Shape = Sine then Short_Sine (K) else Short_Kaiser (K)) with Inline;
 
+   --  The weight of sample K of a block that is one long transform: the rising half meets the window before.
+   function Long_Weight (Sequence : Window_Sequence; Previous, Shape : Window_Shape; K : Natural) return Long_Float is
+      Flat : constant := 448;
+      Edge : constant Natural := (if K < Frame_Length then K else 2 * Frame_Length - 1 - K);
+      Slope : constant Window_Shape := (if K < Frame_Length then Previous else Shape);
+   begin
+      return
+        (if Sequence /= (if K < Frame_Length then Long_Stop else Long_Start) then Long_Slope (Slope, Edge)
+         elsif Edge < Flat then 0.0
+         elsif Edge < Flat + 128 then Short_Slope (Slope, Edge - Flat)
+         else 1.0);
+   end Long_Weight;
+
+   --  Long term prediction: add the spectrum of the output Lag samples back, in the bands that say so. The
+   --  overlap stands in for output that is not complete yet.
+   procedure Predict_From_Output (Long_Plan : MDCT.Plan; Class : Rate_Class; State : in out Channel_State) is
+      Gains  : constant array (0 .. 7) of Long_Float :=
+        [0.570_829, 0.696_616, 0.813_004, 0.911_304, 0.984_900, 1.067_894, 1.194_601, 1.369_533];
+      Stream : Channel_Stream renames State.Stream;
+      Info   : Long_Term_Info renames Stream.Window.Behind;
+      Half   : constant := Frame_Length / 2;
+      Gain   : constant Long_Float := Gains (Info.Gain);
+      Folded : Line_Values;
+      Result : Real_Array (0 .. 2 * Frame_Length - 1);
+      Lines  : Line_Values;
+      --  Gains above 1 could make the output of a damaged stream grow without end.
+      Largest : constant := 1.0E+12;
+
+      --  Windowed sample N of the block predicted.
+      function Past (N : Natural) return Long_Float is
+         Place : constant Natural := N + 2 * Frame_Length - Info.Lag;
+      begin
+         return
+           (if Place >= 3 * Frame_Length then 0.0
+            else Gain * Long_Weight (Stream.Window.Sequence, State.Previous, Stream.Window.Shape, N)
+              * (if Place < Frame_Length then State.Before (Place)
+                 elsif Place < 2 * Frame_Length then State.Output (Place - Frame_Length)
+                 else State.Overlap (Place - 2 * Frame_Length)));
+      end Past;
+   begin
+      --  The forward transform, 2 sum of x (n) cos (..), folds the block to the DCT-IV that the inverse contains.
+      for M in 0 .. Half - 1 loop
+         Folded (Half + M) := Past (M) - Past (Frame_Length - 1 - M);
+         Folded (M) := -Past (3 * Half - 1 - M) - Past (3 * Half + M);
+      end loop;
+      MDCT.Inverse (Long_Plan, Folded, Result);
+      for M in 0 .. Half - 1 loop
+         Lines (Half + M) := 2.0 * Result (M);
+         Lines (M) := -2.0 * Result (3 * Half - 1 - M);
+      end loop;
+      Shape_Noise (Class, Stream.Window, Stream.Shapings, Stream.Filters, Lines, Forward => True);
+      for Band in 0 .. Natural'Min (Stream.Window.Bands, Max_Long_Term_Bands) - 1 loop
+         if Info.Used (Band) then
+            for K in First_Line (Class, Stream.Window, Band) .. First_Line (Class, Stream.Window, Band + 1) - 1 loop
+               Stream.Lines (K) := Stream.Lines (K) + Long_Float'Max (-Largest, Long_Float'Min (Largest, Lines (K)));
+            end loop;
+         end if;
+      end loop;
+   end Predict_From_Output;
+
    --  Turn the spectrum of a channel into samples and overlap them with the previous block.
    procedure Synthesise (Long_Plan, Short_Plan : MDCT.Plan; State : in out Channel_State) is
       Time  : Real_Array (0 .. 2_047) := [others => 0.0];
       Block : Real_Array (0 .. 255);
+      Window : Window_Info renames State.Stream.Window;
       --  The first line after the flat part of a long window that meets a short one.
       Flat  : constant := 448;
    begin
-      if State.Sequence = Eight_Short then
+      if Window.Sequence = Eight_Short then
          for W in 0 .. 7 loop
-            MDCT.Inverse (Short_Plan, State.Lines (128 * W .. 128 * W + 127), Block);
+            MDCT.Inverse (Short_Plan, State.Stream.Lines (128 * W .. 128 * W + 127), Block);
             for K in 0 .. 127 loop
                Time (Flat + 128 * W + K) := Time (Flat + 128 * W + K)
-                 + Block (K) * Short_Slope ((if W = 0 then State.Previous else State.Shape), K) / 128.0;
+                 + Block (K) * Short_Slope ((if W = 0 then State.Previous else Window.Shape), K) / 128.0;
                Time (Flat + 128 * W + 128 + K) := Time (Flat + 128 * W + 128 + K)
-                 + Block (128 + K) * Short_Slope (State.Shape, 127 - K) / 128.0;
+                 + Block (128 + K) * Short_Slope (Window.Shape, 127 - K) / 128.0;
             end loop;
          end loop;
       else
-         MDCT.Inverse (Long_Plan, State.Lines, Time);
-         for K in 0 .. 1_023 loop
-            Time (K) := Time (K) / 1_024.0
-              * (if State.Sequence /= Long_Stop then Long_Slope (State.Previous, K)
-                 elsif K < Flat then 0.0
-                 elsif K < Flat + 128 then Short_Slope (State.Previous, K - Flat)
-                 else 1.0);
-            Time (2_047 - K) := Time (2_047 - K) / 1_024.0
-              * (if State.Sequence /= Long_Start then Long_Slope (State.Shape, K)
-                 elsif K < Flat then 0.0
-                 elsif K < Flat + 128 then Short_Slope (State.Shape, K - Flat)
-                 else 1.0);
+         MDCT.Inverse (Long_Plan, State.Stream.Lines, Time);
+         for K in Time'Range loop
+            Time (K) := Time (K) / 1_024.0 * Long_Weight (Window.Sequence, State.Previous, Window.Shape, K);
          end loop;
       end if;
+      State.Before := State.Output;
       for K in Line loop
          State.Output (K) := State.Overlap (K) + Time (K);
          State.Overlap (K) := Time (Frame_Length + K);
       end loop;
-      State.Previous := State.Shape;
+      State.Mixed := State.Output;
+      State.Previous := Window.Shape;
    end Synthesise;
 
    ---------------------
@@ -1081,6 +1293,7 @@ package body Audiolib.Internal.AAC is
       Result : out Problem)
    is
       Class  : constant Rate_Class := Item.Config.Class;
+      Profile : constant Profile_Kind := Item.Config.Profile;
       Reader : Bits.Reader;
       Seen   : array (1 .. Max_Elements) of Boolean := [others => False];
 
@@ -1097,17 +1310,6 @@ package body Audiolib.Internal.AAC is
          return 0;
       end Find;
 
-      --  Finish channel stream Index of the element and hand it to output channel Channel.
-      procedure Store (Index : Positive; Channel : Positive) is
-         Stream : Channel_Stream renames Item.Work (Index);
-         State  : Channel_State renames Item.States (Channel);
-      begin
-         Shape_Noise (Class, Stream);
-         State.Lines := Stream.Lines;
-         State.Sequence := Stream.Window.Sequence;
-         State.Shape := Stream.Window.Shape;
-      end Store;
-
       procedure Read_Channel_Element (Kind : Element_Kind) is
          Index  : constant Natural := Find (Kind, Get (Reader, Data, 4));
          Shared : Boolean := False;
@@ -1122,11 +1324,14 @@ package body Audiolib.Internal.AAC is
          if Kind = Pair then
             Shared := Flag (Reader, Data);
             if Shared then
-               Read_Window (Reader, Data, Class, Item.Work (1).Window, Result);
+               Read_Window (Reader, Data, Profile, Class, Item.Work (1).Window, Result);
                if Result /= No_Problem then
                   return;
                end if;
                Item.Work (2).Window := Item.Work (1).Window;
+               if Profile = Long_Term and then Item.Work (1).Window.Prediction then
+                  Read_Long_Term (Reader, Data, Item.Work (1).Window.Bands, Item.Work (2).Window.Behind);
+               end if;
                Mode := Get (Reader, Data, 2);
                if Mode = 3 then
                   Result := Reserved_Value;
@@ -1140,26 +1345,188 @@ package body Audiolib.Internal.AAC is
             end if;
          end if;
          for K in 1 .. (if Kind = Pair then 2 else 1) loop
-            Read_Stream (Reader, Data, Class, Shared, Item.Work (K), Result);
+            Read_Stream (Reader, Data, Profile, Class, Shared, Item.Work (K), Result);
             if Result /= No_Problem then
                return;
             end if;
             Fill_Noise (Item.Seed, Class, Item.Work (K));
          end loop;
+         if Shared then
+            Undo_Mid_Side (Class, Mask, Item.Work.all);
+         end if;
+         if Profile = Main then
+            for K in 1 .. (if Kind = Pair then 2 else 1) loop
+               Predict (Class, Item.States (Item.Config.Elements (Index).First + K - 1), Item.Work (K));
+            end loop;
+         end if;
          if Kind = Pair then
             if Shared then
-               Apply_Stereo (Class, Mask, Item.Work.all);
+               Undo_Intensity (Class, Mask, Item.Work.all);
             elsif (for some Book of Item.Work (2).Books => Book in Intensity_Book) then
                --  Intensity copies lines of the left channel, so both need the same windows.
                Result := Bad_Section;
                return;
             end if;
          end if;
-         Store (1, Item.Config.Elements (Index).First);
-         if Kind = Pair then
-            Store (2, Item.Config.Elements (Index).First + 1);
-         end if;
+         for K in 1 .. (if Kind = Pair then 2 else 1) loop
+            Item.States (Item.Config.Elements (Index).First + K - 1).Stream := Item.Work (K);
+         end loop;
       end Read_Channel_Element;
+
+      --  Read a coupling channel: the channels it goes to, its own stream, and the gains.
+      procedure Read_Coupling_Element is
+         Tag   : constant Natural := Get (Reader, Data, 4);
+         Index : Natural := 0;
+         Lists : Natural := 0;
+         Signs : Boolean;
+         Step  : Long_Float;
+
+         --  The channels of a target element; the first gain list not used yet is theirs.
+         procedure Read_Target (Coupling : in out Coupling_State) is
+            Wanted : constant Element_Kind := (if Flag (Reader, Data) then Pair else Single);
+            Number : constant Natural := Get (Reader, Data, 4);
+            Left, Right : Boolean := True;
+            First  : Natural := 0;
+
+            procedure Add (Channel : Positive) is
+            begin
+               Coupling.Count := Coupling.Count + 1;
+               Coupling.Targets (Coupling.Count) := (Channel => Channel, List => Lists);
+            end Add;
+         begin
+            for K in 1 .. Item.Config.Count loop
+               if Item.Config.Elements (K).Kind = Wanted and then Item.Config.Elements (K).Tag = Number then
+                  First := Item.Config.Elements (K).First;
+               end if;
+            end loop;
+            if First = 0 then
+               Result := Unexpected_Element;
+               return;
+            end if;
+            if Wanted = Single then
+               Add (First);
+            else
+               Left := Flag (Reader, Data);
+               Right := Flag (Reader, Data);
+               if Left or else not Right then
+                  Add (First);
+               end if;
+               if Left and then Right then
+                  Lists := Lists + 1;
+               end if;
+               if Right or else not Left then
+                  Add (First + 1);
+               end if;
+            end if;
+            Lists := Lists + 1;
+         end Read_Target;
+
+         --  The gain of Steps steps. No encoder needs a level this far from the channel's own.
+         function Gain (Steps : Integer) return Long_Float is
+         begin
+            if abs (Step * Long_Float (Steps)) > 60.0 then
+               Result := Bad_Scale_Factor;
+               return 0.0;
+            end if;
+            return 2.0 ** (-Step * Long_Float (Steps));
+         end Gain;
+
+         procedure Read_Gains (Coupling : in out Coupling_State; List : Natural) is
+            Stream : Channel_Stream renames Coupling.Channel.Stream;
+            --  The first list has the level of the channel itself.
+            Common : constant Boolean := List = 0 or else Coupling.Independent or else Flag (Reader, Data);
+            Symbol : Natural;
+            Steps  : Integer := 0;
+            Level  : Long_Float := 1.0;
+         begin
+            if Common and then List > 0 then
+               Get_Symbol (Reader, Data, Scale_Code, Symbol);
+               Level := Gain (Symbol - 60);
+            end if;
+            for Group in 0 .. Stream.Window.Groups - 1 loop
+               for Band in 0 .. Stream.Window.Bands - 1 loop
+                  if Stream.Books (Group, Band) /= Zero_Book then
+                     if not Common then
+                        Get_Symbol (Reader, Data, Scale_Code, Symbol);
+                        Steps := Steps + Symbol - 60;
+                        --  With signs, the lowest bit is one.
+                        Level := (if not Signs then Gain (Steps)
+                                  elsif Steps mod 2 = 1 then -Gain ((Steps - 1) / 2)
+                                  else Gain (Steps / 2));
+                     end if;
+                     Coupling.Gains (List, Group, Band) := Level;
+                  end if;
+               end loop;
+            end loop;
+            if Coupling.Independent then
+               Coupling.Gains (List, 0, 0) := Level;
+            end if;
+         end Read_Gains;
+      begin
+         for K in 1 .. Item.Config.Couplings loop
+            if Item.Config.Coupling_Tags (K) = Tag and then not Item.Couplings (K).Present then
+               Index := K;
+               exit;
+            end if;
+         end loop;
+         if Index = 0 then
+            Result := Unexpected_Element;
+            return;
+         end if;
+         declare
+            Coupling : Coupling_State renames Item.Couplings (Index);
+         begin
+            Coupling.Present := True;
+            Coupling.Count := 0;
+            Coupling.Independent := Flag (Reader, Data);
+            for K in 0 .. Get (Reader, Data, 3) loop
+               Read_Target (Coupling);
+               if Result /= No_Problem then
+                  return;
+               end if;
+            end loop;
+            Coupling.Shaped := Flag (Reader, Data);
+            Signs := Flag (Reader, Data);
+            Step := 0.125 * 2.0 ** Get (Reader, Data, 2);
+            Read_Stream (Reader, Data, Profile, Class, False, Item.Work (1), Result);
+            if Result /= No_Problem then
+               return;
+            end if;
+            Fill_Noise (Item.Seed, Class, Item.Work (1));
+            if Profile = Main then
+               Predict (Class, Coupling.Channel, Item.Work (1));
+            end if;
+            Coupling.Channel.Stream := Item.Work (1);
+            for List in 0 .. Lists - 1 loop
+               Read_Gains (Coupling, List);
+            end loop;
+         end;
+      end Read_Coupling_Element;
+
+      --  Add the lines of the dependent coupling channels that go in before (or, if Shaped, after) noise shaping.
+      procedure Couple_Lines (Shaped : Boolean) is
+      begin
+         for Coupling of Item.Couplings.all loop
+            if Coupling.Present and then not Coupling.Independent and then Coupling.Shaped = Shaped then
+               for Target of Coupling.Targets (1 .. Coupling.Count) loop
+                  Add_Lines (Class, Coupling.Channel.Stream, Coupling.Gains, Target.List,
+                             Item.States (Target.Channel).Stream.Lines);
+               end loop;
+            end if;
+         end loop;
+      end Couple_Lines;
+
+      procedure Finish_Lines (State : in out Channel_State) is
+      begin
+         if State.Stream.Window.Behind.Present then
+            Predict_From_Output (Item.Long_Plan, Class, State);
+         end if;
+      end Finish_Lines;
+
+      procedure Shape (State : in out Channel_State) is
+      begin
+         Shape_Noise (Class, State.Stream.Window, State.Stream.Shapings, State.Stream.Filters, State.Stream.Lines);
+      end Shape;
 
       procedure Skip_Bytes (Count : Natural) is
       begin
@@ -1217,12 +1584,15 @@ package body Audiolib.Internal.AAC is
       for K in From .. Byte_Offset'Min (Data'Last, From + 31) loop
          Item.Seed := (Item.Seed xor Unsigned_32 (Data (K))) * 16_777_619;
       end loop;
+      for Coupling of Item.Couplings.all loop
+         Coupling.Present := False;
+      end loop;
       Bits.Start (Reader, Data, From);
       loop
          case Get (Reader, Data, 3) is
             when 0      => Read_Channel_Element (Single);
             when 1      => Read_Channel_Element (Pair);
-            when 2      => Result := Coupling;
+            when 2      => Read_Coupling_Element;
             when 3      => Read_Channel_Element (Low_Frequency);
             when 4      => Skip_Data_Element;
             when 5      => Check_Program;
@@ -1247,8 +1617,38 @@ package body Audiolib.Internal.AAC is
       end if;
       Bits.Align (Reader);
       Next := Bits.Byte_Position (Reader);
+      for Coupling of Item.Couplings.all loop
+         if Coupling.Present then
+            Finish_Lines (Coupling.Channel);
+            Shape (Coupling.Channel);
+         else
+            Coupling := (others => <>);
+         end if;
+      end loop;
+      for State of Item.States.all loop
+         Finish_Lines (State);
+      end loop;
+      Couple_Lines (Shaped => False);
+      for State of Item.States.all loop
+         Shape (State);
+      end loop;
+      Couple_Lines (Shaped => True);
       for State of Item.States.all loop
          Synthesise (Item.Long_Plan, Item.Short_Plan, State);
+      end loop;
+      --  An independent coupling channel is mixed as samples. A dependent one needs its output only to predict from.
+      for Coupling of Item.Couplings.all loop
+         if Coupling.Present and then (Coupling.Independent or else Profile = Long_Term) then
+            Synthesise (Item.Long_Plan, Item.Short_Plan, Coupling.Channel);
+         end if;
+         if Coupling.Present and then Coupling.Independent then
+            for Target of Coupling.Targets (1 .. Coupling.Count) loop
+               for K in Line loop
+                  Item.States (Target.Channel).Mixed (K) := Item.States (Target.Channel).Mixed (K)
+                    + Coupling.Gains (Target.List, 0, 0) * Coupling.Channel.Output (K);
+               end loop;
+            end loop;
+         end if;
       end loop;
    end Decode_Block;
 

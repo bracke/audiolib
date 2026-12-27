@@ -202,6 +202,7 @@ package body Audiolib.Internal.Containers.ADTS is
          return;
       end if;
       Item.Channels := Config.Channels;
+      Item.History := A.History (Config.Profile);
       Scan (Item, Diags, Status);
       if Status /= Ok then
          D.Add (Diags, D.Source_Read_Failed, D.Error, "the source failed");
@@ -343,8 +344,7 @@ package body Audiolib.Internal.Containers.ADTS is
       Status : out Status_Code)
    is
       Target  : constant Block_Number := Frame / Block_Frames;
-      --  One block of history.
-      From    : constant Block_Number := (if Target > 0 then Target - 1 else 0);
+      From    : constant Block_Number := Block_Number'Max (0, Target - Block_Number (Item.History));
       Found   : Natural := 0;
       Ignored : Diagnostics.Diagnostic_List;
       Header  : A.ADTS_Header;

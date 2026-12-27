@@ -208,7 +208,7 @@ stays normative; this file records how its open points were read.
   ISO BMFF sample entry).
 - Matroska `A_PCM/INT/LIT` and `A_PCM/INT/BIG` at 8 bits are unsigned (draft-ietf-cellar-codec-14 §A_PCM).
 
-## AAC-LC (M6, ISO/IEC 14496-3 through 3GPP TS 26.410)
+## AAC (M6, ISO/IEC 14496-3 through 3GPP TS 26.410)
 
 - **What was read**: the 3GPP floating-point source, for the syntax, the constants the standard prescribes and
   the order of the tools. `Audiolib.Internal.AAC_Tables` holds those constants as band boundaries and canonical
@@ -225,8 +225,17 @@ stays normative; this file records how its open points were read.
   area has several, whose positions are then `Unassigned`.
 - **Noise substitution** uses random numbers derived from the block's own bytes, so a seek gives exactly the
   samples of a linear decode.
-- **Unsupported, not approximated**: coupling channels (ignoring them would give a wrong mix), prediction, gain
-  control, 960-sample frames, rates above 48 kHz. HE-AAC signalled explicitly (object types 5 and 29) is refused;
+- **Prediction in the Main profile**: one second-order backward-adaptive lattice predictor for each of the first lines,
+  in single precision with the rounding the standard gives, reset by groups and by short blocks. It runs on every long
+  block, whether the block uses it or not.
+- **Long term prediction** predicts the spectrum from the last two blocks of output and the aliased half behind them,
+  through the block's own window and noise shaping. Elements with a common window share the switch, not the lag.
+- **Coupling channels** are decoded like others and mixed in: as spectra before or after noise shaping, or, when
+  independent, as samples. One that the program configuration does not declare is damage.
+- **Seeking**: LTP is exact after at most 128 blocks on the conformance streams and Main after at most 300, when the
+  stream has reset every group of predictors. ADTS and WAVE seeks decode 128 and 360 blocks before the target.
+- **Unsupported, not approximated**: gain
+  control (the SSR profile), 960-sample frames, rates above 48 kHz. HE-AAC signalled explicitly (object types 5 and 29) is refused;
   signalled compatibly, or found as fill data, its AAC-LC part is decoded with one warning.
 - **ADTS**: opening reads every frame header, so the length is exact. Checksums are not checked. A damaged block
   gives silence of its length, and so do the blocks behind it in its frame, whose places are not known. A block

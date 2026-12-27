@@ -223,9 +223,11 @@ procedure Fuzz_Audio is
       end if;
       --  AAC blocks of every channel configuration: the input as it is, and behind a pair element's identifier;
       --  and the input as an AudioSpecificConfig.
-      for Number in 1 .. 7 loop
+      --  Then the same in the Main and the Long Term Prediction profile.
+      for Kind in 0 .. 20 loop
          Audiolib.Decoders.From_Container
-           ("mp4a", [16#12#, Byte (Number * 8)], 0, 0, 0, Config, Diags, S);
+           ("mp4a", [(case Kind / 7 is when 0 => 16#12#, when 1 => 16#0A#, when others => 16#22#),
+                     Byte ((Kind mod 7 + 1) * 8)], 0, 0, 0, Config, Diags, S);
          if S = Audiolib.Ok then
             Dec.Configure (Config, S, Fuzz_Limits);
             if S = Audiolib.Ok then

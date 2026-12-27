@@ -57,6 +57,7 @@ private
       Start        : Byte_Count := 0;
       Core         : Internal.AAC.Decoder;
       Channels     : Natural := 0;
+      History      : Positive := 1;             --  blocks decoded before the target of a seek
       Index        : Index_Table;
       Entries      : Natural := 0;
       Step         : Positive := 1;

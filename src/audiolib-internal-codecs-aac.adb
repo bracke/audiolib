@@ -42,12 +42,16 @@ package body Audiolib.Internal.Codecs.AAC is
              "the stream is HE-AAC: only its AAC-LC part is decoded, without the upper frequencies");
    end Report_Band_Replication;
 
-   function Plain_Setup (Sample_Rate : Positive; Channel_Configuration : Positive) return Byte_Array is
-      --  Object type 2 (5 bits), rate index 15 (4), the rate (24), the channel configuration (4), three zero flags.
+   function Plain_Setup (Profile : Internal.AAC.Profile_Kind; Sample_Rate : Positive; Channel_Configuration : Positive)
+                         return Byte_Array is
+      --  The object type (5 bits), rate index 15 (4), the rate (24), the channel configuration (4), three zero flags.
       Rate : constant Natural := Sample_Rate;
    begin
       return
-        [16#17#,
+        [(case Profile is
+             when Internal.AAC.Main           => 16#0F#,
+             when Internal.AAC.Low_Complexity => 16#17#,
+             when Internal.AAC.Long_Term      => 16#27#),
          Byte (128 + Rate / 2 ** 17),
          Byte (Rate / 2 ** 9 mod 256),
          Byte (Rate / 2 mod 256),
@@ -74,7 +78,7 @@ package body Audiolib.Internal.Codecs.AAC is
       elsif A.Frame_Length > Bounds.Max_Block_Frames then
          D.Add (Diags, D.Generic_Limit, D.Error, "an AAC block exceeds Max_Block_Frames");
          return;
-      elsif A.Memory (Config.Channels) > Bounds.Max_Decoder_Memory then
+      elsif A.Memory (Config) > Bounds.Max_Decoder_Memory then
          D.Add (Diags, D.Generic_Limit, D.Error, "the AAC decoder exceeds Max_Decoder_Memory");
          return;
       end if;
