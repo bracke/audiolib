@@ -16,6 +16,7 @@
 | M11 Core Audio files with PCM and ALAC | complete |
 | M12 ADPCM (Microsoft and IMA) | complete |
 | M13 DTS (the core) | complete |
+| M14 AAC in MP4 files (`.m4a`) | complete |
 
 ## Known limits
 
@@ -38,6 +39,9 @@
   as its first kind of frame goes; the others are skipped. MPEG-2 multichannel extensions are ignored: the two
   compatible channels are decoded.
 - Core Audio files (`.caf`) are read with PCM and ALAC; other codecs in them are refused.
+- MP4 files (`.m4a`, `.mp4`, `.mov`): only AAC in the first sound track is read. Movie fragments, compact sample sizes
+  (`stz2`), more than one sample description and encrypted sound are refused. Of an edit list only the first edit with
+  media is applied; an empty edit (a delay) and later edits are ignored with a warning.
 - Opus forward error correction is not
   used (LBRR data is skipped, as the reference decoder does when FEC is off).
 - After an Opus seek, SILK frames do not return exactly to the samples of a linear decode: a decoder reset

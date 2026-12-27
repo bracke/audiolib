@@ -15,6 +15,7 @@ package body Audiolib is
          when AC3_Stream        => "ac3",
          when CAF               => "caf",
          when DTS_Stream        => "dts",
+         when MP4_File          => "mp4",
          when RF64              => "rf64",
          when AIFF              => "aiff",
          when MP3_Stream        => "mpeg-audio");

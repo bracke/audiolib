@@ -107,6 +107,8 @@ package body Audiolib.Formats is
          return AIFF;
       elsif Head = "caff" then
          return CAF;
+      elsif Prefix'Length >= 8 and then Text (Prefix, 4, 4) = "ftyp" then
+         return MP4_File;
       elsif Text (Prefix, 0, 3) = "ID3" or else MPEG_Header (Prefix) then
          return MP3_Stream;
       elsif FLAC_Frame (Prefix, Prefix'First) then

@@ -140,6 +140,9 @@ package body Audiolib.Testing.Test_Foundation is
       Check (Detect (Bytes ("fLaC" & ASCII.NUL)) = FLAC_Stream, "FLAC");
       Check (Detect (Bytes ("OggS" & ASCII.NUL)) = Ogg, "Ogg");
       Check (Detect (Bytes ("FORM....AIFF")) = AIFF, "AIFF");
+      Check (Detect (Bytes ("....ftypM4A ")) = MP4_File, "MP4");
+      Check (Detect (Bytes ("....ftyp")) = MP4_File, "MP4 at its shortest");
+      Check (Detect (Bytes ("....fty")) /= MP4_File, "not MP4 when cut");
       Check (Detect (Bytes ("ID3" & ASCII.EOT & ASCII.NUL)) = MP3_Stream, "ID3");
       Check (Detect ([16#FF#, 16#FB#, 16#90#, 16#64#]) = MP3_Stream, "an MPEG audio header");
       Check (Detect ([16#FF#, 16#FB#, 16#F0#, 16#64#]) = Unknown_Container, "bit rate index 15");

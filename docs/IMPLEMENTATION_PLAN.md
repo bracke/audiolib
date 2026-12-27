@@ -71,6 +71,10 @@ The requirements here are normative unless labelled an example, a target or a de
   ISO BMFF, QuickTime and Matroska. HE-AAC is left out.
 - Owner instruction 2026-12-27: everything missing in audio except HE-AAC. The Main and Long Term Prediction profiles
   and coupling channels extend M6.
+- Owner decision 2026-12-27: audiolib reads AAC in ISO BMFF and QuickTime files (`.m4a`) itself, as M14, so that a
+  reader of sound alone (an EPUB's narration) needs no video crate; videolib keeps refusing files without a video track.
+  Only the first sound track is read, with its `mp4a` sample entry; movie fragments are not. audiolib still does not
+  depend on videolib.
 
 ## 2. Standards and test material
 
@@ -448,6 +452,21 @@ Acceptance:
   decode.
 - M13-05: packets with one or more frames and with extensions decode as the stream does.
 - M13-06: damaged frames, limits and failing sources give their documented status; mutated input never raises.
+
+### M14 — AAC in MP4 files
+
+Tasks: the boxes of ISO BMFF and QuickTime files, the first sound track and its `mp4a` sample entry (sound description
+versions 0 to 2, `esds` also inside `wave`), the sample table (`stsz`, `stsc`, `stco`, `co64`, `stts`), the first edit with
+media of the edit list; exact length and seeking.
+
+Acceptance:
+
+- M14-01: every MP4 file of the ISO/IEC 14496-26 conformance set reads as its packets decode, seeks included; files with the
+  movie box last, 64-bit offsets and sizes, a video track first, QuickTime descriptions and edit lists give the samples they
+  present.
+- M14-02: damaged, cut, fragmented and unsupported files and the limits give their documented status; a damaged packet
+  becomes silence of its length.
+- M14-03: mutated and cut files never raise.
 
 ## 10. Definition of done
 

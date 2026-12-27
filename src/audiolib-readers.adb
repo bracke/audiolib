@@ -5,6 +5,7 @@ with Audiolib.Internal.Containers.ADTS;
 with Audiolib.Internal.Containers.CAF;
 with Audiolib.Internal.Containers.DTS;
 with Audiolib.Internal.Containers.FLAC;
+with Audiolib.Internal.Containers.MP4;
 with Audiolib.Internal.Containers.MPEG_Audio;
 with Audiolib.Internal.Containers.Ogg;
 with Audiolib.Internal.Containers.WAV;
@@ -63,6 +64,8 @@ package body Audiolib.Readers is
             Item.Impl := new Internal.Containers.CAF.CAF_Reader;
          when DTS_Stream =>
             Item.Impl := new Internal.Containers.DTS.DTS_Reader;
+         when MP4_File =>
+            Item.Impl := new Internal.Containers.MP4.MP4_Reader;
          when MP3_Stream =>
             Item.Impl := new Internal.Containers.MPEG_Audio.MPEG_Reader;
          when Unknown_Container =>

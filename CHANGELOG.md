@@ -66,4 +66,7 @@
   the offline oracle of random frames (`make_dts_oracle`, 14 committed cases); fuzzing. `Audiolib.DTS_Stream`, `Audiolib.DTS`
   and the diagnostics `dts_*` are new enumeration values; `Supported_Container` and `Supported_Codec` now end with `DTS_Stream`
   and `DTS`. `Formats.Signature_Bytes` is 20.
+- M14: AAC in ISO BMFF and QuickTime files (`.m4a`, `.mp4`, `.mov`): the first sound track, sound descriptions of
+  versions 0 to 2, 32 and 64-bit chunk offsets, the first edit of the edit list, exact length and seeking.
+  `Audiolib.MP4_File` is a new enumeration value; `Supported_Container` now ends with `MP4_File`.
 - AC-3 with two programmes and a low frequency channel delivers that channel too, instead of leaving it out.

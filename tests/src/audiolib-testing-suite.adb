@@ -6,6 +6,7 @@ with Audiolib.Testing.Test_ADPCM;
 with Audiolib.Testing.Test_DTS;
 with Audiolib.Testing.Test_ALAC;
 with Audiolib.Testing.Test_CAF;
+with Audiolib.Testing.Test_MP4;
 with Audiolib.Testing.Test_FLAC;
 with Audiolib.Testing.Test_Foundation;
 with Audiolib.Testing.Test_Ogg;
@@ -35,6 +36,7 @@ package body Audiolib.Testing.Suite is
       Add (Result, new Audiolib.Testing.Test_MPEG.Test);
       Add (Result, new Audiolib.Testing.Test_ALAC.Test);
       Add (Result, new Audiolib.Testing.Test_CAF.Test);
+      Add (Result, new Audiolib.Testing.Test_MP4.Test);
       Add (Result, new Audiolib.Testing.Test_Playback.Test);
       Add (Result, new Audiolib.Testing.Test_ADPCM.Test);
       Add (Result, new Audiolib.Testing.Test_DTS.Test);

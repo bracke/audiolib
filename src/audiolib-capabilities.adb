@@ -4,7 +4,8 @@ package body Audiolib.Capabilities is
 
    function Container_Support (Kind : Container_Kind) return Support_Level is
      (case Kind is
-         when WAV | FLAC_Stream | Ogg | ADTS | AC3_Stream | MP3_Stream | CAF | DTS_Stream => Verified,
+         when WAV | FLAC_Stream | Ogg | ADTS | AC3_Stream | MP3_Stream | CAF | DTS_Stream
+            | MP4_File => Verified,
          when RF64 | AIFF                 => Unsupported,
          when Unknown_Container           => Unsupported);
 
@@ -24,6 +25,7 @@ package body Audiolib.Capabilities is
          when AC3_Stream  => (if Codec in AC3 | EAC3 then Verified else Unsupported),
          when DTS_Stream  => (if Codec = DTS then Verified else Unsupported),
          when CAF         => (if Codec in PCM | ADPCM | ALAC then Verified else Unsupported),
+         when MP4_File    => (if Codec = AAC then Verified else Unsupported),
          when MP3_Stream  => (if Codec = MPEG_Audio then Verified else Unsupported),
          when others      => Unsupported);
 
@@ -79,6 +81,10 @@ package body Audiolib.Capabilities is
          "AAC-LC, Main, SSR and LTP in ADTS frames: 7.35 to 96 kHz, 1 to 8 channels, one to four blocks per frame,"
          & " exact seeking;"
          & " checksums are not checked; of HE-AAC streams only the AAC-LC part"
+      elsif Kind = MP4_File and then Codec = AAC then
+         "the first sound track's mp4a sample entry (ISO BMFF and QuickTime versions 0 to 2): AAC-LC, Main, SSR and"
+         & " LTP, 7.35 to 96 kHz, 1 to 8 channels, the first edit with media of the edit list applied, exact seeking;"
+         & " not movie fragments; of HE-AAC streams only the AAC-LC part"
       elsif Kind = Unknown_Container and then Codec = AAC then
          "ISO BMFF and QuickTime mp4a and Matroska A_AAC (an AudioSpecificConfig): AAC-LC, Main, SSR and LTP,"
          & " 7.35 to 96 kHz, 1 to 8 channels, coupling channels,"

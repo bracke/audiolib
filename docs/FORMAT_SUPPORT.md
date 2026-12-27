@@ -19,6 +19,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | mpeg-audio | verified |
 | caf | verified |
 | dts | verified |
+| mp4 | verified |
 | rf64 | unsupported |
 | aiff | unsupported |
 
@@ -55,6 +56,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | caf | alac | verified | ALAC with its packet table: 16, 20, 24 and 32 bits, 1 to 8 channels, exact length and seeking |
 | caf | adpcm | verified | ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768 |
 | dts | dts | verified | the DTS core: 8 to 48 kHz, 1 to 5.1 channels, 16-bit and 14-bit words of either byte order; of DTS-ES, DTS 96/24 and DTS-HD the core only; .dtshd files; exact length, seeking with a lead-in of 4096 samples |
+| mp4 | aac | verified | the first sound track's mp4a sample entry (ISO BMFF and QuickTime versions 0 to 2): AAC-LC, Main, SSR and LTP, 7.35 to 96 kHz, 1 to 8 channels, the first edit with media of the edit list applied, exact seeking; not movie fragments; of HE-AAC streams only the AAC-LC part |
 
 ### Features
 
