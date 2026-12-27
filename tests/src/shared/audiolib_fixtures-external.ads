@@ -2,8 +2,9 @@
 --  The pinned external test corpora.
 --  @description
 --  The FLAC decoder testbench of the IETF CELLAR working group (CC0-1.0) is fetched at test time by
---  fetch_vectors at a pinned commit, and the Opus test vectors of RFC 8251 section 11 as their pinned archive;
---  neither is committed, and every file is pinned by size and SHA-256 here.
+--  fetch_vectors at a pinned commit, the Opus test vectors of RFC 8251 section 11 as their pinned archive, and
+--  the AAC conformance streams of ISO/IEC 14496-26 file by file. None is committed, and every file is pinned by
+--  size and SHA-256 here.
 package Audiolib_Fixtures.External is
 
    --  A file name.
@@ -14,7 +15,8 @@ package Audiolib_Fixtures.External is
    --  @enum Uncommon Files with uncommon features: decoded or rejected as unsupported.
    --  @enum Faulty Files that violate the format: rejected or reported damaged.
    --  @enum Opus_Vector An Opus test vector: a .bit stream with its .dec and m.dec reference outputs.
-   type Group_Kind is (Subset, Uncommon, Faulty, Opus_Vector);
+   --  @enum AAC_Conformance An AAC stream in MP4 or a reference waveform of ISO/IEC 14496-26.
+   type Group_Kind is (Subset, Uncommon, Faulty, Opus_Vector, AAC_Conformance);
 
    --  One file of a corpus.
    --  @field Group Its group.
@@ -419,6 +421,175 @@ package Audiolib_Fixtures.External is
       (Opus_Vector,
        new String'("opus_newvectors/testvector12m.dec"),
        5_114_880, "bd7f89a4cb02fb8dcb8fca4425bbcfdbdb3487beed9cd9d49883beb0960e617b")];
+
+   --  The AAC-LC conformance streams of ISO/IEC 14496-26 (compressedMp4) and their reference waveforms
+   --  (referencesWav), from ISO's publicly available files: a stream NAME.mp4 has the references NAME.wav, or
+   --  NAME_f00.wav and on for its channels.
+   AAC_Streams_URL    : constant String :=
+     "https://standards.iso.org/ittf/PubliclyAvailableStandards/ISO_IEC_14496-26_2010_Bitstreams/DVD1/"
+     & "mpeg4audio-conformance/compressedMp4/";
+   AAC_References_URL : constant String :=
+     "https://standards.iso.org/ittf/PubliclyAvailableStandards/ISO_IEC_14496-26_2010_Bitstreams/DVD2/"
+     & "mpeg4audio-conformance/referencesWav/";
+
+   --  The directory below tests/fixtures/external they are fetched into.
+   AAC_Directory : constant String := "aac-conformance";
+
+   --  Every tool of the profile, and every sampling rate from 8 to 48 kHz.
+   AAC_Files : constant Corpus_Files :=
+     [(AAC_Conformance,
+       new String'("al00_44.mp4"),
+       63_029, "27017a8c971a09502587b5bd1157277fcab20433b1f2fcd31fb35f21d533f372"),
+      (AAC_Conformance,
+       new String'("al00_44.wav"),
+       986_324, "fa1eb1a8ac484d06797f1e30a18f9ff942efa117a6311e54f664aeaeb90e5cb0"),
+      (AAC_Conformance,
+       new String'("al00_08.mp4"),
+       38_728, "6560ade6914c8daa492d9fb2836c889b568471124f658c312e1cd14ec1cd319d"),
+      (AAC_Conformance,
+       new String'("al00_08.wav"),
+       175_316, "6a089479aefa80b4da891eef6d5bba7204c485a42b987ab97a8dedca8bd26370"),
+      (AAC_Conformance,
+       new String'("al01_48.mp4"),
+       69_727, "7bb327dfa70e161e34c8391d046bf98c8c8dcf5ea04b98d7b95ec180fd75b56f"),
+      (AAC_Conformance,
+       new String'("al01_48.wav"),
+       1_179_860, "9aec8bd5f65265ca729cb6259223e5435aacb169c4af9230f1f7e03a7d0b7b4e"),
+      (AAC_Conformance,
+       new String'("al01_11.mp4"),
+       42_657, "77178cbf10f9384f101e93a1177ded136194a880349c8e4c79a4d6b68b4f5b25"),
+      (AAC_Conformance,
+       new String'("al01_11.wav"),
+       267_476, "0055cc224e324f70cd50f576b84319ace16cda31028af21cf0909514b2efe7f9"),
+      (AAC_Conformance,
+       new String'("al02_44.mp4"),
+       69_329, "1c00ddfd0a09cbc892db404c279e3b6a00db24a0db21337f797c4a4a39bedac1"),
+      (AAC_Conformance,
+       new String'("al02_44.wav"),
+       1_084_628, "67ad0252a0eabeef17dd0860f636f76ac5b31f6e67d59b3862fa9ec8bc8f0bf7"),
+      (AAC_Conformance,
+       new String'("al02_12.mp4"),
+       42_447, "e995ebce6969a130f08d5d2ba0f20f0176cb4adc60f454757aae4932552932dd"),
+      (AAC_Conformance,
+       new String'("al02_12.wav"),
+       292_052, "caf266851cbdc5f9b57751c91deb84aae65ed99141a57e605fc2a666b72f9e6d"),
+      (AAC_Conformance,
+       new String'("al03_44.mp4"),
+       69_531, "031768c6496907055bde4c138808850327bae81f06ee062b7e2866b1ca8227d5"),
+      (AAC_Conformance,
+       new String'("al03_44.wav"),
+       1_084_628, "db4755ffd03b4141d9962a613ca3ca0f69616fe7526eb890566f9c3ea824e346"),
+      (AAC_Conformance,
+       new String'("al03_16.mp4"),
+       42_946, "87c64a9f05873a99b6431b8e16d06a6d36bebe606c71e1b88a8a489579e66552"),
+      (AAC_Conformance,
+       new String'("al03_16.wav"),
+       390_356, "7f5103537b67d0da729fdfce05d20fa379136a6236590811f87eae4c79c88546"),
+      (AAC_Conformance,
+       new String'("al04_48.mp4"),
+       69_731, "fd2ac46d859b86a6235e38f56a06d6dece6327489321412017c3663f7f01e373"),
+      (AAC_Conformance,
+       new String'("al04_48.wav"),
+       1_179_860, "ab86ce0fdce80aa1d09e546e393c6d65b2b825da874b659c5721bfe87e92f43b"),
+      (AAC_Conformance,
+       new String'("al04_22.mp4"),
+       68_216, "9d08fb017499cc985b4aab5065252487f33ad00aa4b9c66345fb10d0fd10da32"),
+      (AAC_Conformance,
+       new String'("al04_22.wav"),
+       540_884, "382d84a71911d090eb00350cf9d43ed5e601cad140236abc6b81c3b58302095d"),
+      (AAC_Conformance,
+       new String'("al05_44.mp4"),
+       122_175, "cb322e5b75b3ef3a5e421f030521ed81028dc73d565f5250df3928b86c389de4"),
+      (AAC_Conformance,
+       new String'("al05_44.wav"),
+       1_954_004, "c2c09696c3d3a13611803819af5a2f46d5b18cc48d930736c4dd582e646bbc3e"),
+      (AAC_Conformance,
+       new String'("al05_24.mp4"),
+       120_831, "0566dbea001f5e44a42737078ff25853420fa8b62fe2785e531568523c3892d6"),
+      (AAC_Conformance,
+       new String'("al05_24.wav"),
+       1_056_980, "9cde6270cb76fed5a36343975f5b26c72f1f661b439ce07d00b1ffbddfc89aac"),
+      (AAC_Conformance,
+       new String'("al06_48.mp4"),
+       201_482, "4474d9b2199eb972514a22186034e1fe3d273cab32d5c65f877e33c3b2df5397"),
+      (AAC_Conformance,
+       new String'("al06_48_f00.wav"),
+       1_179_860, "178d347d443b36c0daeb57fbaad7df10820dc0faba8ce7cf41199160f0071049"),
+      (AAC_Conformance,
+       new String'("al06_48_f01.wav"),
+       1_179_860, "be569e6141624bcc4a0aca6842a391516df63017cc576a739c8987d432dbec4e"),
+      (AAC_Conformance,
+       new String'("al06_48_f02.wav"),
+       1_179_860, "a960594df328eb7664f6206b4d2c4aa785b875c7ad689a49ead885abd2aea957"),
+      (AAC_Conformance,
+       new String'("al06_32.mp4"),
+       200_906, "a1f5afac3bf270896795cf09b822da301d602bc31069d8349e2bbbcd7967ba93"),
+      (AAC_Conformance,
+       new String'("al06_32_f00.wav"),
+       786_644, "064ed4d22102eca5bfa8bf42946a5e5c71cacaeb82ca8887425f21738e6611e5"),
+      (AAC_Conformance,
+       new String'("al06_32_f01.wav"),
+       786_644, "c7a017503c2cbdf6dd08d6cb5a2b5d9e6907d4213a3ce90f602bdd8390c486a1"),
+      (AAC_Conformance,
+       new String'("al06_32_f02.wav"),
+       786_644, "c9b71d7487dbfa358c01aa61bd72c19b2b215d5414fdaef240cd02e97ef33c88"),
+      (AAC_Conformance,
+       new String'("al14_44.mp4"),
+       19_640, "82d2054a7fa5c177d60a38b4431b6a3b72909bee30e60ffb3fa371313ccd95bb"),
+      (AAC_Conformance,
+       new String'("al14_44.wav"),
+       307_400, "7087e756bbb536c3ddf65402e32035b0567e77ae0e3b13f28fdf74fef7c3dc67"),
+      (AAC_Conformance,
+       new String'("al14_16.mp4"),
+       10_903, "8fdcac186033927f3e237ea93e4204e76d43d4e2d07a84bf56c06a850dbf3d8c"),
+      (AAC_Conformance,
+       new String'("al14_16.wav"),
+       116_936, "c5247b15e374122a88fd2e257cf6fd3db98a02e8479021b4051346022f4ddfa1"),
+      (AAC_Conformance,
+       new String'("al16_48.mp4"),
+       309_708, "1204b5c5edb68390558ac236683fe90f4906050ed77aee243fe3555ae6d49b47"),
+      (AAC_Conformance,
+       new String'("al16_48_f00.wav"),
+       921_800, "ce1d881282fae96570a272eb3e2e85f4edcb78a409f55ddf50af7bcd6598d173"),
+      (AAC_Conformance,
+       new String'("al16_48_f01.wav"),
+       921_800, "2f739c8745ae1e5dfc7b192d3d14e58274d0b24d8a7b924ec03078400007cac8"),
+      (AAC_Conformance,
+       new String'("al16_48_f02.wav"),
+       921_800, "a5108a0cbfff5d7a5508b711f04fd46242ee4ee5f86654af045bd35f5bd9bd3e"),
+      (AAC_Conformance,
+       new String'("al16_11.mp4"),
+       77_340, "861a943876933aaae0b92ca018ff568ebd78e1708de695063d1f403ec141233a"),
+      (AAC_Conformance,
+       new String'("al16_11_f00.wav"),
+       212_168, "e3352c07896c2344599f80e265b7ed3ae9ed2d7f7c7e09ae9964aef573bb58a9"),
+      (AAC_Conformance,
+       new String'("al16_11_f01.wav"),
+       212_168, "3cd59faa0733a5551705f94183ee5f2b4dd287ee1f5ca3689601dff5a276f02a"),
+      (AAC_Conformance,
+       new String'("al16_11_f02.wav"),
+       212_168, "f81e180313fc03da9db93999f6205d54c613fa3d3859c22a9a50f3195e214a5d"),
+      (AAC_Conformance,
+       new String'("al17_44.mp4"),
+       122_850, "9d26cd8f1066385b06f6e53f6cf2c85e2d3eb72c970e1ae50f0d46d1c1a3bc18"),
+      (AAC_Conformance,
+       new String'("al17_44.wav"),
+       1_972_432, "c7b343c0240a1b1e3c3d0b39bc28dc24ffb71c6bf2f90aaa4f218dc691c9a133"),
+      (AAC_Conformance,
+       new String'("al17_22.mp4"),
+       121_562, "966b100325082112a8ddaf05401eaab99223d40818f0292cc6db19bc7343f071"),
+      (AAC_Conformance,
+       new String'("al17_22.wav"),
+       983_248, "6c7c0f8f8f07ea3a6fd3bd5c54b5b9b766cb9bae2155417a2180edb9d8533e16"),
+      (AAC_Conformance,
+       new String'("al07_44.mp4"),
+       436_407, "65537ff50e3920c2e9b6f9c6d5b8b3e7612529e00c03101de1e0b14b4ee4b167"),
+      (AAC_Conformance,
+       new String'("al18_44.mp4"),
+       546_969, "4730cf09e9b599f5376fa398e9901876b527114e08b4b857d80270375de85e21"),
+      (AAC_Conformance,
+       new String'("al18_44.wav"),
+       8_641_736, "09150b2962ccab2d47c85b6a3298d0b02c9ff521ebc41823db9b7cb589ceaca6")];
 
    --  The names of the files of Files that are missing in Directory or differ in size or SHA-256, at most five,
    --  or "" when all match.

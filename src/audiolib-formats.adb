@@ -1,4 +1,5 @@
 with Audiolib.Diagnostics;
+with Audiolib.Internal.AAC;
 with Audiolib.Internal.FLAC;
 
 package body Audiolib.Formats is
@@ -49,6 +50,15 @@ package body Audiolib.Formats is
       return Status = Ok;
    end FLAC_Frame;
 
+   --  Whether an ADTS frame header (AAC) starts at Prefix'First.
+   function ADTS_Header (Prefix : Byte_Array) return Boolean is
+      Header : Internal.AAC.ADTS_Header;
+      Valid  : Boolean;
+   begin
+      Internal.AAC.Parse_ADTS (Prefix, Prefix'First, Header, Valid);
+      return Valid;
+   end ADTS_Header;
+
    function Detect (Prefix : Byte_Array) return Container_Kind is
       Head : constant String := Text (Prefix, 0, 4);
    begin
@@ -70,6 +80,9 @@ package body Audiolib.Formats is
          --  A FLAC stream that starts at a frame header (RFC 9639 §9). 16#FFF8# and 16#FFF9# have the reserved
          --  MPEG layer 0, so they are never an MPEG audio header.
          return FLAC_Stream;
+      elsif ADTS_Header (Prefix) then
+         --  The layer is 0 here too, and a FLAC header was ruled out by its CRC-8.
+         return ADTS;
       else
          return Unknown_Container;
       end if;
@@ -100,15 +113,18 @@ package body Audiolib.Formats is
               Byte_Count (Prefix (6)) * 2 ** 21 + Byte_Count (Prefix (7)) * 2 ** 14
               + Byte_Count (Prefix (8)) * 2 ** 7 + Byte_Count (Prefix (9));
             After : constant Byte_Count := 10 + Size + (if (Prefix (5) and 16#10#) /= 0 then 10 else 0);
-            Next  : Byte_Array (0 .. 3) := [others => 0];
+            Next  : Byte_Array (0 .. Internal.AAC.ADTS_Header_Bytes - 1) := [others => 0];
          begin
             Source.Read_At (After, Next, Last, Status);
             if Status /= Ok then
                Kind := Unknown_Container;
                return;
             end if;
-            if Last = 3 and then Text (Next, 0, 4) = "fLaC" then
+            if Last >= 3 and then Text (Next, 0, 4) = "fLaC" then
                Kind := FLAC_Stream;
+               Start := After;
+            elsif ADTS_Header (Next (0 .. Last)) then
+               Kind := ADTS;
                Start := After;
             end if;
          end;

@@ -88,6 +88,12 @@ is
    --  @enum Opus_Bad_Header An OpusHead or OpusTags header with the wrong signature, version or length.
    --  @enum Opus_Bad_Mapping An OpusHead channel mapping that breaks its family's rules.
    --  @enum Opus_Bad_Packet An Opus audio packet that cannot be decoded; it is skipped.
+   --  @enum Aac_Bad_Configuration An AAC configuration or the first ADTS header is invalid.
+   --  @enum Aac_Unsupported An AAC profile, sampling rate, channel layout or coding tool that is not supported.
+   --  @enum Aac_Bad_Block A damaged AAC block; it gives no samples (an ADTS reader delivers silence instead).
+   --  @enum Aac_Band_Replication An HE-AAC stream of which only the AAC-LC part is decoded.
+   --  @enum Adts_Lost_Sync Bytes between ADTS frames were skipped.
+   --  @enum Adts_Truncated_Frame The source ends inside an ADTS frame, which is ignored.
    --  @enum Seek_Out_Of_Range A seek target beyond the end of the stream.
    type Diagnostic_Code is
      (No_Diagnostic,
@@ -120,6 +126,9 @@ is
       Vorbis_Bad_Mapping, Vorbis_Bad_Mode, Vorbis_Bad_Packet,
       --  Opus.
       Opus_Bad_Header, Opus_Bad_Mapping, Opus_Bad_Packet,
+      --  AAC.
+      Aac_Bad_Configuration, Aac_Unsupported, Aac_Bad_Block, Aac_Band_Replication, Adts_Lost_Sync,
+      Adts_Truncated_Frame,
       --  Seeking.
       Seek_Out_Of_Range);
 

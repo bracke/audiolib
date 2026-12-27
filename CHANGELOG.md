@@ -24,3 +24,7 @@
   OpusTags, pre-skip, output gain, trimming and seeking with pre-roll; packet-level Opus from `A_OPUS`; the
   RFC 8251 vectors (fetched by `fetch_vectors`) with final ranges and `opus_compare` in Ada; the offline
   libopus oracle (`make_opus_oracle`, 9 committed cases); Opus fuzzing.
+- M6: AAC-LC: AudioSpecificConfig and program configurations, every tool of the profile, 7.35 to 48 kHz; ADTS
+  files with exact length and seeking; packet-level AAC from `mp4a` and `A_AAC`; ISO/IEC 14496-26 streams (fetched
+  by `fetch_vectors`) against the reference waveforms; the offline AAC oracle (`make_aac_oracle`, 4 committed
+  cases); AAC fuzzing. `Audiolib.ADTS` and the diagnostics `aac_*` and `adts_*` are new enumeration values.

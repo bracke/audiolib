@@ -14,6 +14,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | wav | verified |
 | flac | verified |
 | ogg | verified |
+| adts | verified |
 | rf64 | unsupported |
 | aiff | unsupported |
 | mpeg-audio | unsupported |
@@ -26,11 +27,13 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | flac | verified | Matroska A_FLAC and ISO BMFF fLaC (dfLa): one FLAC frame per packet |
 | packets | vorbis | verified | Matroska A_VORBIS (Xiph-laced headers): one Vorbis audio packet per packet |
 | packets | opus | verified | Matroska A_OPUS (an OpusHead as codec private data): one Opus packet per packet, every sample returned |
+| packets | aac | verified | ISO BMFF and QuickTime mp4a and Matroska A_AAC (an AudioSpecificConfig): AAC-LC, 7.35 to 48 kHz, 1 to 8 channels, 1024-sample blocks; of compatibly signalled HE-AAC only the AAC-LC part |
 | wav | pcm | verified | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit |
 | flac | flac | verified | RFC 9639 streamable and non-subset streams: 4 to 32 bits, 1 to 8 channels, fixed and variable blocks, CRC and MD5 checked, seek tables, Vorbis comments, streams without metadata |
 | ogg | flac | verified | the Ogg FLAC mapping 1.0: one FLAC frame per packet, CRC and MD5 checked, exact seeking |
 | ogg | vorbis | verified | Vorbis I in Ogg (RFC 3533): every floor, residue, mapping and codebook type, 1 to 8 channels, page CRC checked, granule trimming, multiplexed and chained streams, exact seeking |
 | ogg | opus | verified | Opus (RFC 6716, RFC 8251) in Ogg (RFC 7845): SILK, CELT and hybrid, mapping families 0, 1 and 255, 1 to 8 channels by default (at most 255), pre-skip, output gain and end trimming, exact seeking with 80 ms pre-roll |
+| adts | aac | verified | AAC-LC in ADTS frames: 7.35 to 48 kHz, 1 to 8 channels, one to four blocks per frame, exact seeking; checksums are not checked; of HE-AAC streams only the AAC-LC part |
 
 ### Features
 
@@ -97,12 +100,21 @@ it differs, so this page cannot claim more than the library reports. `verified` 
   families 0, 1 and 255, 1 to 8 channels); see `tests/fixtures/MANIFEST.md`.
 - **Opus packets** (M5): Matroska `A_OPUS` with an OpusHead as CodecPrivate, one packet per packet, every
   decoded sample returned (CodecDelay and DiscardPadding are the container's).
+- **AAC-LC** (M6): blocks of 1024 samples, 7.35 to 48 kHz, channel configurations 1 to 7 and program
+  configurations, 1 to 8 channels by default; long, start, short and stop windows, sine and Kaiser-Bessel;
+  pulses, mid/side and intensity stereo, noise substitution, temporal noise shaping. Equal to the reference
+  waveforms of 20 ISO/IEC 14496-26 streams (8 to 48 kHz) within 2^-22, and to FFmpeg on 4 ADTS streams of 1, 2,
+  6 and 8 channels within 2^-15.
+- **ADTS** (M6): one to four blocks per frame, with or without checksums (not checked), after an ID3 tag; exact
+  length and seeking; damaged stretches are skipped or become silence, and are reported.
+- **AAC packets** (M6): ISO BMFF and QuickTime `mp4a` and Matroska `A_AAC` with an AudioSpecificConfig;
+  `A_AAC/MPEG2/LC` and `A_AAC/MPEG4/LC` also without one. One raw data block per packet.
 - **Ogg FLAC** (M3, mapping 1.0): the FLAC frames of M2 in Ogg, with or without a header count; exact
   seeking from the frame headers; the STREAMINFO MD5 after a linear decode.
 
 ## Not supported
 
-Encoding, resampling, device output, embedded pictures, AAC (not pursued), MP3 and other lossy codecs;
+Encoding, resampling, device output, embedded pictures, HE-AAC and AAC above 48 kHz, MP3 and other lossy codecs;
 Opus in ISO BMFF (`Opus`, recognised and reported unsupported), Opus forward error correction (LBRR data is
 skipped, as the reference does when FEC is off); FLAC streams whose properties change mid-stream; chained Ogg
 links whose codec, channels or rate change; Speex and Theora streams in Ogg (reported and ignored). See

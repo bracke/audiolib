@@ -29,7 +29,7 @@ procedure Check_All is
    Pending  : Natural := 0;
 
    --  The milestones whose acceptance criteria are implemented and evidenced by named tests or lanes.
-   Completed : constant String := "M0 M1 M2 M3 M4 M5";
+   Completed : constant String := "M0 M1 M2 M3 M4 M5 M6";
 
    --  The remaining milestones of the first release (docs/ROADMAP.md).
    Open_Milestones : constant array (Positive range <>) of Unbounded_String :=
@@ -105,12 +105,14 @@ procedure Check_All is
       Alr_Lane ("M0-01 library builds (validation, relocatable)", Root,
                 [A ("-n"), A ("build"), A ("--"), A ("-XAUDIOLIB_LIBRARY_KIND=relocatable")]);
       Alr_Lane ("M0-01 test suite builds", Root & "/tests", [A ("-n"), A ("build")]);
-      Report ("M2-01 M5-02 the FLAC testbench and the RFC 8251 Opus vectors are fetched pinned, digests match",
+      Report ("M2-01 M5-02 M6-02 the FLAC, Opus and AAC conformance files are fetched pinned, digests match",
               Run ("fetch_vectors", Root, Tool ("fetch_vectors"), [1 .. 0 => <>]));
       Report ("M3-02 M3-03 the Vorbis oracle files match their pinned digests",
               Run ("make_vorbis_oracle", Root, Tool ("make_vorbis_oracle"), [A ("--check")]));
       Report ("M5-03 the Opus oracle files match their pinned digests",
               Run ("make_opus_oracle", Root, Tool ("make_opus_oracle"), [A ("--check")]));
+      Report ("M6-03 the AAC oracle files match their pinned digests",
+              Run ("make_aac_oracle", Root, Tool ("make_aac_oracle"), [A ("--check")]));
       Report ("M0-01 test suite passes (a failure exits nonzero)",
               Run ("tests", Root & "/tests", Exe (Root & "/tests/bin/audiolib_tests"), [1 .. 0 => <>]));
       Alr_Lane ("M0-01 public API smoke crate builds", Root & "/public_api_smoke", [A ("-n"), A ("build")]);
@@ -312,7 +314,7 @@ procedure Check_All is
                        Weakened);
    end Check_Checks_Kept;
 
-   --  M1-06, M2-06, M3-06 and M5-06: mutated inputs never raise.
+   --  M1-06, M2-06, M3-06, M5-06 and M6-06: mutated inputs never raise.
    procedure Check_Fuzz is
    begin
       Report ("M1-06 fuzz smoke: mutated fixtures never raise",
@@ -325,7 +327,7 @@ procedure Check_All is
               Run ("fuzz Ogg", Root, Tool ("fuzz_audio"),
                    [A ("--iterations"), A ((if Release then "200" else "20")), A ("--seed"), A ("3003"),
                     A ("--corpus"), A (Root & "/tests/fixtures/oracle")]));
-      Report ("M5-06 fuzz: mutated Ogg Opus oracle streams, Opus packets and OpusHeads never raise",
+      Report ("M5-06 M6-06 fuzz: mutated Ogg Opus and ADTS oracle streams, packets and configurations never raise",
               Run ("fuzz Opus", Root, Tool ("fuzz_audio"),
                    [A ("--iterations"), A ((if Release then "200" else "20")), A ("--seed"), A ("5005"),
                     A ("--corpus"), A (Root & "/tests/fixtures/oracle")]));

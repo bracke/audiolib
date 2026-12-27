@@ -552,7 +552,9 @@ package body Audiolib.Testing.Test_WAV is
          Check (S = Malformed and then Config.Codec = Vorbis, "A_VORBIS without its headers (supported from M3)");
          Audiolib.Decoders.From_Container ("A_OPUS", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
          Check (S = Malformed and then Config.Codec = Opus, "A_OPUS without its OpusHead (supported from M5)");
-         for Id of String_Array'[new String'("Opus"), new String'("mp4a"), new String'("A_MPEG/L3"),
+         Audiolib.Decoders.From_Container ("mp4a", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
+         Check (S = Malformed and then Config.Codec = AAC, "mp4a without its configuration (supported from M6)");
+         for Id of String_Array'[new String'("Opus"), new String'("A_AAC/MPEG4/LTP"), new String'("A_MPEG/L3"),
                                  new String'("A_AC3")]
          loop
             Audiolib.Decoders.From_Container (Id.all, [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);

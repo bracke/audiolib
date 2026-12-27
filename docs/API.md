@@ -22,7 +22,7 @@ end if;
 Reader.Seek (48_000, Status);                     --  exact: the next Read starts at frame 48000
 ```
 
-`Open` takes `Audiolib.Limits.Default` unless limits are given. Vorbis and Opus are decoded to float
+`Open` takes `Audiolib.Limits.Default` unless limits are given. Vorbis, Opus and AAC are decoded to float
 samples (`Kind = Float_Samples`, `Bits_Per_Sample = 0`; Opus always at 48 kHz, the OpusHead input rate is
 only informative), PCM and FLAC to integers; `Positions` gives each channel's speaker in the codec's own
 order (Vorbis I §4.3.9 for Vorbis and for Opus mapping families 0 and 1; family 255 channels are
@@ -64,7 +64,9 @@ Matroska CodecPrivate (the identification, comment and setup headers, Xiph-laced
 Vorbis audio packet, and the first packet after `Configure` or `Reset` yields no frames (it primes the
 overlap). `A_OPUS` takes the Matroska CodecPrivate (an OpusHead, RFC 7845 §5.1); each packet is then one
 Opus packet (a multistream packet for more than one stream), and every decoded sample is returned: the
-pre-skip (Matroska CodecDelay) and DiscardPadding are the container's to apply. Configuration bytes win over
+pre-skip (Matroska CodecDelay) and DiscardPadding are the container's to apply. `mp4a` and `A_AAC` take an AudioSpecificConfig (from the `esds` box or the
+CodecPrivate); each packet is one raw data block of 1024 frames, and the encoder's delay is the container's to
+remove. Configuration bytes win over
 the container's numbers when they disagree
 (`config_mismatch` warning).
 

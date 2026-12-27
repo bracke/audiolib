@@ -7,8 +7,8 @@ is
    --  @summary
    --  Common types of the audio library: bytes, counts, status codes, containers and codecs.
    --  @description
-   --  audiolib reads, inspects, decodes and seeks audio: uncompressed PCM (WAV and packets), FLAC and Ogg
-   --  Vorbis. It is read-only, native Ada and binds no foreign codec. Every operation reports a Status_Code;
+   --  audiolib reads, inspects, decodes and seeks audio: uncompressed PCM (WAV and packets), FLAC, Vorbis,
+   --  Opus and AAC-LC. It is read-only, native Ada and binds no foreign codec. Every operation reports a Status_Code;
    --  a failure carries bounded diagnostics (Audiolib.Diagnostics). Damaged input never raises an exception:
    --  an exception is a programming error and is never turned into apparent success.
 
@@ -76,13 +76,14 @@ is
    --  @enum WAV RIFF WAVE.
    --  @enum FLAC_Stream A native FLAC stream ("fLaC").
    --  @enum Ogg An Ogg bitstream.
+   --  @enum ADTS AAC in ADTS frames (an .aac file).
    --  @enum RF64 RF64 or BW64 (64-bit RIFF): recognised, not supported.
    --  @enum AIFF AIFF or AIFF-C: recognised, not supported.
    --  @enum MP3_Stream An MPEG audio stream or ID3-tagged file: recognised, not supported.
-   type Container_Kind is (Unknown_Container, WAV, FLAC_Stream, Ogg, RF64, AIFF, MP3_Stream);
+   type Container_Kind is (Unknown_Container, WAV, FLAC_Stream, Ogg, ADTS, RF64, AIFF, MP3_Stream);
 
    --  The containers audiolib reads.
-   subtype Supported_Container is Container_Kind range WAV .. Ogg;
+   subtype Supported_Container is Container_Kind range WAV .. ADTS;
 
    --  The codecs audiolib recognises.
    --  @enum Unknown_Codec Not recognised.
@@ -90,14 +91,14 @@ is
    --  @enum FLAC Free Lossless Audio Codec.
    --  @enum Vorbis Vorbis I.
    --  @enum Opus Opus (RFC 6716): SILK, CELT and hybrid.
+   --  @enum AAC Advanced Audio Coding (ISO/IEC 14496-3), Low Complexity profile.
    --  @enum Speex Speex: recognised, not supported.
-   --  @enum AAC Advanced Audio Coding: recognised, not supported.
    --  @enum MPEG_Audio MPEG-1/2 audio layers I to III: recognised, not supported.
    --  @enum Other_Codec Another identified format (such as a compressed WAVE format tag).
-   type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, Speex, AAC, MPEG_Audio, Other_Codec);
+   type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, Speex, MPEG_Audio, Other_Codec);
 
    --  The codecs audiolib decodes.
-   subtype Supported_Codec is Codec_Id range PCM .. Opus;
+   subtype Supported_Codec is Codec_Id range PCM .. AAC;
 
    --  The lower-case name of a container.
    --  @param Kind The container.

@@ -36,7 +36,12 @@ package Audiolib.Decoders is
    --  0, 1 and 255); every packet is one Opus packet of all the header's streams, decoded to Float_Samples at
    --  48 kHz with the header's output gain applied. Every decoded sample is returned: dropping the pre-skip
    --  (Matroska CodecDelay) and the end trimming (DiscardPadding) is the container's task.
-   --  Other identifiers of known codecs (Opus, A_AAC, mp4a, A_MPEG/L3, .mp3 and more) are
+   --  AAC: mp4a and A_AAC (Private_Data is an AudioSpecificConfig: the DecoderSpecificInfo of the "esds" box, or
+   --  the CodecPrivate), and A_AAC/MPEG2/LC and A_AAC/MPEG4/LC (the same, or empty when Sample_Rate and Channels
+   --  say everything); every packet is one raw data block of the Low Complexity profile, decoded to 1024 frames
+   --  of Float_Samples. The first block after Configure or Reset lacks its history and is faded in. Dropping the
+   --  encoder's delay (an edit list, CodecDelay) is the container's task.
+   --  Other identifiers of known codecs (Opus, A_AAC/MPEG4/LC/SBR, A_MPEG/L3, .mp3 and more) are
    --  recognised and reported with Unsupported_Codec until the codec is supported.
 
    --  Codec configuration bytes.

@@ -98,3 +98,26 @@ licence of its own). The modes in each name are checked by the tests from the pa
 | opus_51_family1 | 6 | audio, 256 kbit/s, 20 ms, family 1 | 35954 | 540ce292cec6158ab08201e3d1a9ec385e0dbcf90c773ae4ff411b13d043cd41 | 691464 | 08e879726d7780385624544bc3512e60367006808aca944ad4fd2e07c6ff4013 |
 | opus_71_family1 | 8 | audio, 320 kbit/s, 20 ms, family 1 | 37199 | 08f3caa8409aadc1940fd141c534a527e71a2c907c5e59d3fbb9b68d29a20334 | 768416 | f5c8d7f374bde5eeb58c8ceabb6d3ee269dc0368436055dd7ff6faeb3a448fe4 |
 | opus_quad_family255 | 4 | audio, 160 kbit/s, 20 ms, family 255 | 12573 | 124aceef0fd31657e5bba84c32d19693891fb47ea8e06f7b6e99b5a736a6d968 | 422512 | 2b6c6d861935e70b29a64e572fa7f3bb5f682d2c74ae20edafeff7944d30019f |
+
+## AAC oracle (`tests/fixtures/oracle/`)
+
+Made like the Opus oracle, with FFmpeg 6.1.1's own AAC encoder and decoder, run by hand through
+`make_aac_oracle`, never by the tests. The project-owned signal, written as a 32-bit float WAV, is encoded with
+
+    ffmpeg -i input.wav -c:a aac -aac_pns 0 -b:a RATEk -map_metadata -1 -fflags +bitexact -flags:a +bitexact
+           -f adts NAME.aac
+
+and decoded with
+
+    ffmpeg -strict 1 -c:a aac -i NAME.aac -f f32le -c:a pcm_f32le NAME.f32
+
+Noise substitution is off because its samples are random; `-strict 1` makes FFmpeg read channel configuration 7
+as the standard defines it. All files are MIT-licensed project material. `make_aac_oracle --check` (a check_all
+lane) and the tests verify these digests.
+
+| Case | Channels | Encoding | AAC size | AAC SHA-256 | f32 size | f32 SHA-256 |
+|---|---|---|---|---|---|---|
+| aac_mono_22050 | 1 | 22050 Hz, 32 kbit/s | 5921 | 835aab1353d9882da153e57b92652510aaf34751675436ed5735693db26a183d | 110592 | 8f2d05a7e2b696994094def072a178ade435ca343f977231dfeeaa9c6c875da6 |
+| aac_stereo_44100 | 2 | 44100 Hz, 96 kbit/s | 15528 | 68614b52ff1bbafa2414b85b8d2d1b65ac8b20ac3afe0ae29c2197df4e8d218c | 393216 | 15dadc1b3ffb45396621a98c25e46fe3c2369dffa85277e2152e22f413697f93 |
+| aac_51_48000 | 6 | 48000 Hz, 256 kbit/s | 19254 | d240bf923dd074f2f626762f71382eb17d7ea899764c2b2525e8cdfdb05dfad1 | 614400 | 4a38e64d2030d809426be749407cadca2fa2d4b611605b19dfc91842c054ae0a |
+| aac_71_48000 | 8 | 48000 Hz, 320 kbit/s | 16620 | 02d7d08c559ac440fb4baa8f1ece1e915fe2b40f69425c58e3a11f3e6423ff2d | 622592 | 263e32e2f535f52ef81bd8d96ee432a791c647de6abe8e87acdd0ef61dfc9b82 |

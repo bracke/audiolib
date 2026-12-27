@@ -21,8 +21,9 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ FLAC                  STREAMINFO, frame headers, subframes, residuals, decorrelation
      ├─ Vorbis_Comments       Vorbis comment blocks into tags and a channel mask
      ├─ Opus                  range decoder, packets, SILK, CELT, the elementary and multistream decoders
-     ├─ Containers            abstract container reader; WAV; native FLAC; Ogg
-     └─ Codecs                abstract packet decoder; PCM; FLAC; Vorbis; Opus
+     ├─ AAC, AAC_Tables       configurations, ADTS headers, the AAC-LC block decoder and its constants
+     ├─ Containers            abstract container reader; WAV; native FLAC; Ogg; ADTS
+     └─ Codecs                abstract packet decoder; PCM; FLAC; Vorbis; Opus; AAC
 ```
 
 **Readers.** `Readers.Open` validates the limits, checks the source size against `Max_Input_Bytes`, detects
@@ -52,6 +53,11 @@ trees and value tables), floors, residues, mappings and modes, and decodes one a
 residues, inverse coupling, the inverse MDCT of `Internal.MDCT` (a DCT-IV through a complex FFT), the
 window and the overlap with the previous packet. `Codecs.Vorbis` is the packet decoder over it, configured
 by the Xiph-laced headers; Ogg FLAC reuses `Codecs.FLAC`.
+
+**AAC.** `Internal.AAC` parses configurations and ADTS headers and decodes raw data blocks: every element is
+read and checked before any of its channels is written, a channel's spectrum goes through stereo and noise
+shaping in place, and the filterbank runs once per channel at the end of the block. `Codecs.AAC` is the packet
+decoder over it and `Containers.ADTS` the file reader, which indexes the frame headers when it opens.
 
 **Opus.** `Internal.Opus.Ranges` is the range decoder of RFC 6716 §4.1 and `Opus.Packets` the TOC, frame
 packing and self-delimited framing with rules R1 to R7. `Opus.SILK` decodes SILK frames in the fixed-point

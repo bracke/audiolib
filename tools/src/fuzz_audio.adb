@@ -17,10 +17,10 @@ with Audiolib_Fixtures.Vorbis;
 with Audiolib_Tool_Support;
 
 --  Deterministic mutation fuzzing of every catalogue fixture through the reader (read, seek, read) and of
---  PCM, FLAC, Vorbis and Opus packets (and Vorbis and Opus headers) through the packet decoder under small
---  limits; with --corpus DIR (or --flac DIR), the .flac, .ogg, .oga and .opus files of DIR and its
---  subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors; the Vorbis and Opus oracle
---  streams) are seeds too.
+--  PCM, FLAC, Vorbis, Opus and AAC packets (and Vorbis, Opus and AAC configurations) through the packet decoder
+--  under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg, .oga, .opus and .aac files of DIR and
+--  its subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors; the Vorbis, Opus and AAC
+--  oracle streams) are seeds too.
 --  A run fails when any input raises an exception or takes longer than the per-input time bound; the failing
 --  input is written to tests/fixtures/generated/ for reproduction.
 --
@@ -219,6 +219,28 @@ procedure Fuzz_Audio is
       if S = Audiolib.Ok then
          Dec.Configure (Config, S, Fuzz_Limits);
       end if;
+      --  AAC blocks of every channel configuration: the input as it is, and behind a pair element's identifier;
+      --  and the input as an AudioSpecificConfig.
+      for Number in 1 .. 7 loop
+         Audiolib.Decoders.From_Container
+           ("mp4a", [16#12#, Byte (Number * 8)], 0, 0, 0, Config, Diags, S);
+         if S = Audiolib.Ok then
+            Dec.Configure (Config, S, Fuzz_Limits);
+            if S = Audiolib.Ok then
+               Dec.Decode (Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                                    (Input'Length, 8_192) - 1), Buffer, S);
+               Dec.Decode ([16#20#] & Input (Input'First .. Input'First + Input'Length / 3 - 1), Buffer, S);
+            end if;
+         end if;
+      end loop;
+      for Object_Bits of Byte_Array'[16#10#, 16#12#, 16#14#, 16#17#] loop
+         Audiolib.Decoders.From_Container
+           ("mp4a", [Object_Bits] & Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                                             (Input'Length, 64) - 1), 0, 0, 0, Config, Diags, S);
+         if S = Audiolib.Ok then
+            Dec.Configure (Config, S, Fuzz_Limits);
+         end if;
+      end loop;
       declare
          Head : constant Byte_Array := Vorbis_Private
            (Vorbis_Private'First .. Vorbis_Private'Last - Audiolib_Fixtures.Vorbis.Setup (Vorbis_Spec)'Length);
@@ -232,7 +254,7 @@ procedure Fuzz_Audio is
       end;
    end Exercise_Packets;
 
-   --  Fuzz every .flac, .ogg, .oga and .opus file of Folder and its subdirectories up to 512 KiB.
+   --  Fuzz every .flac, .ogg, .oga, .opus and .aac file of Folder and its subdirectories up to 512 KiB.
    procedure Fuzz_Directory (Folder : String);
 
    procedure Fuzz_Seed (Name : String; Original : Byte_Array) is
@@ -284,7 +306,7 @@ procedure Fuzz_Audio is
                   Fuzz_Directory (Path);
                end if;
             elsif (Extension (Name) = "flac" or else Extension (Name) = "ogg" or else Extension (Name) = "oga"
-                   or else Extension (Name) = "opus")
+                   or else Extension (Name) = "opus" or else Extension (Name) = "aac")
               and then Size (Item) <= 512 * 1_024
             then
                Fuzz_Seed (Name, Audiolib_Tool_Support.Read_Bytes (Path));

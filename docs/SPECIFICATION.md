@@ -10,8 +10,10 @@ stays normative; this file records how its open points were read.
   libvorbis, run only by `make_vorbis_oracle`, outputs committed and pinned by SHA-256 (the decision taken
   for videolib M11). The cases and their provenance are in `tests/fixtures/MANIFEST.md`.
 - 2026-12-26: Opus is implemented in all three modes, with the RFC 6716 reference source read as its
-  normative specification (never copied); the RFC 8251 test vectors are fetched at test time. AAC is not
-  pursued.
+  normative specification (never copied); the RFC 8251 test vectors are fetched at test time. AAC was not
+  pursued at that time.
+- 2026-12-27: AAC is added. The owner allowed the 3GPP TS 26.410 source to be read as its specification, because
+  ISO/IEC 14496-3 is not available to the project (plan §1.1); it is never copied.
 
 ## WAV (M1)
 
@@ -199,3 +201,27 @@ stays normative; this file records how its open points were read.
 - `ipcm`/`fpcm` take their bit depth and byte order from the `pcmC` box (ISO/IEC 23003-5 as carried in the
   ISO BMFF sample entry).
 - Matroska `A_PCM/INT/LIT` and `A_PCM/INT/BIG` at 8 bits are unsigned (draft-ietf-cellar-codec-14 §A_PCM).
+
+## AAC-LC (M6, ISO/IEC 14496-3 through 3GPP TS 26.410)
+
+- **What was read**: the 3GPP floating-point source, for the syntax, the constants the standard prescribes and
+  the order of the tools. `Audiolib.Internal.AAC_Tables` holds those constants as band boundaries and canonical
+  code lengths with their symbols; the windows, the noise-shaping coefficients and the transform are computed
+  from their formulas. The tests compare with ISO's reference waveforms, not with that source.
+- **Output** is 32-bit float, 1024 samples per block, full scale 1.0, not clipped. Every decoded sample is
+  returned: an encoder's delay is the container's to remove (an ISO BMFF edit list), and ADTS states none.
+- **Windows** follow the window sequence of each block as coded, also where two neighbours do not fit together
+  (conformance streams al03 contain such pairs). FFmpeg and FDK-AAC adapt those blocks and differ from ISO's
+  reference waveforms there; audiolib equals them.
+- **Channel configuration 7** is read as the standard defines it: a centre pair, a left/right pair and a back
+  pair. FFmpeg by default assumes mislabelled 7.1 with side channels instead.
+- **Program configurations**: elements are matched by tag. A single element is the centre of its area unless the
+  area has several, whose positions are then `Unassigned`.
+- **Noise substitution** uses random numbers derived from the block's own bytes, so a seek gives exactly the
+  samples of a linear decode.
+- **Unsupported, not approximated**: coupling channels (ignoring them would give a wrong mix), prediction, gain
+  control, 960-sample frames, rates above 48 kHz. HE-AAC signalled explicitly (object types 5 and 29) is refused;
+  signalled compatibly, or found as fill data, its AAC-LC part is decoded with one warning.
+- **ADTS**: opening reads every frame header, so the length is exact. Checksums are not checked. A damaged block
+  gives silence of its length, and so do the blocks behind it in its frame, whose places are not known. A block
+  that needs an unsupported tool stops the stream.

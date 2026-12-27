@@ -4,7 +4,7 @@ package body Audiolib.Capabilities is
 
    function Container_Support (Kind : Container_Kind) return Support_Level is
      (case Kind is
-         when WAV | FLAC_Stream | Ogg     => Verified,
+         when WAV | FLAC_Stream | Ogg | ADTS => Verified,
          when RF64 | AIFF | MP3_Stream    => Unsupported,
          when Unknown_Container           => Unsupported);
 
@@ -14,10 +14,11 @@ package body Audiolib.Capabilities is
            (case Codec is
                when PCM            => Verified,
                when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
-               when Vorbis | Opus  => (if Kind = Unknown_Container then Verified else Unsupported),
+               when Vorbis | Opus | AAC => (if Kind = Unknown_Container then Verified else Unsupported),
                when others         => Unsupported),
          when FLAC_Stream => (if Codec = FLAC then Verified else Unsupported),
          when Ogg         => (if Codec in FLAC | Vorbis | Opus then Verified else Unsupported),
+         when ADTS        => (if Codec = AAC then Verified else Unsupported),
          when others      => Unsupported);
 
    function Feature_Support (Item : Feature) return Support_Level is
@@ -48,6 +49,12 @@ package body Audiolib.Capabilities is
          & " 80 ms pre-roll"
       elsif Kind = Unknown_Container and then Codec = Opus then
          "Matroska A_OPUS (an OpusHead as codec private data): one Opus packet per packet, every sample returned"
+      elsif Kind = ADTS and then Codec = AAC then
+         "AAC-LC in ADTS frames: 7.35 to 48 kHz, 1 to 8 channels, one to four blocks per frame, exact seeking;"
+         & " checksums are not checked; of HE-AAC streams only the AAC-LC part"
+      elsif Kind = Unknown_Container and then Codec = AAC then
+         "ISO BMFF and QuickTime mp4a and Matroska A_AAC (an AudioSpecificConfig): AAC-LC, 7.35 to 48 kHz, 1 to 8"
+         & " channels, 1024-sample blocks; of compatibly signalled HE-AAC only the AAC-LC part"
       else "");
 
    function Level_Image (Level : Support_Level) return String is

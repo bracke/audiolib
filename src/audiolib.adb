@@ -11,6 +11,7 @@ package body Audiolib is
          when WAV               => "wav",
          when FLAC_Stream       => "flac",
          when Ogg               => "ogg",
+         when ADTS              => "adts",
          when RF64              => "rf64",
          when AIFF              => "aiff",
          when MP3_Stream        => "mpeg-audio");

@@ -1,4 +1,5 @@
 with AUnit.Test_Cases;
+with Audiolib.Testing.Test_AAC;
 with Audiolib.Testing.Test_FLAC;
 with Audiolib.Testing.Test_Foundation;
 with Audiolib.Testing.Test_Ogg;
@@ -22,6 +23,7 @@ package body Audiolib.Testing.Suite is
       Add (Result, new Audiolib.Testing.Test_Ogg.Test);
       Add (Result, new Audiolib.Testing.Test_Vorbis.Test);
       Add (Result, new Audiolib.Testing.Test_Opus.Test);
+      Add (Result, new Audiolib.Testing.Test_AAC.Test);
       return Result;
    end All_Tests;
 

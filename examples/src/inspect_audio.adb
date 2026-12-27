@@ -12,9 +12,9 @@ with Audiolib.Readers;
 --  Print what an audio file holds and decode it to the end.
 --
 --     inspect_audio FILE
---     inspect_audio --self-test [ORACLE_DIR]   write a small WAV file and inspect it, then inspect the Vorbis
---                                              and Opus oracle streams (ORACLE_DIR: tests/fixtures/oracle), checking
---                                              descriptions and frame counts
+--     inspect_audio --self-test [ORACLE_DIR]   write a small WAV file and inspect it, then inspect the
+--                                              Vorbis, Opus and AAC oracle streams (ORACLE_DIR:
+--                                              tests/fixtures/oracle), checking descriptions and frame counts
 procedure Inspect_Audio is
    use type Audiolib.Status_Code;
    use type Audiolib.Frame_Count;
@@ -118,12 +118,14 @@ procedure Inspect_Audio is
             Rate     : Positive;
             Frames   : Audiolib.Frame_Count;
          end record;
-         Cases : constant array (1 .. 5) of Case_Info :=
+         Cases : constant array (1 .. 7) of Case_Info :=
            [(new String'("vorbis_qm1_mono_8000.ogg"), Audiolib.Vorbis, 1, 8_000, 8_000),
             (new String'("vorbis_q6_51_48000.ogg"), Audiolib.Vorbis, 6, 48_000, 14_400),
             (new String'("vorbis_q4_71_48000.ogg"), Audiolib.Vorbis, 8, 48_000, 12_000),
             (new String'("opus_silk_mono_voip.opus"), Audiolib.Opus, 1, 48_000, 43_311),
-            (new String'("opus_51_family1.opus"), Audiolib.Opus, 6, 48_000, 28_811)];
+            (new String'("opus_51_family1.opus"), Audiolib.Opus, 6, 48_000, 28_811),
+            (new String'("aac_stereo_44100.aac"), Audiolib.AAC, 2, 44_100, 49_152),
+            (new String'("aac_51_48000.aac"), Audiolib.AAC, 6, 48_000, 25_600)];
       begin
          if not Ada.Directories.Exists (Oracle) then
             Put_Line ("inspect_audio: self-test failed: the oracle directory " & Oracle & " is missing");

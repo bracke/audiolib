@@ -1,9 +1,11 @@
 with Ada.Unchecked_Deallocation;
 with Interfaces;
+with Audiolib.Internal.Codecs.AAC;
 with Audiolib.Internal.Codecs.FLAC;
 with Audiolib.Internal.Codecs.Opus;
 with Audiolib.Internal.Codecs.Vorbis;
 with Audiolib.Internal.Codecs.PCM;
+with Audiolib.Internal.AAC;
 with Audiolib.Internal.FLAC;
 with Audiolib.Internal.Opus.Multistream;
 with Audiolib.Internal.Vorbis;
@@ -19,6 +21,7 @@ package body Audiolib.Decoders is
    use Interfaces;
    use type PCM_Layouts.Encoding;
    use type Internal.Codecs.Decoder_Access;
+   use type Internal.AAC.Problem;
 
    package D renames Audiolib.Diagnostics;
 
@@ -28,9 +31,8 @@ package body Audiolib.Decoders is
    --  The codec a known but unsupported identifier names, or Unknown_Codec.
    function Recognised (Identifier : String) return Codec_Id is
      (if Identifier = "Opus" then Opus
-      elsif Identifier in "A_AAC" | "A_AAC/MPEG2/LC" | "A_AAC/MPEG2/MAIN" | "A_AAC/MPEG2/SSR"
-                        | "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/LC" | "A_AAC/MPEG4/MAIN" | "A_AAC/MPEG4/SSR"
-                        | "A_AAC/MPEG4/LTP" | "A_AAC/MPEG4/LC/SBR" | "mp4a"
+      elsif Identifier in "A_AAC/MPEG2/MAIN" | "A_AAC/MPEG2/SSR" | "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/MAIN"
+                        | "A_AAC/MPEG4/SSR" | "A_AAC/MPEG4/LTP" | "A_AAC/MPEG4/LC/SBR"
       then AAC
       elsif Identifier in "A_MPEG/L1" | "A_MPEG/L2" | "A_MPEG/L3" | ".mp3" then MPEG_Audio
       elsif Identifier in "A_AC3" | "A_EAC3" | "A_DTS" | "A_TRUEHD" | "A_ALAC" | "A_WAVPACK4" | "A_TTA1"
@@ -219,6 +221,41 @@ package body Audiolib.Decoders is
             Result.Setup := Byte_Holders.To_Holder (Private_Data);
          end;
          return;
+      elsif Identifier in "mp4a" | "A_AAC" | "A_AAC/MPEG2/LC" | "A_AAC/MPEG4/LC" then
+         --  An AudioSpecificConfig (ISO/IEC 14496-3 section 1.6.2.1). The older Matroska identifiers name the
+         --  profile and may leave it out.
+         declare
+            Config  : Internal.AAC.Configuration;
+            Problem : Internal.AAC.Problem;
+         begin
+            Result.Codec := AAC;
+            if Private_Data'Length = 0 and then Identifier in "A_AAC/MPEG2/LC" | "A_AAC/MPEG4/LC" then
+               if Sample_Rate not in 1 .. 2 ** 24 - 1 or else Channels not in 1 .. 6 | 8 then
+                  D.Add (Diags, D.Config_Bad_Private, D.Error,
+                         "AAC without an AudioSpecificConfig needs a sample rate and 1 to 6 or 8 channels");
+                  Status := Invalid_Argument;
+                  return;
+               end if;
+               Result.Setup := Byte_Holders.To_Holder
+                 (Internal.Codecs.AAC.Plain_Setup (Sample_Rate, (if Channels = 8 then 7 else Channels)));
+            else
+               Result.Setup := Byte_Holders.To_Holder (Private_Data);
+            end if;
+            Internal.AAC.Parse_Configuration (Result.Setup.Element, Config, Problem);
+            if Problem /= Internal.AAC.No_Problem then
+               Internal.Codecs.AAC.Report_Configuration (Problem, Diags, Status);
+               return;
+            end if;
+            if (Sample_Rate /= 0 and then Sample_Rate /= Config.Sample_Rate)
+              or else (Channels /= 0 and then Channels /= Config.Channels)
+            then
+               D.Add (Diags, D.Config_Mismatch, D.Warning,
+                      "the AAC configuration disagrees with the container; the AAC configuration is used");
+            end if;
+            Result.Sample_Rate := Config.Sample_Rate;
+            Result.Channels := Config.Channels;
+         end;
+         return;
       elsif Identifier = "A_VORBIS" then
          --  A_VORBIS: the identification, comment and setup headers in Xiph lacing (Matroska §5.1.4.1.28.3).
          declare
@@ -309,6 +346,8 @@ package body Audiolib.Decoders is
             Item.Impl := new Internal.Codecs.Vorbis.Vorbis_Decoder;
          when Opus =>
             Item.Impl := new Internal.Codecs.Opus.Opus_Decoder;
+         when AAC =>
+            Item.Impl := new Internal.Codecs.AAC.AAC_Decoder;
          when others =>
             D.Add (Item.Diags, D.Generic_Unsupported, D.Error, Codec_Image (Config.Codec) & " is not supported");
             Item.Info.Codec := Config.Codec;
