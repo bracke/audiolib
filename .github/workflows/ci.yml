@@ -1,0 +1,102 @@
+name: ci
+
+# The platform lanes: check_all, which runs the test suite, on Linux, Windows and macOS with gnat_native 15.2.1.
+# Every step is one command; the checks themselves are the Ada tools of tools/.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lane:
+    name: lane (${{ matrix.lane }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    env:
+      ALIRE_NONINTERACTIVE: "true"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: Linux
+            os: ubuntu-latest
+          - lane: Windows
+            os: windows-latest
+          # gnat_native 15.2.1 has no Apple silicon build; the Intel image runs it.
+          - lane: macOS
+            os: macos-15-intel
+    steps:
+      - name: Check out audiolib
+        uses: actions/checkout@v7
+        with:
+          path: audiolib
+
+      - name: Check out sibling crates (transitive pin closure)
+        uses: bracke/project_tools/.github/actions/checkout-ada-siblings@main
+        with:
+          root: audiolib
+
+      - name: Set up Alire
+        uses: alire-project/setup-alire@v6
+        with:
+          toolchain: gnat_native=15.2.1 gprbuild=25.0.1
+
+      - name: Raise Alire solver timeout so slow runners get a complete solution
+        shell: bash
+        run: alr settings --global --set solver.timeout 600
+
+      - name: Restore GNATdoc
+        # check_all runs GNATdoc on the Linux lane only; its libadalang closure does not build on the others.
+        if: runner.os == 'Linux'
+        id: tools
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.alire
+          key: tools-gnatdoc-25.2.0-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Install GNATdoc
+        if: runner.os == 'Linux' && steps.tools.outputs.cache-hit != 'true'
+        shell: bash
+        run: alr install gnatdoc=25.2.0
+
+      - name: Save GNATdoc
+        if: runner.os == 'Linux' && steps.tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.alire
+          key: tools-gnatdoc-25.2.0-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Put Alire-installed tools on PATH
+        if: runner.os == 'Linux'
+        shell: bash
+        run: echo "$HOME/.alire/bin" >> "$GITHUB_PATH"
+
+      - name: Cache the conformance corpora
+        # fetch_vectors downloads what is missing and checks every file against its pinned digest.
+        uses: actions/cache@v6
+        with:
+          path: audiolib/tests/fixtures/external
+          key: corpora-${{ runner.os }}-${{ hashFiles('audiolib/tests/src/shared/audiolib_fixtures-external.ads') }}
+
+      - name: Build the library
+        working-directory: audiolib
+        shell: bash
+        run: alr build
+
+      - name: Build the tools
+        working-directory: audiolib/tools
+        shell: bash
+        run: alr build
+
+      - name: Fetch the conformance corpora
+        # The suite fails without them (docs/TESTING.md); they are never committed.
+        working-directory: audiolib/tools
+        shell: bash
+        run: alr exec -- ./bin/fetch_vectors${{ runner.os == 'Windows' && '.exe' || '' }}
+
+      - name: Run the gate
+        # Builds and runs the test suite, the smoke consumer and the examples among its checks.
+        working-directory: audiolib/tools
+        shell: bash
+        run: alr exec -- ./bin/check_all${{ runner.os == 'Windows' && '.exe' || '' }}

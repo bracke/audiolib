@@ -33,7 +33,9 @@ procedure Fetch_Vectors is
      Ada.Command_Line.Argument_Count = 1 and then Ada.Command_Line.Argument (1) = "--verify";
 
    Opus_Target : constant String := Base & "/" & External.Opus_Directory;
-   Archive     : constant String := Opus_Target & "/vectors.tar.gz";
+   --  curl and tar run in Opus_Target and get the plain name: tar would take "C:" in a Windows path for a host.
+   Archive_Name : constant String := "vectors.tar.gz";
+   Archive      : constant String := Opus_Target & "/" & Archive_Name;
 
    function Git (Step : String; Items : Processes.Argument_Items) return Boolean is
      (Processes.Run_Status (Step, Target, Processes.Locate_Command ("git"), Processes.Arguments (Items)) = 0);
@@ -75,9 +77,9 @@ procedure Fetch_Vectors is
          Ada.Directories.Create_Path (Opus_Target);
          if not (Run ("download " & External.Opus_URL, "curl",
                       [A ("--fail"), A ("--silent"), A ("--show-error"), A ("--location"), A ("--output"),
-                       A (Archive), A (External.Opus_URL)])
+                       A (Archive_Name), A (External.Opus_URL)])
                  and then Pinned (Archive, External.Opus_Archive_Size, External.Opus_Archive_Digest)
-                 and then Run ("unpack", "tar", [A ("-x"), A ("-z"), A ("-f"), A (Archive)]))
+                 and then Run ("unpack", "tar", [A ("-x"), A ("-z"), A ("-f"), A (Archive_Name)]))
          then
             Ada.Text_IO.Put_Line ("fetch_vectors: could not fetch or check " & External.Opus_URL);
             Ada.Directories.Delete_Tree (Opus_Target);
@@ -164,8 +166,9 @@ begin
               and then Git ("fetch " & External.FLAC_Commit,
                             [A ("fetch"), A ("--quiet"), A ("--depth"), A ("1"), A ("origin"),
                              A (External.FLAC_Commit)])
-              and then Git ("check out", [A ("-c"), A ("advice.detachedHead=false"), A ("checkout"), A ("--quiet"),
-                                          A ("FETCH_HEAD")]))
+              and then Git ("check out",
+                            [A ("-c"), A ("advice.detachedHead=false"), A ("-c"), A ("core.autocrlf=false"),
+                             A ("checkout"), A ("--quiet"), A ("FETCH_HEAD")]))
       then
          Ada.Text_IO.Put_Line ("fetch_vectors: could not fetch " & External.FLAC_Repository);
          Ada.Directories.Delete_Tree (Target);

@@ -39,6 +39,12 @@ in memory. The named catalogue
 (`Audiolib_Fixtures.Catalogue`) is written by `generate_fixtures` and listed with SHA-256 in
 `tests/fixtures/MANIFEST.md`, which `check_fixtures` keeps equal to the generators.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs `fetch_vectors` and `check_all`, and with it the whole suite, on Linux, Windows and
+macOS (Intel) for every push. GNATdoc runs on Linux only. The fetched material is cached under a key made from its
+pins and verified in every run.
+
 ## External material
 
 | Material | Licence | Handling |
