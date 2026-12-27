@@ -12,6 +12,7 @@ package body Audiolib is
          when FLAC_Stream       => "flac",
          when Ogg               => "ogg",
          when ADTS              => "adts",
+         when AC3_Stream        => "ac3",
          when RF64              => "rf64",
          when AIFF              => "aiff",
          when MP3_Stream        => "mpeg-audio");
@@ -25,6 +26,9 @@ package body Audiolib is
          when Opus          => "opus",
          when Speex         => "speex",
          when AAC           => "aac",
+         when AC3           => "ac3",
+         when EAC3          => "eac3",
+         when ALAC          => "alac",
          when MPEG_Audio    => "mpeg-audio",
          when Other_Codec   => "other");
 

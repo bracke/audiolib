@@ -29,7 +29,7 @@ procedure Check_All is
    Pending  : Natural := 0;
 
    --  The milestones whose acceptance criteria are implemented and evidenced by named tests or lanes.
-   Completed : constant String := "M0 M1 M2 M3 M4 M5 M6";
+   Completed : constant String := "M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10";
 
    --  The remaining milestones of the first release (docs/ROADMAP.md).
    Open_Milestones : constant array (Positive range <>) of Unbounded_String :=
@@ -105,7 +105,7 @@ procedure Check_All is
       Alr_Lane ("M0-01 library builds (validation, relocatable)", Root,
                 [A ("-n"), A ("build"), A ("--"), A ("-XAUDIOLIB_LIBRARY_KIND=relocatable")]);
       Alr_Lane ("M0-01 test suite builds", Root & "/tests", [A ("-n"), A ("build")]);
-      Report ("M2-01 M5-02 M6-02 the FLAC, Opus and AAC conformance files are fetched pinned, digests match",
+      Report ("M2-01 M5-02 M6-02 M7-02 M10-02 the FLAC, Opus, AAC, AC-3 and MPEG audio test files match their digests",
               Run ("fetch_vectors", Root, Tool ("fetch_vectors"), [1 .. 0 => <>]));
       Report ("M3-02 M3-03 the Vorbis oracle files match their pinned digests",
               Run ("make_vorbis_oracle", Root, Tool ("make_vorbis_oracle"), [A ("--check")]));
@@ -113,6 +113,12 @@ procedure Check_All is
               Run ("make_opus_oracle", Root, Tool ("make_opus_oracle"), [A ("--check")]));
       Report ("M6-03 the AAC oracle files match their pinned digests",
               Run ("make_aac_oracle", Root, Tool ("make_aac_oracle"), [A ("--check")]));
+      Report ("M7-03 the AC-3 oracle files match their pinned digests",
+              Run ("make_ac3_oracle", Root, Tool ("make_ac3_oracle"), [A ("--check")]));
+      Report ("M9-03 the ALAC files match their pinned digests",
+              Run ("make_alac_oracle", Root, Tool ("make_alac_oracle"), [A ("--check")]));
+      Report ("M10-03 the MPEG audio oracle files match their pinned digests",
+              Run ("make_mpeg_oracle", Root, Tool ("make_mpeg_oracle"), [A ("--check")]));
       Report ("M0-01 test suite passes (a failure exits nonzero)",
               Run ("tests", Root & "/tests", Exe (Root & "/tests/bin/audiolib_tests"), [1 .. 0 => <>]));
       Alr_Lane ("M0-01 public API smoke crate builds", Root & "/public_api_smoke", [A ("-n"), A ("build")]);
@@ -314,7 +320,7 @@ procedure Check_All is
                        Weakened);
    end Check_Checks_Kept;
 
-   --  M1-06, M2-06, M3-06, M5-06 and M6-06: mutated inputs never raise.
+   --  M1-06, M2-06, M3-06, M5-06, M6-06, M7-06, M9-04 and M10-06: mutated inputs never raise.
    procedure Check_Fuzz is
    begin
       Report ("M1-06 fuzz smoke: mutated fixtures never raise",
@@ -327,7 +333,7 @@ procedure Check_All is
               Run ("fuzz Ogg", Root, Tool ("fuzz_audio"),
                    [A ("--iterations"), A ((if Release then "200" else "20")), A ("--seed"), A ("3003"),
                     A ("--corpus"), A (Root & "/tests/fixtures/oracle")]));
-      Report ("M5-06 M6-06 fuzz: mutated Ogg Opus and ADTS oracle streams, packets and configurations never raise",
+      Report ("M5-06 M6-06 M7-06 M9-04 M10-06 fuzz: mutated Opus, AAC, AC-3, ALAC and MPEG audio packets never raise",
               Run ("fuzz Opus", Root, Tool ("fuzz_audio"),
                    [A ("--iterations"), A ((if Release then "200" else "20")), A ("--seed"), A ("5005"),
                     A ("--corpus"), A (Root & "/tests/fixtures/oracle")]));

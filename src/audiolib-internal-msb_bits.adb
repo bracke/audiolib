@@ -113,6 +113,21 @@ package body Audiolib.Internal.MSB_Bits is
       end loop;
    end Read_Unary;
 
+   procedure Read_Ones (Item : in out Reader; Data : Byte_Array; Limit : Natural; Value : out Natural) is
+      Bits : Unsigned_64;
+   begin
+      if Item.Count < Limit + 1 then
+         Refill (Item, Data);
+      end if;
+      Bits := Item.Cache;
+      Value := 0;
+      while Value < Limit and then Shift_Right (Bits, 63) = 1 loop
+         Bits := Shift_Left (Bits, 1);
+         Value := Value + 1;
+      end loop;
+      Consume (Item, (if Value < Limit then Value + 1 else Limit));
+   end Read_Ones;
+
    procedure Align (Item : in out Reader) is
    begin
       Consume (Item, Item.Count mod 8);

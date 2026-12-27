@@ -552,10 +552,16 @@ package body Audiolib.Testing.Test_WAV is
          Check (S = Malformed and then Config.Codec = Vorbis, "A_VORBIS without its headers (supported from M3)");
          Audiolib.Decoders.From_Container ("A_OPUS", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
          Check (S = Malformed and then Config.Codec = Opus, "A_OPUS without its OpusHead (supported from M5)");
+         Audiolib.Decoders.From_Container ("Opus", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
+         Check (S = Malformed and then Config.Codec = Opus, "Opus without its dOps (supported from M8)");
+         Audiolib.Decoders.From_Container ("ac-3", [1 .. 0 => 0], 0, 0, 0, Config, Diags, S);
+         Check (S = Invalid_Argument and then Config.Codec = AC3, "ac-3 without any description (supported from M7)");
+         Audiolib.Decoders.From_Container ("alac", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
+         Check (S = Malformed and then Config.Codec = ALAC, "alac without its cookie (supported from M9)");
          Audiolib.Decoders.From_Container ("mp4a", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
          Check (S = Malformed and then Config.Codec = AAC, "mp4a without its configuration (supported from M6)");
-         for Id of String_Array'[new String'("Opus"), new String'("A_AAC/MPEG4/LTP"), new String'("A_MPEG/L3"),
-                                 new String'("A_AC3")]
+         for Id of String_Array'[new String'("A_AAC/MPEG4/LTP"), new String'("A_AAC/MPEG4/LC/SBR"),
+                                 new String'("A_DTS")]
          loop
             Audiolib.Decoders.From_Container (Id.all, [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
             Check (S = Unsupported_Codec and then Config.Codec /= Unknown_Codec and then Config.Codec /= PCM,

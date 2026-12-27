@@ -9,6 +9,9 @@ package body Audiolib.Internal.Codecs.Opus is
    package M renames Audiolib.Internal.Opus.Multistream;
    use type M.Head_Problem;
    use type M.Decode_Status;
+   use type Byte;
+   use type Byte_Offset;
+   use type Byte_Array;
 
    procedure Free is new Ada.Unchecked_Deallocation (M.Float_Array, Float_Access);
 
@@ -16,6 +19,19 @@ package body Audiolib.Internal.Codecs.Opus is
    begin
       Free (Item.PCM);
    end Finalize;
+
+   function Head_Of_Box (Data : Byte_Array) return Byte_Array is
+      F : constant Byte_Offset := Data'First;
+   begin
+      if Data'Length < 11 or else Data (F) /= 0 then
+         return [1 .. 0 => 0];
+      end if;
+      return Byte_Array'
+        [16#4F#, 16#70#, 16#75#, 16#73#, 16#48#, 16#65#, 16#61#, 16#64#, 1, Data (F + 1),
+         Data (F + 3), Data (F + 2), Data (F + 7), Data (F + 6), Data (F + 5), Data (F + 4),
+         Data (F + 9), Data (F + 8)]
+        & Data (F + 10 .. Data'Last);
+   end Head_Of_Box;
 
    procedure Check_Head
      (Data   : Byte_Array;

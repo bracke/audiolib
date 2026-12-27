@@ -94,6 +94,20 @@ is
    --  @enum Aac_Band_Replication An HE-AAC stream of which only the AAC-LC part is decoded.
    --  @enum Adts_Lost_Sync Bytes between ADTS frames were skipped.
    --  @enum Adts_Truncated_Frame The source ends inside an ADTS frame, which is ignored.
+   --  @enum Ac3_Bad_Configuration An AC-3 or Enhanced AC-3 configuration or the first frame header is invalid.
+   --  @enum Ac3_Unsupported A version, sampling rate, channel layout or tool of (Enhanced) AC-3 that is not supported.
+   --  @enum Ac3_Bad_Frame A damaged (Enhanced) AC-3 frame; it gives no samples (a stream reader delivers silence).
+   --  @enum Ac3_Lost_Sync Bytes between (Enhanced) AC-3 frames were skipped.
+   --  @enum Ac3_Truncated_Frame The source ends inside an (Enhanced) AC-3 frame, which is ignored.
+   --  @enum Alac_Bad_Configuration An invalid ALAC configuration (magic cookie).
+   --  @enum Alac_Unsupported An ALAC version, bit depth or channel count that is not supported.
+   --  @enum Alac_Bad_Packet A damaged ALAC packet; it gives no samples.
+   --  @enum Mpeg_Bad_Configuration The rate or channels are not those of MPEG audio, or a stream has no whole frame.
+   --  @enum Mpeg_Unsupported A change of the sampling rate within an MPEG audio stream.
+   --  @enum Mpeg_Bad_Frame A damaged MPEG audio frame; it gives no samples (a stream reader delivers silence).
+   --  @enum Mpeg_Missing_Data A Layer III frame needs data of frames that were not given; it is silent.
+   --  @enum Mpeg_Lost_Sync Bytes between MPEG audio frames were skipped.
+   --  @enum Mpeg_Truncated_Frame The source ends inside an MPEG audio frame, which is ignored.
    --  @enum Seek_Out_Of_Range A seek target beyond the end of the stream.
    type Diagnostic_Code is
      (No_Diagnostic,
@@ -129,6 +143,13 @@ is
       --  AAC.
       Aac_Bad_Configuration, Aac_Unsupported, Aac_Bad_Block, Aac_Band_Replication, Adts_Lost_Sync,
       Adts_Truncated_Frame,
+      --  AC-3 and Enhanced AC-3.
+      Ac3_Bad_Configuration, Ac3_Unsupported, Ac3_Bad_Frame, Ac3_Lost_Sync, Ac3_Truncated_Frame,
+      --  ALAC.
+      Alac_Bad_Configuration, Alac_Unsupported, Alac_Bad_Packet,
+      --  MPEG audio.
+      Mpeg_Bad_Configuration, Mpeg_Unsupported, Mpeg_Bad_Frame, Mpeg_Missing_Data, Mpeg_Lost_Sync,
+      Mpeg_Truncated_Frame,
       --  Seeking.
       Seek_Out_Of_Range);
 

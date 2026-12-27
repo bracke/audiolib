@@ -15,7 +15,7 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `ok` | Success. |
 | `end_of_stream` | No more frames; stable on repetition. |
 | `unknown_format` | The bytes match no known container. |
-| `unsupported_container` | A recognised container that is not supported (RF64, AIFF, MPEG audio). |
+| `unsupported_container` | A recognised container that is not supported (RF64, AIFF). |
 | `unsupported_codec` | A codec that is not supported (a compressed WAV format tag, a known identifier that is not decoded, an Ogg link without a Vorbis or FLAC stream). |
 | `unsupported_feature` | A supported codec using an unsupported feature (non-interleaved `lpcm`; a FLAC stream whose channels, bit depth or rate change; a Vorbis version other than 0; a chained Ogg link of another format). |
 | `malformed` | The input violates its specification. |
@@ -46,7 +46,7 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `source_short_read` | `truncated` | The source ended before a structure did. |
 | `source_too_large` | `over_limit` | The source is larger than `Max_Input_Bytes`. |
 | `detect_need_more` | `unknown_format` | Too few bytes to recognise a container. |
-| `detect_recognised_unsupported` | `unsupported_container` | The container was recognised (RF64, AIFF, MPEG audio, ...) but is not supported. |
+| `detect_recognised_unsupported` | `unsupported_container` | The container was recognised (RF64, AIFF) but is not supported. |
 | `wav_bad_chunk` | `malformed` | A chunk identifier is not printable ASCII, or the RIFF form is not `WAVE`. |
 | `wav_chunk_overflow` | warning, `malformed` | A chunk claims more bytes than the RIFF form or the source holds: the `data` chunk is cut there and chunks after `fmt ` and `data` are dropped (warnings); any other chunk is malformed. |
 | `wav_missing_format` | `malformed` | No `fmt ` chunk. |
@@ -107,4 +107,18 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `aac_band_replication` | warning | The stream is HE-AAC and only its AAC-LC part is decoded, without the upper frequencies; reported once. |
 | `adts_lost_sync` | warning | Bytes that are not frames of the stream were skipped. |
 | `adts_truncated_frame` | warning | The source ends inside an ADTS frame, which is ignored. |
+| `ac3_bad_configuration` | `malformed`, `truncated` | A `dac3` or `dec3` payload, or a first AC-3 frame, that is cut off or uses a reserved value; a raw stream without one complete frame (`truncated`). |
+| `ac3_unsupported` | `unsupported_feature` | A valid stream that uses what is left out: another version, a halved sampling rate, enhanced coupling, more than two dependent substreams, or channels or a rate that change to what the description cannot hold. |
+| `ac3_bad_frame` | `malformed`, `truncated`, `integrity_error` (that packet); warning in raw streams | A damaged AC-3 frame, with the reason in the text; `integrity_error` when its checksum is wrong. A packet gives no samples; the raw reader delivers silence of the same length. |
+| `ac3_lost_sync` | warning | Bytes that are not AC-3 frames were skipped. |
+| `ac3_truncated_frame` | warning | The source ends inside an AC-3 frame, which is ignored. |
+| `alac_bad_configuration` | `malformed` | A magic cookie shorter than 24 bytes, or one whose frame length, entropy parameter, channel count or sampling rate is 0. |
+| `alac_unsupported` | `unsupported_feature` | An ALAC version other than 0, a bit depth other than 16, 20, 24 or 32, or more than 8 channels. |
+| `alac_bad_packet` | `malformed`, `truncated` (that packet) | A damaged ALAC packet, with the reason in the text; it gives no samples. |
+| `mpeg_bad_configuration` | `invalid_argument`, `truncated` | A rate or channel count that MPEG audio does not have, or a stream without a complete frame. |
+| `mpeg_unsupported` | `unsupported_feature` (that packet) | A frame with another sampling rate than its stream. |
+| `mpeg_bad_frame` | `malformed`, `truncated` (that packet) | A damaged MPEG audio frame, with the reason in the text; packets give no samples, a stream reader delivers silence and goes on. |
+| `mpeg_missing_data` | none | A Layer III frame needs data of frames that were not given (after a cut, a reset or damage); it is silent. |
+| `mpeg_lost_sync` | none | Bytes between MPEG audio frames were skipped. |
+| `mpeg_truncated_frame` | none | The source ends inside an MPEG audio frame, which is ignored. |
 | `seek_out_of_range` | `invalid_argument` | The seek target is past the last frame. |

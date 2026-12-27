@@ -4,7 +4,7 @@
 alr test                                               # the AUnit suite (tests/)
 alr --chdir=tests exec -- ./bin/audiolib_tests M1-03   # only routines whose name contains M1-03
 alr --chdir=tools build
-alr --chdir=tools exec -- ./bin/fetch_vectors          # the FLAC, Opus and AAC conformance files
+alr --chdir=tools exec -- ./bin/fetch_vectors          # the FLAC, Opus, AAC and AC-3 test files
 alr --chdir=tools exec -- ./bin/check_all              # the gate
 alr --chdir=tools exec -- ./bin/check_all --release    # also fails on pending lanes and runs coverage
 alr --chdir=tools exec -- ./bin/fuzz_audio --iterations 400
@@ -13,6 +13,9 @@ alr --chdir=tools exec -- ./bin/fuzz_audio --iterations 200 --corpus tests/fixtu
 alr --chdir=tools exec -- ./bin/make_vorbis_oracle --check   # the committed oracle files (FFmpeg: without --check)
 alr --chdir=tools exec -- ./bin/make_opus_oracle --check     # the same for the Opus oracle (FFmpeg with libopus)
 alr --chdir=tools exec -- ./bin/make_aac_oracle --check      # the same for the AAC oracle (FFmpeg)
+alr --chdir=tools exec -- ./bin/make_ac3_oracle --check      # the same for the AC-3 oracle (FFmpeg)
+alr --chdir=tools exec -- ./bin/make_alac_oracle --check     # the same for the ALAC files (FFmpeg)
+alr --chdir=tools exec -- ./bin/make_mpeg_oracle --check     # the same for the MPEG audio oracle (FFmpeg with LAME)
 examples/bin/inspect_audio --self-test && examples/bin/decode_audio --self-test   # M4-01, from examples/
 ```
 
@@ -34,6 +37,9 @@ floors, the three residues, both lookup types, the three length codings, couplin
 cut packets, trimming, and deliberate faults in every header). Opus tests rebuild the oracle streams with
 the page writer (other origins, pre-skips, gains, tags, mapping tables, page sizes, damaged packets and
 headers) and compare against `Audiolib.Testing.Opus_Compare`, the RFC 6716 §6 quality measure written in Ada.
+AC-3 frames come from a random frame generator (`Audiolib_Fixtures.AC3`) that chooses every field of the syntax
+and every coding tool freely, fills the mantissas with random codes and seals the checksums.
+ALAC packets come from a test encoder (`Audiolib_Fixtures.ALAC`) that takes any choice of the format's options.
 Tests build what they need
 in memory. The named catalogue
 (`Audiolib_Fixtures.Catalogue`) is written by `generate_fixtures` and listed with SHA-256 in
@@ -55,10 +61,50 @@ pins and verified in every run.
 | Offline Opus oracle (the project signal encoded and decoded by FFmpeg/libopus) | MIT inputs | the oracle approach approved for Vorbis, extended to Opus by the owner on 2026-12-26 ("an FFmpeg/libopus oracle is also acceptable"); 9 cases in `tests/fixtures/oracle/` (3.5 MB), committed and pinned by size and SHA-256 in `Audiolib_Fixtures.Opus_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_opus_oracle` (needs FFmpeg with libopus), verified by `make_opus_oracle --check` in the gate and by the tests |
 | ISO/IEC 14496-26 AAC conformance streams and reference waveforms (standards.iso.org) | published by ISO for conformance testing; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/aac-conformance` (ignored by git); 22 streams and 29 waveforms (34 MB), each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
 | Offline AAC oracle (the project signal encoded and decoded by FFmpeg's own AAC codec) | MIT inputs | the oracle approach approved for Vorbis and Opus; 4 cases in `tests/fixtures/oracle/` (1.8 MB), committed and pinned in `Audiolib_Fixtures.AAC_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_aac_oracle` |
+| AC-3 and Enhanced AC-3 streams of FFmpeg's test suite with their reference samples (fate-suite.ffmpeg.org) | excerpts of commercial material without a licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/ac3-samples` (ignored by git); 9 streams and their 9 references, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
+| Offline AC-3 oracle (random frames of the project's generator decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 13 cases in `tests/fixtures/oracle/`, committed and pinned in `Audiolib_Fixtures.AC3_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_ac3_oracle` |
+| MPEG audio test vectors of minimp3 (github.com/lieff/minimp3, commit 43ca0d8b) | CC0-1.0 according to the repository; some derive from the conformance streams of ISO/IEC 11172-4 and 13818-4, so they are not redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/mpeg-vectors` (ignored by git); 66 streams and their 16-bit references, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
+| Offline MPEG audio oracle (the project signal encoded by LAME and FFmpeg's MP2 encoder, decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 7 cases in `tests/fixtures/oracle/` (0.9 MB), committed and pinned in `Audiolib_Fixtures.MPEG_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_mpeg_oracle` |
+
+### How MPEG audio is verified
+
+The references of the vectors are 16-bit samples, so the tests allow 1.6 units of the last bit: the rounding and the
+single precision of the decoder that made them (8 units for `l3-si_huff`, whose peak is eight times full scale). While the
+decoder was written, its output was also compared by hand with FFmpeg 6.1.1 and mpg123: they agree within 3 x 10^-5 of
+full scale, or 3 x 10^-5 of the peak for `l3-si_huff`, except for two vectors with intensity stereo on which those
+decoders disagree with each other (`docs/SPECIFICATION.md`).
+
+### How ALAC is verified
+
+ALAC is lossless, so the expected output is the test signal itself, exactly. The encoder and the decoder could share a
+mistake, so others have confirmed the packets, and their SHA-256 are pinned:
+
+- `make_alac_oracle`, run by hand, has FFmpeg decode the 21 cases of `Audiolib_Fixtures.ALAC` and compares the samples
+  with the signal. It also has FFmpeg's encoder write four files (`tests/fixtures/oracle/alac_*.caf`), which the tests
+  decode to the signal.
+- 600 packets with random options were decoded once, on 2026-12-27, by Apple's own decoder (built outside this
+  repository, not committed), which gave the signal for each.
+
+FFmpeg differs from Apple's source in two options that its cases leave out and the random packets have: it reads a
+negative mixing weight as a large positive one, and it takes a code one bit shorter when the mean is 0. audiolib
+follows Apple's source.
+
+### What the AC-3 comparisons show
+
+The published streams use random noise in place of coefficients without bits, which every decoder draws itself, so
+their samples can only be compared by signal-to-noise ratio, channel by channel; the limits in the test lie 1 dB
+below the measured values and are low for channels that are mostly noise. The random frames of the oracle have
+that noise switched off and are compared sample by sample (within 2^-10, for amplitudes above 10).
+
+The oracle leaves out three things that FFmpeg reads differently from ETSI TS 102 366: the signal-to-noise offsets
+of the first block of an Enhanced AC-3 frame when they are sent per block (FFmpeg expects one more bit than table
+E.1.4 has), the band from which delta bit allocation counts in the coupling channel, and delta segments that are
+reused after a block without any. audiolib follows the text there; those paths are checked for decoding without an
+error, not against another decoder.
 
 ## Coverage
 
 `check_coverage` builds the suite in coverage mode, runs it and requires a minimum line coverage of `src/`
-(minimum 93.80 %; measured 93.87 %, 9613 of 10240 executable lines, after M6; 93.47 %, 8405 of 8992 executable lines, after M5; 90.25 %, 4510 of 4997, after M3; 88.92 %, 2281 of 2565, after
+(minimum 94.40 %; measured 94.51 %, 12928 of 13678 executable lines, after M10; 94.40 %, 11400 of 12075, after M8; 93.87 %, 9613 of 10240, after M6; 93.47 %, 8405 of 8992 executable lines, after M5; 90.25 %, 4510 of 4997, after M3; 88.92 %, 2281 of 2565, after
 M2). The minimum is raised with each milestone; `check_all --release` runs it. The figure recorded after M1 (63.54 %, 2294 of 3610 lines)
 was counted over a different line total and is not comparable.

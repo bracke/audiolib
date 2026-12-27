@@ -14,6 +14,12 @@ stays normative; this file records how its open points were read.
   pursued at that time.
 - 2026-12-27: AAC is added. The owner allowed the 3GPP TS 26.410 source to be read as its specification, because
   ISO/IEC 14496-3 is not available to the project (plan §1.1); it is never copied.
+- 2026-12-27: the owner asked for the remaining common codecs except HE-AAC. AC-3, Enhanced AC-3 and Opus in ISO BMFF
+  follow from public specifications (M7, M8). MP3 and MP2 follow in M10.
+- 2026-12-27: the owner allowed Apple's published ALAC source to be read as the specification of ALAC, which has no
+  other (plan §1.1); it is never copied (M9).
+- 2026-12-27: the owner pointed out that the rule to work only from normative specifications is not theirs. MPEG audio
+  is therefore written from minimp3, which its author gave to the public domain (CC0), without copying it (plan §1.1).
 
 ## WAV (M1)
 
@@ -180,8 +186,8 @@ stays normative; this file records how its open points were read.
   linear decode by exactly the same amounts. M5-04 therefore requires seeks to give the samples of a decoder
   started at the pre-roll packet, and the linear decode only for CELT.
 - **A_OPUS** returns every decoded sample: pre-skip (Matroska CodecDelay) and DiscardPadding are the
-  container's, which knows the timeline. Opus in ISO BMFF (`Opus`, `dOps`) is recognised and reported
-  unsupported.
+  container's, which knows the timeline. For Opus in ISO BMFF (`Opus`), the `dOps` payload is
+  rewritten as an OpusHead (its numbers are big-endian, and it has no signature); only version 0 is accepted.
 - **The libopus oracle**: FFmpeg's libopus decoder is asked for float output, because its 16-bit output
   soft-clips (opus_decode, not opus_decode_float); outputs are compared within 2^-14. FFmpeg reorders the
   channels of family 1 streams (and of some family 255 layouts) into its own layout order, so family 1 is
@@ -225,3 +231,56 @@ stays normative; this file records how its open points were read.
 - **ADTS**: opening reads every frame header, so the length is exact. Checksums are not checked. A damaged block
   gives silence of its length, and so do the blocks behind it in its frame, whose places are not known. A block
   that needs an unsupported tool stops the stream.
+
+## AC-3 and Enhanced AC-3 (M7, ETSI TS 102 366)
+
+- **Output** is 32-bit float, 256 samples per block, full scale 1.0, not clipped. Coefficients go through the
+  dynamic range words (`dynrng`), as the text prescribes for a decoder's default; compression (`compr`) and dialogue
+  normalisation are left to the caller, who does not see them, and nothing is mixed down.
+- **Channels** are ordered left, right, centre, LFE, then the others in channel-mask order. The surround channels
+  are `Side_Left` and `Side_Right`; a single one is `Back_Center`. Dual mono is two `Unassigned` channels.
+- **Noise** for coefficients without bits comes from a generator that is seeded anew in every frame, so a seek gives
+  exactly the samples of a linear decode. No other state but the transform's overlap passes between frames.
+- **Access units** are the independent substream 0 with the dependent substreams behind it; their channels replace or
+  extend its channels by the channel map. The dynamic range words of the last substream apply to all.
+- **Without a configuration** (`A_AC3` in Matroska has none), the layout is the usual one of the channel count; the
+  first frame that has others of the same number gives a `config_mismatch` warning and its order is used. A
+  frame with fewer channels leaves the others silent; one with channels outside the description is unsupported.
+- **Checksums** are verified: `integrity_error` for a packet, silence with a warning in a raw stream.
+- **Transient pre-noise processing** is read and ignored: it only shapes the noise ahead of a transient, and the
+  text leaves it to the decoder. **Enhanced coupling** is refused, because ignoring it would lose channels.
+
+## ALAC (M9, Apple's published source)
+
+- **Cookies** are accepted alone, behind the version and flags of an `alac` box, in the box, and behind a `frma` box, as
+  the source accepts them. A cookie starts with its frame length, never 0, which tells it from version and flags.
+- **Channels** keep the order of the elements: centre, left, right, surrounds, LFE; with 8 channels, the pair beside the
+  centre comes second. The positions follow from the channel count, as in Apple's encoder; a layout behind the cookie
+  is not read.
+- **Samples** are integers of the stated depth. A damaged packet that decodes to larger numbers is reduced to it.
+- **Stricter than the source**: a packet with fewer channels than stated is refused instead of filled with silence, and
+  so are elements of different lengths, uncoded low bits at 16 or 20 bits (the source ignores them) or in raw
+  elements, and a 32-bit pair without them (its difference needs 33 bits). No encoder known to the project writes these.
+- **Undefined in the source**: prediction with 0 fractional bits is not rounded.
+- **Packets** are independent, so a decoder has no state to reset.
+
+## MPEG audio (M10, read from minimp3)
+
+- **Samples** are floating point with full scale 1.0 and are not clipped: loud streams go beyond it.
+- **A frame counts** where it is expected, unless a frame that another one confirms starts within it. Elsewhere it
+  needs the confirmation of a following header, a tag or the end of the source. Without a signature at the start, three
+  headers in a row within 64 KiB identify the format.
+- **The encoder's frame**: a first frame of Layer III with a `Xing` or `Info` header is not decoded. With the
+  extension of LAME, the samples it states and the 529 of the decoder's own delay are left out at the start, and the
+  padding less 529 at the end, as FFmpeg does. The frame count in the header is not used: the frames are counted.
+- **Layer III data** may start up to 511 bytes (MPEG-2: 255) before its frame. A frame whose data was not given is
+  silent, with the warning `mpeg_missing_data`; its own data still serves the next ones.
+- **Seeks** decode three frames and as many more as the data can come from, so that the samples equal the linear decode.
+- **Damaged frames** clear the overlap and the filter history. A stream reader delivers silence of their length.
+- **Intensity stereo, last band**: the highest band has no position of its own and takes that of the band below. When
+  that band has sound of its own on the right, the middle is used (MPEG-1) or position 0 (MPEG-2). Decoders differ here
+  and in other corners of intensity stereo: for two vectors, `l3-test45` and `l3-test46`, FFmpeg 6.1.1, mpg123 and the
+  references all disagree with each other. audiolib gives the samples of the references.
+- **Channels** may change from frame to frame. The description keeps those of the first frame: one channel serves both
+  of two, and two are averaged for one.
+- **MPEG-2.5** (8, 11.025 and 12 kHz) is defined by its encoders for Layer III only; other layers are refused.

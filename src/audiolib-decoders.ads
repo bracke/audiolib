@@ -41,7 +41,14 @@ package Audiolib.Decoders is
    --  say everything); every packet is one raw data block of the Low Complexity profile, decoded to 1024 frames
    --  of Float_Samples. The first block after Configure or Reset lacks its history and is faded in. Dropping the
    --  encoder's delay (an edit list, CodecDelay) is the container's task.
-   --  Other identifiers of known codecs (Opus, A_AAC/MPEG4/LC/SBR, A_MPEG/L3, .mp3 and more) are
+   --  Opus in ISO BMFF: Opus (Private_Data is the dOps box payload, version 0); packets as for A_OPUS.
+   --  AC-3: ac-3 (Private_Data is the dac3 box payload), ec-3 (the dec3 payload), A_AC3 and A_EAC3; Private_Data may
+   --  also be a first frame, or empty when Sample_Rate and Channels are given. Every packet is one or more access
+   --  units, decoded to Float_Samples; the dynamic range words are applied.
+   --  MPEG audio: A_MPEG/L1, A_MPEG/L2, A_MPEG/L3 and .mp3 (Private_Data is not used; Sample_Rate and Channels, 1 or 2,
+   --  are needed). Every packet is one or more whole frames of any layer, decoded to Float_Samples. A Layer III frame
+   --  whose data starts in a packet that was not given is silent.
+   --  Other identifiers of known codecs (A_AAC/MPEG4/LC/SBR, A_DTS and more) are
    --  recognised and reported with Unsupported_Codec until the codec is supported.
 
    --  Codec configuration bytes.

@@ -9,6 +9,10 @@
 | M4 Integration and release qualification | complete |
 | M5 Opus | complete |
 | M6 AAC-LC | complete |
+| M7 AC-3 and Enhanced AC-3 | complete |
+| M8 Opus in ISO BMFF | complete |
+| M9 ALAC | complete |
+| M10 MPEG audio (MP3, MP2, MP1) | complete |
 
 ## Known limits
 
@@ -18,7 +22,15 @@
   warning `aac_band_replication`.
 - AAC above 48 kHz is refused (the source read as the specification has no tables for 64 to 96 kHz), and so are
   coupling channel elements, 960-sample frames and the Main, SSR and LTP profiles.
-- Opus in ISO BMFF (`Opus`/`dOps`) is recognised and reported unsupported; Opus forward error correction is not
+- AC-3 at halved sampling rates (Enhanced AC-3 `fscod2`, and the `bsid` 9 and 10 variants, which the
+  specification does not describe) and Enhanced AC-3 with enhanced coupling are refused; no encoder or stream is
+  known to the project that uses them.
+- MPEG audio: checksums are not checked. MP3 in WAVE files and Matroska `A_MS/ACM` is recognised and refused, because
+  blocks there need not hold whole frames. A stream whose version, layer or sampling rate changes is read only as far
+  as its first kind of frame goes; the others are skipped. MPEG-2 multichannel extensions are ignored: the two
+  compatible channels are decoded.
+- ALAC is decoded from packets only; Core Audio files (`.caf`) are not read.
+- Opus forward error correction is not
   used (LBRR data is skipped, as the reference decoder does when FEC is off).
 - After an Opus seek, SILK frames do not return exactly to the samples of a linear decode: a decoder reset
   loses state that later frames are coded against, in libopus too (measured: libopus and audiolib differ from

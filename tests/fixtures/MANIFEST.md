@@ -121,3 +121,68 @@ lane) and the tests verify these digests.
 | aac_stereo_44100 | 2 | 44100 Hz, 96 kbit/s | 15528 | 68614b52ff1bbafa2414b85b8d2d1b65ac8b20ac3afe0ae29c2197df4e8d218c | 393216 | 15dadc1b3ffb45396621a98c25e46fe3c2369dffa85277e2152e22f413697f93 |
 | aac_51_48000 | 6 | 48000 Hz, 256 kbit/s | 19254 | d240bf923dd074f2f626762f71382eb17d7ea899764c2b2525e8cdfdb05dfad1 | 614400 | 4a38e64d2030d809426be749407cadca2fa2d4b611605b19dfc91842c054ae0a |
 | aac_71_48000 | 8 | 48000 Hz, 320 kbit/s | 16620 | 02d7d08c559ac440fb4baa8f1ece1e915fe2b40f69425c58e3a11f3e6423ff2d | 622592 | 263e32e2f535f52ef81bd8d96ee432a791c647de6abe8e87acdd0ef61dfc9b82 |
+
+## AC-3 oracle (`tests/fixtures/oracle/`)
+
+The streams are random frames of the project's own generator (`Audiolib_Fixtures.AC3`), not encoded sound: they use
+every field and tool that FFmpeg reads as the specification says (`docs/TESTING.md`). `make_ac3_oracle`, run by hand
+and never by the tests, writes them and has FFmpeg 6.1.1 decode each with
+
+    ffmpeg -i NAME.ac3 -f f32le -c:a pcm_f32le NAME.f32
+
+All files are MIT-licensed project material. `make_ac3_oracle --check` (a check_all lane) and the tests verify these
+digests; the tests also check that the generator still writes the same streams.
+
+| Case | Channels | Content | Stream size | Stream SHA-256 | f32 size | f32 SHA-256 |
+|---|---|---|---|---|---|---|
+| ac3_dual_48000 | 2 | AC-3, acmod 0, 3 frames, seed 1 | 7680 | 4feb505bcb7502264ae5c59216ab38b801d684349bdac0568c9943fa551d0157 | 36864 | bf14a4c9b7d3950d4e3b5c6c6ca917ef841a75d42e7c41f63ff7a30c5b01c392 |
+| ac3_mono_lfe_44100 | 2 | AC-3, acmod 1, 3 frames, seed 2 | 8358 | b483454267e9412548c774f084a5ee7d43a4333b03420e8ea7d389e98f3f53e6 | 36864 | 34c9856529cee0ba6724028f1812c7c1f1028cf93e111aa1e9a2ea5a67560523 |
+| ac3_stereo_44100 | 2 | AC-3, acmod 2, 4 frames, seed 3 | 11144 | 61efed90458dffe039aee909ad7c18500f735d4e936672508553e38ae9d98153 | 49152 | 0d336971adc1a87adc39e413fb2defb3988d733794900340e02b3e6029699cad |
+| ac3_30_32000 | 3 | AC-3, acmod 3, 3 frames, seed 4 | 11520 | 866ef1748c93c1fb59edc42edd0d42adbe1f164468f9514b586871560b129b7d | 55296 | ad402be5cff0cbd8e86c7e92466f2d0863dafbf04535ffdc67a0d3955ea1b963 |
+| ac3_21_48000 | 4 | AC-3, acmod 4, 3 frames, seed 5 | 7680 | 4b40240faf7bd2c0a87f8011c29c9833b70388fa43eea09805f81a6bfc773f53 | 73728 | ac8554d8add5addd86f9c78f1b0e93485f123c8547ae1e8d6aca280bf9f12c3f |
+| ac3_31_48000 | 4 | AC-3, acmod 5, 3 frames, seed 6 | 7680 | 29ee042755581e1f182ba00e8e6c3349939441563a774c32c3c9e4fabc9c4657 | 73728 | 0664bdeb720a91ff9f8037179d365075600ae314620a899d2e5f36785898fba6 |
+| ac3_22_48000 | 5 | AC-3, acmod 6, 3 frames, seed 7 | 7680 | 2df5f1ead6b903aed78cdc871d4fbb4de4fc8dde1340099cce940ef021de09c8 | 92160 | a946c5aa0a51adb7180bb25ec753b5c1ca76f4b9845039bcd14801ccb8daf121 |
+| ac3_51_48000 | 6 | AC-3, acmod 7, 4 frames, seed 8 | 10240 | 7b6f750cd3a936be0ca06bc8d827f11a5a820743bc65cd582ee85718643f2976 | 147456 | 9b331698d8aaa009d312950d73175f60801e1c878ff99e5ffec813c8971ce3f2 |
+| eac3_mono_48000 | 1 | Enhanced AC-3, one block, acmod 1, 12 frames, seed 9 | 38400 | d9f7c8ae5c1add9f31d299c442bd414febb86def4bf2bd74ee257a2e17500b7d | 12288 | c19bdec93fd1346d7c5514bbc8e0a32034d8dec41d3af879f5a46adfd335df31 |
+| eac3_stereo_44100 | 2 | Enhanced AC-3, one block, acmod 2, 12 frames, seed 10 | 38400 | 5bbb21c7041cb9f3b1d61ea5a2a2cbce43a6b50720065455d35cc752fbc2db9a | 24576 | 95e64a8f3ae364ba8a14f92511af299709418f4f124ecdb3168560030a0854b4 |
+| eac3_stereo_48000 | 2 | Enhanced AC-3, one block, acmod 2, 12 frames, seed 11 | 38400 | 46b24812266197556b3a5224ed81f7edbedafd50442b9c28fe8b4ee7cd7c27ff | 24576 | 6503715fafdd8ab4285af01b36e7f22afd3c5e61bbcb034052ea24d9316e0ac9 |
+| eac3_22_32000 | 4 | Enhanced AC-3, one block, acmod 6, 12 frames, seed 12 | 38400 | b7286df3c7345ac6ceb58d806de9d5d4956436da5b19cadda7935090619d5b68 | 49152 | 4e56f058cb073b9eab31f44f3aac6397b9482dfd1549e0a22b731e76fc7deeac |
+| eac3_51_48000 | 6 | Enhanced AC-3, one block, acmod 7, 16 frames, seed 13 | 51200 | 27b9576b837543f055e6a0d5b98b2505d9d4ef303e83e64ffe944ebe4361135b | 98304 | 801b704c9f15316f6ad853fe62d1ce7111f90ed1a21c9cacaed201c2518d22e1 |
+
+## ALAC files (`tests/fixtures/oracle/`)
+
+The signal of `Audiolib_Fixtures.ALAC` as FFmpeg 6.1.1's `alac` encoder writes it into Core Audio files. `make_alac_oracle`,
+run by hand, writes them; `make_alac_oracle --check` (a check_all lane) and the tests verify these digests. All files are
+MIT-licensed project material. The digests of the packets that FFmpeg's decoder confirmed are in that package.
+
+| File | Channels | Bits | Rate | Samples | Size | SHA-256 |
+|---|---|---|---|---|---|---|
+| alac_mono_16 | 1 | 16 | 44100 | 9000 | 9178 | 71bca097d3b38ea88eebf1027306dd599bfbf4e5408747344c06fcde9269e37a |
+| alac_stereo_16 | 2 | 16 | 48000 | 9000 | 17825 | d184b8c5e9382615bf7fc188a45c1761d0c59aa555f165aa406b673ae0b9105b |
+| alac_stereo_24 | 2 | 24 | 96000 | 9000 | 35695 | 5ad72861151bfa3253972f2238ae6896eee5d1f1cb89c7a84b8fe3134064809c |
+| alac_surround_16 | 6 | 16 | 48000 | 5000 | 28427 | 85146a7ef46e1def96176b4be45420c750b00e9b33a09105bdf242ba1bb40e91 |
+
+## MPEG audio oracle (`tests/fixtures/oracle/`)
+
+Made like the AAC oracle with FFmpeg 6.1.1, run by hand through `make_mpeg_oracle`, never by the tests. The project-owned
+signal, written as a 32-bit float WAV, is encoded with
+
+    ffmpeg -i input.wav -map_metadata -1 -fflags +bitexact -flags:a +bitexact -c:a libmp3lame|mp2 -b:a RATEk|-q:a 2
+           -id3v2_version 0 -f mp3|mp2 NAME.mp3|NAME.mp2
+
+and decoded with
+
+    ffmpeg -i NAME.mp3 -f f32le -c:a pcm_f32le NAME.f32
+
+FFmpeg leaves out the delay and padding that LAME states. All files are MIT-licensed project material. `make_mpeg_oracle
+--check` (a check_all lane) and the tests verify these digests.
+
+| Case | Channels | Encoding | Stream size | Stream SHA-256 | f32 size | f32 SHA-256 |
+|---|---|---|---|---|---|---|
+| mp3_stereo_44100 | 2 | Layer III, 44100 Hz, 128 kbit/s | 9612 | 738a6b2df685bcda41292c8547946f0604afdb05bd0e59e9bc7bc5305a33e1c4 | 192008 | 801f0de975c81cfd1b86b4621b32afdd53c113d4e1f6e915e58c305b6f20a86a |
+| mp3_stereo_vbr_48000 | 2 | Layer III, 48000 Hz, variable bit rate (quality 2) | 10800 | 54c85bfdbddba3726b4beae780839e8103175a8995891328cc1281328936d2a5 | 192008 | 1e8f9fbf210b87b81e2b0fea62257d88f016b9f442f4580e2bd5ba7a18aa1fd5 |
+| mp3_mono_32000 | 1 | Layer III, 32000 Hz, 64 kbit/s | 5760 | eb5e3b055b38b3bb24e397ca71dc3ed615472c193b5534d2c3e59623324245fd | 80044 | f0e8240c8eba008ff3891d7a8a5976900f8bf172d0d2d1f4358769cfdcef4fc6 |
+| mp3_mono_22050 | 1 | Layer III, 22050 Hz, 32 kbit/s | 4048 | 968c25fc9b8d74f69f55a9c234310d8beaf7892de4e465540a38e0ca21a65455 | 80012 | 36da8cedb80169bc6b8a53a95d6efd317aa5c6173f108c8bf3127179674d6f68 |
+| mp3_stereo_8000 | 2 | Layer III, 8000 Hz, 24 kbit/s | 4104 | bbb6ebf9648c8d8b2b93e4add7ba82b34bdee59e850ee7281e3c88908421e175 | 72008 | 812018f034068614e46c052bfde4a633588f3adca86ea55152f49b79d92ced59 |
+| mp2_stereo_48000 | 2 | Layer II, 48000 Hz, 192 kbit/s | 10368 | 6666a3aa14fc4ab4c1fccd151eb051cd4a2e5a4819ce370afdc93257b99a69ee | 165888 | a2f43168f7304d4778d40f5a0849993be1fbe4f0348357bf04b0ccc143f84f4c |
+| mp2_mono_24000 | 1 | Layer II, 24000 Hz, 64 kbit/s | 6144 | 3f7f36159a020f965e730d77e54f85a038aed359056224648f33063b2c1f383c | 73728 | 1efafcb00f0abaca2f407c427c54cebae82909f0f58f6d44b8eded637b695dcd |

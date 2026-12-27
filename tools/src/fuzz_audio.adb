@@ -11,15 +11,16 @@ with Audiolib.Buffers;
 with Audiolib.Decoders;
 with Audiolib.Diagnostics;
 with Audiolib.Limits;
+with Audiolib_Fixtures.ALAC;
 with Audiolib_Fixtures.Catalogue;
 with Audiolib_Fixtures.FLAC;
 with Audiolib_Fixtures.Vorbis;
 with Audiolib_Tool_Support;
 
 --  Deterministic mutation fuzzing of every catalogue fixture through the reader (read, seek, read) and of
---  PCM, FLAC, Vorbis, Opus and AAC packets (and Vorbis, Opus and AAC configurations) through the packet decoder
---  under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg, .oga, .opus and .aac files of DIR and
---  its subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors; the Vorbis, Opus and AAC
+--  PCM, FLAC, Vorbis, Opus, AAC, AC-3 and ALAC packets (and all but PCM and FLAC configurations) through the
+--  packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg, .oga, .opus, .aac, .ac3
+--  and .eac3 files of DIR and its subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors; the
 --  oracle streams) are seeds too.
 --  A run fails when any input raises an exception or takes longer than the per-input time bound; the failing
 --  input is written to tests/fixtures/generated/ for reproduction.
@@ -164,6 +165,7 @@ procedure Fuzz_Audio is
       Identifiers : constant array (1 .. 6) of Text_Access :=
         [new String'("A_PCM/INT/LIT"), new String'("A_PCM/INT/BIG"), new String'("A_PCM/FLOAT/IEEE"),
          new String'("lpcm"), new String'("ipcm"), new String'("A_MS/ACM")];
+      AC3_Identifiers : constant array (1 .. 2) of Text_Access := [new String'("ac-3"), new String'("ec-3")];
       Config : Audiolib.Decoders.Configuration;
       Diags  : Audiolib.Diagnostics.Diagnostic_List;
       Dec    : Audiolib.Decoders.Decoder;
@@ -241,6 +243,56 @@ procedure Fuzz_Audio is
             Dec.Configure (Config, S, Fuzz_Limits);
          end if;
       end loop;
+      --  AC-3 frames: the input behind a configuration of six channels, and as the configuration.
+      for Id of AC3_Identifiers loop
+         Audiolib.Decoders.From_Container (Id.all, [1 .. 0 => 0], 48_000, 6, 0, Config, Diags, S);
+         Dec.Configure (Config, S, Fuzz_Limits);
+         if S = Audiolib.Ok then
+            Dec.Decode (Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                                 (Input'Length, 16_384) - 1), Buffer, S);
+         end if;
+         Audiolib.Decoders.From_Container
+           (Id.all, Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min (Input'Length, 4_096)
+                           - 1), 0, 0, 0, Config, Diags, S);
+         if S = Audiolib.Ok then
+            Dec.Configure (Config, S, Fuzz_Limits);
+         end if;
+      end loop;
+      --  MPEG audio frames of every layer: the input behind a header.
+      for Second of Byte_Array'[16#FB#, 16#FD#, 16#FF#, 16#F3#, 16#F5#, 16#E3#] loop
+         for Mode of Byte_Array'[16#00#, 16#70#, 16#C0#] loop
+            Audiolib.Decoders.From_Container
+              ("A_MPEG/L3", [1 .. 0 => 0], (case Second is when 16#F3# | 16#F5# => 22_050, when 16#E3# => 11_025,
+                                                           when others => 44_100), 2, 0, Config, Diags, S);
+            Dec.Configure (Config, S, Fuzz_Limits);
+            if S = Audiolib.Ok then
+               Dec.Decode ([16#FF#, Second, 16#90#, Mode]
+                           & Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                                      (Input'Length, 2_048) - 1), Buffer, S);
+               Dec.Decode ([16#FF#, Second, 16#90#, Mode] & Input (Input'First .. Input'First + Input'Length / 2 - 1),
+                           Buffer, S);
+            end if;
+         end loop;
+      end loop;
+      --  ALAC packets: the input behind an element header that reaches the entropy code; and as the cookie.
+      for Seed in 1 .. 4 loop
+         Audiolib.Decoders.From_Container
+           ("A_ALAC", Audiolib_Fixtures.ALAC.Cookie (Audiolib_Fixtures.ALAC.Random_Shape (Seed)), 0, 0, 0, Config,
+            Diags, S);
+         Dec.Configure (Config, S, Fuzz_Limits);
+         if S = Audiolib.Ok then
+            Dec.Decode
+              (Audiolib_Fixtures.ALAC.Random_Packet (Seed) (1 .. 8)
+               & Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min (Input'Length, 16_384) - 1),
+               Buffer, S);
+         end if;
+      end loop;
+      Audiolib.Decoders.From_Container
+        ("alac", Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min (Input'Length, 64) - 1),
+         0, 0, 0, Config, Diags, S);
+      if S = Audiolib.Ok then
+         Dec.Configure (Config, S, Fuzz_Limits);
+      end if;
       declare
          Head : constant Byte_Array := Vorbis_Private
            (Vorbis_Private'First .. Vorbis_Private'Last - Audiolib_Fixtures.Vorbis.Setup (Vorbis_Spec)'Length);
@@ -254,7 +306,8 @@ procedure Fuzz_Audio is
       end;
    end Exercise_Packets;
 
-   --  Fuzz every .flac, .ogg, .oga, .opus and .aac file of Folder and its subdirectories up to 512 KiB.
+   --  Fuzz every .flac, .ogg, .oga, .opus, .aac, .ac3, .eac3, .mp3 and .mp2 file of Folder and its
+   --  subdirectories up to 512 KiB.
    procedure Fuzz_Directory (Folder : String);
 
    procedure Fuzz_Seed (Name : String; Original : Byte_Array) is
@@ -306,7 +359,9 @@ procedure Fuzz_Audio is
                   Fuzz_Directory (Path);
                end if;
             elsif (Extension (Name) = "flac" or else Extension (Name) = "ogg" or else Extension (Name) = "oga"
-                   or else Extension (Name) = "opus" or else Extension (Name) = "aac")
+                   or else Extension (Name) = "opus" or else Extension (Name) = "aac"
+                   or else Extension (Name) = "ac3" or else Extension (Name) = "eac3"
+                   or else Extension (Name) = "mp3" or else Extension (Name) = "mp2")
               and then Size (Item) <= 512 * 1_024
             then
                Fuzz_Seed (Name, Audiolib_Tool_Support.Read_Bytes (Path));

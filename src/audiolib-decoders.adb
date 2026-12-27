@@ -1,7 +1,10 @@
 with Ada.Unchecked_Deallocation;
 with Interfaces;
 with Audiolib.Internal.Codecs.AAC;
+with Audiolib.Internal.Codecs.AC3;
+with Audiolib.Internal.Codecs.ALAC;
 with Audiolib.Internal.Codecs.FLAC;
+with Audiolib.Internal.Codecs.MPEG_Audio;
 with Audiolib.Internal.Codecs.Opus;
 with Audiolib.Internal.Codecs.Vorbis;
 with Audiolib.Internal.Codecs.PCM;
@@ -30,14 +33,13 @@ package body Audiolib.Decoders is
 
    --  The codec a known but unsupported identifier names, or Unknown_Codec.
    function Recognised (Identifier : String) return Codec_Id is
-     (if Identifier = "Opus" then Opus
-      elsif Identifier in "A_AAC/MPEG2/MAIN" | "A_AAC/MPEG2/SSR" | "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/MAIN"
+     (if Identifier in "A_AAC/MPEG2/MAIN" | "A_AAC/MPEG2/SSR" | "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/MAIN"
                         | "A_AAC/MPEG4/SSR" | "A_AAC/MPEG4/LTP" | "A_AAC/MPEG4/LC/SBR"
       then AAC
       elsif Identifier in "A_MPEG/L1" | "A_MPEG/L2" | "A_MPEG/L3" | ".mp3" then MPEG_Audio
-      elsif Identifier in "A_AC3" | "A_EAC3" | "A_DTS" | "A_TRUEHD" | "A_ALAC" | "A_WAVPACK4" | "A_TTA1"
+      elsif Identifier in "A_DTS" | "A_TRUEHD" | "A_WAVPACK4" | "A_TTA1"
                         | "A_QUICKTIME" | "A_REAL/14_4" | "A_REAL/28_8" | "A_REAL/COOK" | "A_REAL/SIPR"
-                        | "A_REAL/RALF" | "A_REAL/ATRC" | "A_MLP" | "A_MPC" | "ac-3" | "ec-3" | "alac"
+                        | "A_REAL/RALF" | "A_REAL/ATRC" | "A_MLP" | "A_MPC"
                         | "dtsc" | "ulaw" | "alaw" | "ima4"
       then Other_Codec
       else Unknown_Codec);
@@ -202,13 +204,21 @@ package body Audiolib.Decoders is
             end;
          end;
          return;
-      elsif Identifier = "A_OPUS" then
-         --  A_OPUS: the CodecPrivate is the OpusHead of RFC 7845 section 5.1 (Matroska codec mappings).
+      elsif Identifier in "A_OPUS" | "Opus" then
+         --  A_OPUS: the CodecPrivate is the OpusHead of RFC 7845 section 5.1 (Matroska codec mappings). Opus: the
+         --  dOps payload of ISO BMFF, the same fields big-endian and without a signature.
          declare
-            Head : Internal.Opus.Multistream.Head_Info;
+            Head     : Internal.Opus.Multistream.Head_Info;
+            Setup    : constant Byte_Array :=
+              (if Identifier = "A_OPUS" then Private_Data else Internal.Codecs.Opus.Head_Of_Box (Private_Data));
          begin
             Result.Codec := Opus;
-            Internal.Codecs.Opus.Check_Head (Private_Data, Limits.Default, Head, Diags, Status);
+            if Setup'Length = 0 and then Identifier = "Opus" then
+               D.Add (Diags, D.Config_Bad_Private, D.Error, "dOps must be version 0 and hold at least 11 bytes");
+               Status := Malformed;
+               return;
+            end if;
+            Internal.Codecs.Opus.Check_Head (Setup, Limits.Default, Head, Diags, Status);
             if Status /= Ok then
                return;
             end if;
@@ -218,6 +228,52 @@ package body Audiolib.Decoders is
             end if;
             Result.Sample_Rate := 48_000;
             Result.Channels := Head.Channels;
+            Result.Setup := Byte_Holders.To_Holder (Setup);
+         end;
+         return;
+      elsif Identifier in "A_MPEG/L1" | "A_MPEG/L2" | "A_MPEG/L3" | ".mp3" then
+         --  No configuration: every frame describes itself.
+         Result.Codec := MPEG_Audio;
+         declare
+            Info : Descriptions.Description;
+         begin
+            Internal.Codecs.MPEG_Audio.Describe (Sample_Rate, Channels, Limits.Default, Info, Diags, Status);
+         end;
+         return;
+      elsif Identifier in "A_ALAC" | "alac" then
+         --  The magic cookie, in Matroska alone and in ISO BMFF behind the version and flags of its box.
+         declare
+            Parsed : Internal.Codecs.ALAC.Stream_Info;
+         begin
+            Result.Codec := ALAC;
+            Internal.Codecs.ALAC.Parse_Setup (Private_Data, Parsed, Diags, Status);
+            if Status /= Ok then
+               return;
+            end if;
+            if (Sample_Rate /= 0 and then Sample_Rate /= Parsed.Sample_Rate)
+              or else (Channels /= 0 and then Channels /= Parsed.Channels)
+            then
+               D.Add (Diags, D.Config_Mismatch, D.Warning,
+                      "the ALAC configuration disagrees with the container; the ALAC configuration is used");
+            end if;
+            Result.Sample_Rate := Parsed.Sample_Rate;
+            Result.Channels := Parsed.Channels;
+            Result.Setup := Byte_Holders.To_Holder (Private_Data);
+         end;
+         return;
+      elsif Identifier in "A_AC3" | "A_EAC3" | "ac-3" | "ec-3" then
+         --  The dac3 or dec3 payload (ETSI TS 102 366 annex F), or nothing or the first frame.
+         declare
+            Parsed : Internal.Codecs.AC3.Stream_Info;
+         begin
+            Result.Codec := (if Identifier in "A_AC3" | "ac-3" then AC3 else EAC3);
+            Internal.Codecs.AC3.Parse_Setup
+              (Result.Codec, Private_Data, Sample_Rate, Channels, Parsed, Diags, Status);
+            if Status /= Ok then
+               return;
+            end if;
+            Result.Sample_Rate := Parsed.Sample_Rate;
+            Result.Channels := Parsed.Layout.Count;
             Result.Setup := Byte_Holders.To_Holder (Private_Data);
          end;
          return;
@@ -348,6 +404,12 @@ package body Audiolib.Decoders is
             Item.Impl := new Internal.Codecs.Opus.Opus_Decoder;
          when AAC =>
             Item.Impl := new Internal.Codecs.AAC.AAC_Decoder;
+         when AC3 | EAC3 =>
+            Item.Impl := new Internal.Codecs.AC3.AC3_Decoder;
+         when ALAC =>
+            Item.Impl := new Internal.Codecs.ALAC.ALAC_Decoder;
+         when MPEG_Audio =>
+            Item.Impl := new Internal.Codecs.MPEG_Audio.MPEG_Decoder;
          when others =>
             D.Add (Item.Diags, D.Generic_Unsupported, D.Error, Codec_Image (Config.Codec) & " is not supported");
             Item.Info.Codec := Config.Codec;

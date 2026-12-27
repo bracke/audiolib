@@ -31,6 +31,10 @@ package Audiolib.Internal.Codecs.Opus is
    --  The samples of Packet at 48 kHz, or 0 when its first Opus packet does not parse.
    function Duration (Item : Opus_Decoder; Packet : Byte_Array) return Natural;
 
+   --  The OpusHead packet with the values of a dOps payload (Encapsulation of Opus in ISO BMFF, section 4.3.2), or no
+   --  bytes when Data is too short or of another version.
+   function Head_Of_Box (Data : Byte_Array) return Byte_Array;
+
    --  Check an OpusHead and report why it is refused.
    --  @param Data The OpusHead packet.
    --  @param Bounds The limits (Max_Channels, Max_Decoder_Memory).

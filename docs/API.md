@@ -22,9 +22,9 @@ end if;
 Reader.Seek (48_000, Status);                     --  exact: the next Read starts at frame 48000
 ```
 
-`Open` takes `Audiolib.Limits.Default` unless limits are given. Vorbis, Opus and AAC are decoded to float
+`Open` takes `Audiolib.Limits.Default` unless limits are given. Vorbis, Opus, AAC and AC-3 are decoded to float
 samples (`Kind = Float_Samples`, `Bits_Per_Sample = 0`; Opus always at 48 kHz, the OpusHead input rate is
-only informative), PCM and FLAC to integers; `Positions` gives each channel's speaker in the codec's own
+only informative), PCM, FLAC and ALAC to integers; `Positions` gives each channel's speaker in the codec's own
 order (Vorbis I §4.3.9 for Vorbis and for Opus mapping families 0 and 1; family 255 channels are
 `Unassigned`). `examples/src/decode_audio.adb` turns a
 reader into a WAV file, reordering channels into channel-mask order. `Description` is valid while the reader is
@@ -66,7 +66,11 @@ overlap). `A_OPUS` takes the Matroska CodecPrivate (an OpusHead, RFC 7845 §5.1)
 Opus packet (a multistream packet for more than one stream), and every decoded sample is returned: the
 pre-skip (Matroska CodecDelay) and DiscardPadding are the container's to apply. `mp4a` and `A_AAC` take an AudioSpecificConfig (from the `esds` box or the
 CodecPrivate); each packet is one raw data block of 1024 frames, and the encoder's delay is the container's to
-remove. Configuration bytes win over
+remove. `Opus` takes the `dOps` payload. `A_MPEG/L1`, `A_MPEG/L2`, `A_MPEG/L3` and `.mp3` take no configuration, only
+the rate and 1 or 2 channels; a packet holds one or more whole frames, and after `Reset` some packets are silent until
+their data is complete. `alac` and `A_ALAC` take the magic cookie, with or without its boxes. `ac-3` takes a `dac3` and `ec-3` a `dec3` payload; they, `A_AC3` and `A_EAC3`
+also take a first frame, or nothing when the rate and channel count are given; a packet holds one or more access
+units. Configuration bytes win over
 the container's numbers when they disagree
 (`config_mismatch` warning).
 

@@ -29,6 +29,10 @@ is
    procedure Read_Unary (Item : in out Reader; Data : Byte_Array; Limit : Natural; Value : out Natural)
      with Inline;
 
+   --  Count one bits up to the next zero bit, which is consumed; after Limit (0 .. 32) one bits nothing more is.
+   procedure Read_Ones (Item : in out Reader; Data : Byte_Array; Limit : Natural; Value : out Natural)
+     with Pre => Limit <= 32, Inline;
+
    --  Skip to the next byte boundary.
    procedure Align (Item : in out Reader);
 

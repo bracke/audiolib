@@ -28,3 +28,16 @@
   files with exact length and seeking; packet-level AAC from `mp4a` and `A_AAC`; ISO/IEC 14496-26 streams (fetched
   by `fetch_vectors`) against the reference waveforms; the offline AAC oracle (`make_aac_oracle`, 4 committed
   cases); AAC fuzzing. `Audiolib.ADTS` and the diagnostics `aac_*` and `adts_*` are new enumeration values.
+- M7: AC-3 and Enhanced AC-3 (ETSI TS 102 366): every coding mode and tool except enhanced coupling and halved
+  sampling rates, dependent substreams, raw streams with exact length and seeking; packets of `ac-3`, `ec-3`,
+  `A_AC3` and `A_EAC3`; published streams (fetched by `fetch_vectors`); the offline oracle of random frames
+  (`make_ac3_oracle`, 13 committed cases); fuzzing. `Audiolib.AC3_Stream` and the diagnostics `ac3_*` are new
+  enumeration values.
+- M8: Opus packets of ISO BMFF (`Opus` with a `dOps` payload).
+- M9: ALAC packets of ISO BMFF, QuickTime and Matroska: 16, 20, 24 and 32 bits, 1 to 8 channels. `Audiolib.ALAC` and
+  the diagnostics `alac_*` are new enumeration values; `make_alac_oracle` has FFmpeg confirm the test packets.
+- M10: MPEG audio: MPEG-1 and MPEG-2 Layers I, II (MP2) and III (MP3) and MPEG-2.5; raw streams with exact length and
+  seeking, tags skipped and the encoder's delay removed; packets of `A_MPEG/L1` to `A_MPEG/L3` and `.mp3`; the vectors of
+  minimp3 (fetched by `fetch_vectors`); the offline oracle (`make_mpeg_oracle`, 7 committed cases); fuzzing.
+  `Supported_Container` and `Supported_Codec` now end with `MP3_Stream` and `MPEG_Audio`, which moved before the
+  unsupported values; the diagnostics `mpeg_*` are new enumeration values.

@@ -8,18 +8,19 @@ with Project_Tools.Processes;
 with Audiolib_Fixtures.External;
 with Audiolib_Tool_Support;
 
---  Fetch the FLAC decoder testbench at its pinned commit, the RFC 8251 Opus test vectors and the AAC conformance
---  streams of ISO/IEC 14496-26 (docs/TESTING.md).
+--  Fetch the FLAC decoder testbench at its pinned commit, the RFC 8251 Opus test vectors the AAC conformance
+--  streams of ISO/IEC 14496-26, the AC-3 samples of FFmpeg's test collection and the MPEG audio vectors of minimp3
+--  (docs/TESTING.md).
 --
 --     alr --chdir=tools exec -- ./bin/fetch_vectors [--verify]
 --
 --  Fetches the pinned FLAC commit with git (a shallow fetch) into tests/fixtures/external/flac-test-files, and
 --  the Opus archive with curl, checked against its pinned size and SHA-256 before tar unpacks it into
---  tests/fixtures/external/opus-testvectors, and the missing AAC files with curl into
---  tests/fixtures/external/aac-conformance; git ignores the directories. Every file is verified against the
---  sizes and SHA-256 digests of Audiolib_Fixtures.External. A corpus already present is only verified;
---  --verify never fetches. The exit status is nonzero when a corpus cannot be fetched or a file is missing or
---  differs.
+--  tests/fixtures/external/opus-testvectors, and the missing AAC, AC-3 and MPEG audio files with curl into
+--  aac-conformance, ac3-samples and mpeg-vectors beside it; git ignores the directories.
+--  Every file is verified against the sizes and SHA-256 digests of Audiolib_Fixtures.External. A corpus already
+--  present is only verified; --verify never fetches. The exit status is nonzero when a corpus cannot be fetched or
+--  a file is missing or differs.
 procedure Fetch_Vectors is
    use Ada.Strings.Unbounded;
    package Processes renames Project_Tools.Processes;
@@ -101,51 +102,62 @@ procedure Fetch_Vectors is
       end;
    end Opus_Vectors;
 
-   --  Fetch the missing files of the AAC conformance streams in one run of curl; then verify all of them.
-   procedure AAC_Vectors is
-      AAC_Target : constant String := Root & "/tests/fixtures/external/" & External.AAC_Directory;
+   function AAC_Address (Name : String) return String is
+     ((if Ada.Directories.Extension (Name) = "mp4" then External.AAC_Streams_URL else External.AAC_References_URL)
+      & Name);
+
+   function AC3_Address (Name : String) return String is (External.AC3_URL & Name);
+
+   function MPEG_Address (Name : String) return String is (External.MPEG_URL & Name);
+
+   --  Fetch the missing files of a corpus in one run of curl; then verify all of them.
+   procedure Single_Files
+     (Directory, What : String;
+      Files           : External.Corpus_Files;
+      Address         : not null access function (Name : String) return String)
+   is
+      Place      : constant String := Base & "/" & Directory;
       Items      : Processes.Argument_Vectors.Vector;
       Missing    : Natural := 0;
    begin
-      for Item of External.AAC_Files loop
-         if not Ada.Directories.Exists (AAC_Target & "/" & Item.Name.all) then
+      for Item of Files loop
+         if not Ada.Directories.Exists (Place & "/" & Item.Name.all) then
             Missing := Missing + 1;
          end if;
       end loop;
       if Missing > 0 and then not Verify then
-         Ada.Directories.Create_Path (AAC_Target);
+         Ada.Directories.Create_Path (Place);
          for Text of Processes.Argument_Items'
                        [A ("--fail"), A ("--silent"), A ("--show-error"), A ("--location"), A ("--retry"), A ("3"),
-                        A ("--parallel"), A ("--parallel-max"), A ("8"), A ("--remove-on-error")]
+                        A ("--parallel"), A ("--parallel-max"), A ("8"), A ("--remove-on-error"), A ("--create-dirs")]
          loop
             Items.Append (Text);
          end loop;
-         for Item of External.AAC_Files loop
-            if not Ada.Directories.Exists (AAC_Target & "/" & Item.Name.all) then
+         for Item of Files loop
+            if not Ada.Directories.Exists (Place & "/" & Item.Name.all) then
                Items.Append (A ("--output"));
                Items.Append (A (Item.Name.all));
-               Items.Append (A ((if Ada.Directories.Extension (Item.Name.all) = "mp4" then External.AAC_Streams_URL
-                                 else External.AAC_References_URL) & Item.Name.all));
+               Items.Append (A (Address (Item.Name.all)));
             end if;
          end loop;
-         if Processes.Run_Status ("download the AAC conformance streams", AAC_Target,
+         if Processes.Run_Status ("download " & What, Place,
                                   Processes.Locate_Command ("curl"), Items) /= 0
          then
-            Ada.Text_IO.Put_Line ("fetch_vectors: could not fetch every file of " & External.AAC_Streams_URL);
+            Ada.Text_IO.Put_Line ("fetch_vectors: could not fetch every file of " & What);
          end if;
       end if;
       declare
-         Bad : constant String := External.Mismatches (AAC_Target, External.AAC_Files);
+         Bad : constant String := External.Mismatches (Place, Files);
       begin
          if Bad = "" then
-            Ada.Text_IO.Put_Line ("fetch_vectors: " & External.AAC_Directory & " verified ("
-                                  & Natural'Image (External.AAC_Files'Length) & " files)");
+            Ada.Text_IO.Put_Line ("fetch_vectors: " & Directory & " verified ("
+                                  & Natural'Image (Files'Length) & " files)");
          else
-            Ada.Text_IO.Put_Line ("fetch_vectors: " & External.AAC_Directory & " differs: " & Bad);
+            Ada.Text_IO.Put_Line ("fetch_vectors: " & Directory & " differs: " & Bad);
             Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
          end if;
       end;
-   end AAC_Vectors;
+   end Single_Files;
 begin
    if Root = "" then
       Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, "fetch_vectors: run inside the audiolib tree");
@@ -153,7 +165,9 @@ begin
       return;
    end if;
    Opus_Vectors;
-   AAC_Vectors;
+   Single_Files (External.AAC_Directory, "the AAC conformance streams", External.AAC_Files, AAC_Address'Access);
+   Single_Files (External.AC3_Directory, "the AC-3 samples", External.AC3_Files, AC3_Address'Access);
+   Single_Files (External.MPEG_Directory, "the MPEG audio vectors", External.MPEG_Files, MPEG_Address'Access);
    if not Ada.Directories.Exists (Target) then
       if Verify then
          Ada.Text_IO.Put_Line ("fetch_vectors: " & Target & " is missing");

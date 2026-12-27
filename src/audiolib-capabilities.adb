@@ -4,8 +4,8 @@ package body Audiolib.Capabilities is
 
    function Container_Support (Kind : Container_Kind) return Support_Level is
      (case Kind is
-         when WAV | FLAC_Stream | Ogg | ADTS => Verified,
-         when RF64 | AIFF | MP3_Stream    => Unsupported,
+         when WAV | FLAC_Stream | Ogg | ADTS | AC3_Stream | MP3_Stream => Verified,
+         when RF64 | AIFF                 => Unsupported,
          when Unknown_Container           => Unsupported);
 
    function Binding_Support (Kind : Container_Kind; Codec : Codec_Id) return Support_Level is
@@ -14,11 +14,14 @@ package body Audiolib.Capabilities is
            (case Codec is
                when PCM            => Verified,
                when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
-               when Vorbis | Opus | AAC => (if Kind = Unknown_Container then Verified else Unsupported),
+               when Vorbis | Opus | AAC | AC3 | EAC3 | ALAC | MPEG_Audio =>
+                 (if Kind = Unknown_Container then Verified else Unsupported),
                when others         => Unsupported),
          when FLAC_Stream => (if Codec = FLAC then Verified else Unsupported),
          when Ogg         => (if Codec in FLAC | Vorbis | Opus then Verified else Unsupported),
          when ADTS        => (if Codec = AAC then Verified else Unsupported),
+         when AC3_Stream  => (if Codec in AC3 | EAC3 then Verified else Unsupported),
+         when MP3_Stream  => (if Codec = MPEG_Audio then Verified else Unsupported),
          when others      => Unsupported);
 
    function Feature_Support (Item : Feature) return Support_Level is
@@ -48,13 +51,35 @@ package body Audiolib.Capabilities is
          & " 1 to 8 channels by default (at most 255), pre-skip, output gain and end trimming, exact seeking with"
          & " 80 ms pre-roll"
       elsif Kind = Unknown_Container and then Codec = Opus then
-         "Matroska A_OPUS (an OpusHead as codec private data): one Opus packet per packet, every sample returned"
+         "Matroska A_OPUS (an OpusHead) and ISO BMFF Opus (a dOps payload):"
+         & " one Opus packet per packet, every sample returned"
       elsif Kind = ADTS and then Codec = AAC then
          "AAC-LC in ADTS frames: 7.35 to 48 kHz, 1 to 8 channels, one to four blocks per frame, exact seeking;"
          & " checksums are not checked; of HE-AAC streams only the AAC-LC part"
       elsif Kind = Unknown_Container and then Codec = AAC then
          "ISO BMFF and QuickTime mp4a and Matroska A_AAC (an AudioSpecificConfig): AAC-LC, 7.35 to 48 kHz, 1 to 8"
          & " channels, 1024-sample blocks; of compatibly signalled HE-AAC only the AAC-LC part"
+      elsif Kind = AC3_Stream and then Codec = AC3 then
+         "AC-3 (bsid 0 to 8) frames: 32, 44.1 and 48 kHz, 1 to 5.1 channels, every coding tool, the dynamic range"
+         & " words applied, frame checksums checked, exact seeking"
+      elsif Kind = AC3_Stream and then Codec = EAC3 then
+         "Enhanced AC-3 (bsid 11 to 16) frames: 32, 44.1 and 48 kHz, up to 16 channels from independent substream 0"
+         & " and two dependent substreams, the adaptive hybrid transform and spectral extension, without enhanced"
+         & " coupling; exact seeking"
+      elsif Kind = Unknown_Container and then Codec = AC3 then
+         "ISO BMFF and QuickTime ac-3 (dac3) and Matroska A_AC3: AC-3 with 1 to 5.1 channels"
+      elsif Kind = Unknown_Container and then Codec = EAC3 then
+         "ISO BMFF and QuickTime ec-3 (dec3) and Matroska A_EAC3: Enhanced AC-3 with up to 16 channels, without"
+         & " enhanced coupling"
+      elsif Kind = Unknown_Container and then Codec = ALAC then
+         "ISO BMFF and QuickTime alac and Matroska A_ALAC (a magic cookie): 16, 20, 24 and 32 bits, 1 to 8 channels,"
+         & " lossless"
+      elsif Kind = MP3_Stream and then Codec = MPEG_Audio then
+         "MPEG-1 and MPEG-2 Layers I, II (MP2) and III (MP3) and MPEG-2.5 Layer III: 8 to 48 kHz, 1 and 2 channels,"
+         & " constant, variable and free bit rates, ID3 and APE tags skipped, encoder delay removed, exact seeking;"
+         & " checksums are not checked"
+      elsif Kind = Unknown_Container and then Codec = MPEG_Audio then
+         "Matroska A_MPEG/L1, A_MPEG/L2 and A_MPEG/L3 and QuickTime .mp3: whole MPEG audio frames"
       else "");
 
    function Level_Image (Level : Support_Level) return String is

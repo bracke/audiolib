@@ -20,7 +20,8 @@ The library has no other dependency. It contains no foreign source and imports n
 | `project_tools` | 0.1.0 | e10adc26e2ef1ece624a9341f837e29567a21b72 | MIT | gate helpers: processes, files, gcov parsing (`tools/`) |
 
 `gnatdoc` and `gcov` come with the toolchain. FFmpeg (6.1.1, with libvorbis 1.3.7 and libopus 1.4) is used
-only by the offline oracle tools (`make_vorbis_oracle`, `make_opus_oracle`, `make_aac_oracle`), run by hand
+only by the offline oracle tools (`make_vorbis_oracle`, `make_opus_oracle`, `make_aac_oracle`, `make_ac3_oracle`,
+`make_alac_oracle`, `make_mpeg_oracle`), run by hand
 (plan §8.2); the gate only checks their committed outputs, and neither the library nor the tests run it.
-`fetch_vectors` runs `git` (the FLAC testbench) and `curl` and `tar` (the Opus vectors, the AAC streams); nothing else runs
+`fetch_vectors` runs `git` (the FLAC testbench) and `curl` and `tar` (the Opus vectors, the AAC, AC-3 and MPEG audio streams); nothing else runs
 them.

@@ -7,10 +7,11 @@ is
    --  @summary
    --  Common types of the audio library: bytes, counts, status codes, containers and codecs.
    --  @description
-   --  audiolib reads, inspects, decodes and seeks audio: uncompressed PCM (WAV and packets), FLAC, Vorbis,
-   --  Opus and AAC-LC. It is read-only, native Ada and binds no foreign codec. Every operation reports a Status_Code;
-   --  a failure carries bounded diagnostics (Audiolib.Diagnostics). Damaged input never raises an exception:
-   --  an exception is a programming error and is never turned into apparent success.
+   --  audiolib reads, inspects, decodes and seeks audio: uncompressed PCM (WAV and packets), FLAC, Vorbis, Opus,
+   --  AAC-LC, AC-3, Enhanced AC-3, ALAC and MPEG audio (MP3). It is read-only, native Ada and binds no foreign
+   --  codec. Every operation reports a Status_Code; a failure carries bounded diagnostics (Audiolib.Diagnostics).
+   --  Damaged input never raises an exception: an exception is a programming error and is never turned into
+   --  apparent success.
 
    --  One byte of input.
    subtype Byte is Ada.Streams.Stream_Element;
@@ -77,13 +78,14 @@ is
    --  @enum FLAC_Stream A native FLAC stream ("fLaC").
    --  @enum Ogg An Ogg bitstream.
    --  @enum ADTS AAC in ADTS frames (an .aac file).
+   --  @enum AC3_Stream AC-3 or Enhanced AC-3 frames (an .ac3 or .eac3 file).
+   --  @enum MP3_Stream MPEG audio frames (an .mp3, .mp2 or .mp1 file), or an ID3-tagged file of an unknown kind.
    --  @enum RF64 RF64 or BW64 (64-bit RIFF): recognised, not supported.
    --  @enum AIFF AIFF or AIFF-C: recognised, not supported.
-   --  @enum MP3_Stream An MPEG audio stream or ID3-tagged file: recognised, not supported.
-   type Container_Kind is (Unknown_Container, WAV, FLAC_Stream, Ogg, ADTS, RF64, AIFF, MP3_Stream);
+   type Container_Kind is (Unknown_Container, WAV, FLAC_Stream, Ogg, ADTS, AC3_Stream, MP3_Stream, RF64, AIFF);
 
    --  The containers audiolib reads.
-   subtype Supported_Container is Container_Kind range WAV .. ADTS;
+   subtype Supported_Container is Container_Kind range WAV .. MP3_Stream;
 
    --  The codecs audiolib recognises.
    --  @enum Unknown_Codec Not recognised.
@@ -92,13 +94,16 @@ is
    --  @enum Vorbis Vorbis I.
    --  @enum Opus Opus (RFC 6716): SILK, CELT and hybrid.
    --  @enum AAC Advanced Audio Coding (ISO/IEC 14496-3), Low Complexity profile.
+   --  @enum AC3 AC-3, Dolby Digital (ETSI TS 102 366).
+   --  @enum EAC3 Enhanced AC-3, Dolby Digital Plus (ETSI TS 102 366 annex E).
+   --  @enum ALAC Apple Lossless.
+   --  @enum MPEG_Audio MPEG-1 and MPEG-2 audio, Layers I, II (MP2) and III (MP3).
    --  @enum Speex Speex: recognised, not supported.
-   --  @enum MPEG_Audio MPEG-1/2 audio layers I to III: recognised, not supported.
    --  @enum Other_Codec Another identified format (such as a compressed WAVE format tag).
-   type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, Speex, MPEG_Audio, Other_Codec);
+   type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, AC3, EAC3, ALAC, MPEG_Audio, Speex, Other_Codec);
 
    --  The codecs audiolib decodes.
-   subtype Supported_Codec is Codec_Id range PCM .. AAC;
+   subtype Supported_Codec is Codec_Id range PCM .. MPEG_Audio;
 
    --  The lower-case name of a container.
    --  @param Kind The container.

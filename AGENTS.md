@@ -10,10 +10,12 @@ and `docs/FORMAT_SUPPORT.md` what is verified today.
   shell programs or scripts are committed. Alire, GNAT tools, GPR and CI YAML files are allowed; CI steps
   are single commands that run the Ada tools.
 - No third-party codec source, translations of existing implementations, bindings, platform decoders,
-  plugins or subprocesses. Codec behaviour comes from the normative specifications in `docs/STANDARDS.md`.
+  plugins or subprocesses. Codec behaviour comes from the sources listed in `docs/STANDARDS.md`: the normative
+  specification, or, where that is not freely available, a published source that may be read (plan §1.1).
   Exception (owner, 2026-12-26): the RFC 6716 reference source is the normative specification of Opus and
   may be read as such; it is never copied or committed (plan §1.1). Exception (owner, 2026-12-27): the 3GPP
   TS 26.410 source may be read as the specification of AAC-LC, under the same terms.
+  MPEG audio is written from minimp3 (CC0) and ALAC from Apple's source on the same terms.
 - Correctness and security before speed. Never remove assertion, range, validity or overflow checks.
 - Public specs carry GNATdoc comments in the leading style (`@summary`, `@description`, `@param`, `@return`,
   `@field`, `@enum`); zero GNATdoc and compiler warnings. Lines at most 120 characters.

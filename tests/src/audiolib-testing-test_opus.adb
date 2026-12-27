@@ -1074,6 +1074,75 @@ package body Audiolib.Testing.Test_Opus is
    end A_OPUS;
 
    ---------------------------------------------------------------------------------------------------------------
+   --  M8-01
+
+   --  The dOps payload (Opus in ISO BMFF, clause 4.3.2) of an OpusHead packet: version 0, big-endian numbers.
+   function Box_Of (Head : Byte_Array) return Byte_Array is
+      F : constant Byte_Offset := Head'First;
+   begin
+      return Byte_Array'
+        [0, Head (F + 9), Head (F + 11), Head (F + 10), Head (F + 15), Head (F + 14), Head (F + 13), Head (F + 12),
+         Head (F + 17), Head (F + 16)] & Head (F + 18 .. Head'Last);
+   end Box_Of;
+
+   procedure Opus_In_MP4 (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+
+      procedure Refuse (Data : Byte_Array; What : String; Code : DG.Diagnostic_Code := DG.Config_Bad_Private) is
+         Config : Audiolib.Decoders.Configuration;
+         Diags  : DG.Diagnostic_List;
+         St     : Status_Code;
+      begin
+         Audiolib.Decoders.From_Container ("Opus", Data, 48_000, 2, 0, Config, Diags, St);
+         Check_Status (St, Malformed, What);
+         Check_Diagnostic (Diags, Code, What);
+      end Refuse;
+   begin
+      for Item of OO.Cases loop
+         declare
+            Packets : constant OG.Page_Vectors.Vector :=
+              Packets_Of (Load (Oracle_Directory & "/" & Item.Name.all & ".opus"));
+            Configs : array (1 .. 2) of Audiolib.Decoders.Configuration;
+            Decs    : array (1 .. 2) of Audiolib.Decoders.Decoder;
+            Blocks  : array (1 .. 2) of Audiolib.Buffers.Buffer;
+            Diags   : DG.Diagnostic_List;
+            St      : Status_Code;
+            Same    : Boolean := True;
+            What    : constant String := Item.Name.all & " as Opus in MP4";
+         begin
+            Audiolib.Decoders.From_Container ("A_OPUS", Packets.Element (0), 48_000, Item.Channels, 0, Configs (1),
+                                              Diags, St);
+            Audiolib.Decoders.From_Container ("Opus", Box_Of (Packets.Element (0)), 48_000, Item.Channels, 0,
+                                              Configs (2), Diags, St);
+            Check (St = Ok and then Diags.Count = 0, What & " configuration: " & St'Image);
+            for K in 1 .. 2 loop
+               Decs (K).Configure (Configs (K), St);
+               Check_Status (St, Ok, What & " configures");
+            end loop;
+            Check (Decs (2).Description.Codec = Opus
+                   and then Decs (2).Description.Positions = Decs (1).Description.Positions, What & " description");
+            for P in 2 .. Natural (Packets.Length) - 1 loop
+               for K in 1 .. 2 loop
+                  Decs (K).Decode (Packets.Element (P), Blocks (K), St);
+                  Same := Same and then St = Ok;
+               end loop;
+               Same := Same and then Blocks (1).Frames = Blocks (2).Frames
+                 and then (for all C in 1 .. Item.Channels =>
+                             (for all N in 0 .. Blocks (1).Frames - 1 =>
+                                Blocks (1).Float_Sample (C, N) = Blocks (2).Float_Sample (C, N)));
+            end loop;
+            Check (Same, What & " gives the samples of A_OPUS");
+         end;
+      end loop;
+      Refuse ([0, 2, 1, 56, 0, 0, 16#BB#, 16#80#, 0, 0], "a dOps box of ten bytes");
+      Refuse ([1, 2, 1, 56, 0, 0, 16#BB#, 16#80#, 0, 0, 0], "a dOps box of version 1");
+      Refuse ([1 .. 0 => 0], "no dOps box");
+      Refuse ([0, 3, 1, 56, 0, 0, 16#BB#, 16#80#, 0, 0, 0], "three channels in family 0", DG.Opus_Bad_Mapping);
+      Refuse ([0, 6, 1, 56, 0, 0, 16#BB#, 16#80#, 0, 0, 1, 4, 2, 0],
+              "a channel mapping without its table", DG.Opus_Bad_Header);
+   end Opus_In_MP4;
+
+   ---------------------------------------------------------------------------------------------------------------
    --  M5-06
 
    procedure Malformed_Headers (T : in out AUnit.Test_Cases.Test_Case'Class) is
@@ -1343,6 +1412,7 @@ package body Audiolib.Testing.Test_Opus is
       Register_Routine (T, Mappings'Access, "M5-03 family 255 tables route, duplicate and silence channels");
       Register_Routine (T, Seeks'Access, "M5-04 Ogg Opus seeks are exact and decode from 80 ms before the target");
       Register_Routine (T, A_OPUS'Access, "M5-05 A_OPUS packets decode as the Ogg stream");
+      Register_Routine (T, Opus_In_MP4'Access, "M8-01 Opus packets with a dOps configuration decode as A_OPUS");
       Register_Routine (T, Malformed_Headers'Access, "M5-06 malformed Opus headers and limits");
       Register_Routine (T, Malformed_Audio'Access, "M5-06 malformed Opus packets are refused and skipped");
       Register_Routine (T, Mutations'Access, "M5-06 mutated Opus streams and packets never raise");

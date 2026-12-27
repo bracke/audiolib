@@ -1,12 +1,14 @@
 with Audiolib.Diagnostics;
 with Audiolib.Internal.AAC;
+with Audiolib.Internal.AC3;
 with Audiolib.Internal.FLAC;
+with Audiolib.Internal.MPEG_Audio;
 
 package body Audiolib.Formats is
 
    use type Byte;
 
-   --  The bytes searched for a FLAC frame header when no signature is found.
+   --  The bytes searched for frame headers when no signature is found.
    Scan_Bytes : constant := 64 * 1024;
    use type Byte_Offset;
 
@@ -20,22 +22,31 @@ package body Audiolib.Formats is
       return Result;
    end Text;
 
-   --  Whether the four bytes at Prefix'First are a plausible MPEG audio frame header: the 11-bit sync, a
-   --  defined version and layer, a bit rate index other than 15 and a defined sample rate.
+   --  Whether an MPEG audio frame header is at Prefix'First.
    function MPEG_Header (Prefix : Byte_Array) return Boolean is
+      Header : Internal.MPEG_Audio.Frame_Header;
+      Valid  : Boolean;
    begin
-      if Prefix'Length < 4 then
-         return False;
-      end if;
-      declare
-         B1 : constant Byte := Prefix (Prefix'First + 1);
-         B2 : constant Byte := Prefix (Prefix'First + 2);
-      begin
-         return Prefix (Prefix'First) = 16#FF# and then B1 >= 16#E0#
-           and then (B1 / 8) mod 4 /= 1 and then (B1 / 2) mod 4 /= 0
-           and then B2 / 16 /= 15 and then (B2 / 4) mod 4 /= 3;
-      end;
+      Internal.MPEG_Audio.Parse_Header (Prefix, Prefix'First, Header, Valid);
+      return Valid;
    end MPEG_Header;
+
+   --  Whether three MPEG audio frames of one stream follow each other from From.
+   function MPEG_Run (Prefix : Byte_Array; From : Byte_Offset) return Boolean is
+      First, Next : Internal.MPEG_Audio.Frame_Header;
+      Valid       : Boolean;
+      Place       : Byte_Offset := From;
+   begin
+      Internal.MPEG_Audio.Parse_Header (Prefix, Place, First, Valid);
+      Next := First;
+      for K in 1 .. 2 loop
+         exit when not Valid or else Next.Frame_Bytes = 0;
+         Place := Place + Byte_Offset (Next.Frame_Bytes);
+         Internal.MPEG_Audio.Parse_Header (Prefix, Place, Next, Valid);
+         Valid := Valid and then Internal.MPEG_Audio.Same_Stream (First, Next);
+      end loop;
+      return Valid and then Next.Frame_Bytes > 0;
+   end MPEG_Run;
 
    --  Whether a FLAC frame header that passes its CRC-8 starts at From.
    function FLAC_Frame (Prefix : Byte_Array; From : Byte_Offset) return Boolean is
@@ -58,6 +69,16 @@ package body Audiolib.Formats is
       Internal.AAC.Parse_ADTS (Prefix, Prefix'First, Header, Valid);
       return Valid;
    end ADTS_Header;
+
+   --  Whether an AC-3 or Enhanced AC-3 frame header that starts an access unit is at Prefix'First.
+   function AC3_Header (Prefix : Byte_Array) return Boolean is
+      use type Internal.AC3.Problem;
+      Header : Internal.AC3.Frame_Header;
+      Result : Internal.AC3.Problem;
+   begin
+      Internal.AC3.Parse_Header (Prefix, Prefix'First, Header, Result);
+      return Result in Internal.AC3.No_Problem | Internal.AC3.Reduced_Rate and then Internal.AC3.Starts_Unit (Header);
+   end AC3_Header;
 
    function Detect (Prefix : Byte_Array) return Container_Kind is
       Head : constant String := Text (Prefix, 0, 4);
@@ -83,6 +104,8 @@ package body Audiolib.Formats is
       elsif ADTS_Header (Prefix) then
          --  The layer is 0 here too, and a FLAC header was ruled out by its CRC-8.
          return ADTS;
+      elsif AC3_Header (Prefix) then
+         return AC3_Stream;
       else
          return Unknown_Container;
       end if;
@@ -113,7 +136,7 @@ package body Audiolib.Formats is
               Byte_Count (Prefix (6)) * 2 ** 21 + Byte_Count (Prefix (7)) * 2 ** 14
               + Byte_Count (Prefix (8)) * 2 ** 7 + Byte_Count (Prefix (9));
             After : constant Byte_Count := 10 + Size + (if (Prefix (5) and 16#10#) /= 0 then 10 else 0);
-            Next  : Byte_Array (0 .. Internal.AAC.ADTS_Header_Bytes - 1) := [others => 0];
+            Next  : Byte_Array (0 .. Signature_Bytes - 1) := [others => 0];
          begin
             Source.Read_At (After, Next, Last, Status);
             if Status /= Ok then
@@ -126,9 +149,15 @@ package body Audiolib.Formats is
             elsif ADTS_Header (Next (0 .. Last)) then
                Kind := ADTS;
                Start := After;
+            elsif AC3_Header (Next (0 .. Last)) then
+               Kind := AC3_Stream;
+               Start := After;
+            else
+               Start := After;
             end if;
          end;
       elsif Kind = Unknown_Container then
+         --  An MPEG audio stream that starts within a frame: the first place with three headers in a row.
          --  A FLAC stream joined mid-way (multicast): bytes that are not a frame, then frame headers. The first
          --  header within Scan_Bytes that passes its CRC-8 is taken; the reader then verifies the frames.
          declare
@@ -138,6 +167,13 @@ package body Audiolib.Formats is
             if Status /= Ok then
                return;
             end if;
+            for K in 1 .. Last - 1 loop
+               if Window (K) = 16#FF# and then MPEG_Run (Window (0 .. Last), K) then
+                  Kind := MP3_Stream;
+                  Start := Byte_Count (K);
+                  return;
+               end if;
+            end loop;
             for K in 1 .. Last - 1 loop
                if FLAC_Frame (Window (0 .. Last), K) then
                   Kind := FLAC_Stream;

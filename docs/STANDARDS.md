@@ -1,17 +1,18 @@
 # Standards
 
 The normative sources of audiolib's behaviour (plan §2.2). Codec and container behaviour is written from
-these texts and from mathematics; no implementation's source is read or translated, with two exceptions: the
-normative specification of Opus is the reference source code of RFC 6716 Appendix A, which is read as the
-specification (owner decision 2026-12-26) and never copied. The other is AAC-LC, whose standard is not
-available to the project: the 3GPP source below is read in its place (owner decision 2026-12-27), never copied. Each entry records the edition, where it was
+these texts and from mathematics. No implementation's source is copied or translated. Sources of four codecs are read
+as the description of their format, because there is no other or the standard is not available to the project: the
+reference source of RFC 6716 for Opus and the 3GPP source for AAC-LC (owner decisions 2026-12-26 and 2026-12-27),
+Apple's source for ALAC (owner decision 2026-12-27), and minimp3 for MPEG audio (plan §1.1).
+Each entry records the edition, where it was
 obtained and what it governs.
 
 | Standard | Edition | Obtained | Governs | Status |
 |---|---|---|---|---|
 | Multimedia Programming Interface and Data Specifications 1.0 (IBM/Microsoft), RIFF and WAVE | 1991-08 | public document | RIFF chunks, padding, `WAVE`, `fmt ` for PCM (1) and IEEE float (3), `LIST`/`INFO` | Used (M1) |
 | Multiple channel audio data and WAVE files (Microsoft), WAVEFORMATEXTENSIBLE | 2017 revision | public document | Extensible format, valid bits, channel mask and speaker order, subformat GUIDs | Used (M1) |
-| Matroska Media Container Codec Specifications, draft-ietf-cellar-codec-14 | draft 14, December 2024 | IETF datatracker; SHA-256 92034f00263c34f2020b520377e116be4e9537c156006626b6be1e56fbb99636 | `A_PCM/INT/LIT`, `A_PCM/INT/BIG`, `A_PCM/FLOAT/IEEE`, `A_MS/ACM`, `A_FLAC`, `A_VORBIS` configuration bytes | Used (M1: PCM; M2: `A_FLAC`) |
+| Matroska Media Container Codec Specifications, draft-ietf-cellar-codec-14 | draft 14, December 2024 | IETF datatracker; SHA-256 92034f00263c34f2020b520377e116be4e9537c156006626b6be1e56fbb99636 | `A_PCM/INT/LIT`, `A_PCM/INT/BIG`, `A_PCM/FLOAT/IEEE`, `A_MS/ACM`, `A_FLAC`, `A_VORBIS` configuration bytes | Used (M1: PCM; M2: `A_FLAC`; M7: `A_AC3`, `A_EAC3`) |
 | ISO/IEC 14496-12, ISO base media file format (free edition, as for videolib M7); Apple QuickTime File Format | 2015; 2016 | ISO publicly available standards; Apple developer documentation | `sowt`, `twos`, `raw `, `in24`, `in32`, `fl32`, `fl64`, `enda`, `lpcm`, `ipcm`/`fpcm` with `pcmC`, `fLaC`/`dfLa` | Used (M1: PCM; M2: `fLaC`/`dfLa`) |
 | RFC 9639, Free Lossless Audio Codec (FLAC) | December 2024 | rfc-editor.org; SHA-256 8906404937771aba300e1f7810534efbb8ef722a5a9970e11beaee858c966a13 | FLAC stream, metadata, frames, subframes, CRCs, MD5, Ogg mapping | Used (M2: native and packets; M3: Ogg mapping) |
 | RFC 3533, The Ogg Encapsulation Format Version 0 | May 2003 | rfc-editor.org; SHA-256 f170265303dd32d026611f7e080338d15d5456643d1d4c22f2c32046860c5476 | Ogg pages, lacing, CRC-32, granule positions | Used (M3) |
@@ -20,12 +21,19 @@ obtained and what it governs.
 | RFC 7845, Ogg Encapsulation for the Opus Audio Codec | April 2016 | rfc-editor.org; SHA-256 c2e6041543a315c4944a8cdf47be7c701fae70f380868d8d538f35b6edb08edd | OpusHead, OpusTags, channel mapping families, pre-skip, output gain, granule positions, seeking pre-roll; the Matroska `A_OPUS` CodecPrivate | Used (M5) |
 | Vorbis I specification (Xiph.Org Foundation) | 2020-07-04 | xiph.org; SHA-256 (PDF) fa28683850e5da9aadd2d4c2f7c746e3eb115387ca1e1c7cbffd7ea429367d7c | Vorbis headers, codebooks, floors, residues, mappings, windows, inverse MDCT, Ogg mapping, comments | Used (M3) |
 | 3GPP TS 26.410, enhanced aacPlus general audio codec: floating-point source (read in place of ISO/IEC 14496-3 subparts 1 and 4, not committed) | release 19 | 3gpp.org, 26410-j00.zip; SHA-256 d42f9ec371ecaa5069576cc2c58f6ae6c040fbcb19455e089013fc3baaca24b4 | AudioSpecificConfig, ADTS, raw data blocks, the AAC-LC tools and their constants | Used (M6) |
+| ETSI TS 102 366, Digital Audio Compression (AC-3, Enhanced AC-3) Standard | V1.4.1, September 2017 | etsi.org; SHA-256 0229e151dfd9f8cec427f234798cac679a66fdec096feecc4d5ce455bbe3cadf | AC-3 and Enhanced AC-3 frames, bit allocation, transforms, dependent substreams, the `dac3` and `dec3` boxes (annex F) | Used (M7) |
+| Apple Lossless Audio Codec: Apple's published source with its description of the magic cookie (read, not committed; Apache License 2.0) | commit c38887c5c5e64a4b31108733bd79ca9b2496d987, May 2016 | github.com/macosforge/alac | the cookie, packet elements, the entropy code, prediction, channel mixing and channel orders | Used (M9) |
+| Encapsulation of Opus in ISO Base Media File Format | version 0.8.1 | opus-codec.org | the `dOps` payload | Used (M8) |
+| minimp3: a decoder of MPEG-1, MPEG-2 and MPEG-2.5 audio (read in place of ISO/IEC 11172-3 and 13818-3, not committed; CC0 1.0) | commit 43ca0d8b20ff6a03c69de11f355364fc290c0cb7 | github.com/lieff/minimp3 | frame headers, Layers I, II and III, the code tables, band widths and synthesis window of the standard, the `Xing` and LAME headers | Used (M10) |
 | ISO/IEC 14496-26, Audio conformance: bitstreams and reference waveforms | 2010 | ISO publicly available standards; each file pinned in `Audiolib_Fixtures.External` | the expected output of AAC-LC decoding | Used (M6: tests) |
 
 The copies are not committed; the digests identify the editions read.
 
-## AAC and patents
+## Patents
 
-audiolib comes with no patent licence. Patents on AAC-LC are widely described as expired, but this project has
-not verified that for any country, and the 3GPP source carries its own notice about third-party rights. Whoever
-distributes a product with the decoder must check their own countries. This is a note, not legal advice.
+audiolib comes with no patent licence. The patents on AC-3 are described as expired by secondary sources, those
+on Enhanced AC-3 as expired or about to; sources disagree about AAC-LC. The patents
+on MP3 are generally considered expired since 2017, and MP2 is older. This project has not verified any of it
+for any country, and for AAC the 3GPP source carries its own notice about third-party rights. Whoever
+distributes a product with the decoder must check their own countries. The Apache licence of Apple's ALAC source
+includes a patent licence for that source; whether it extends to an independent implementation is not established. This is a note, not legal advice.
