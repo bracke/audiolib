@@ -29,7 +29,7 @@ procedure Check_All is
    Pending  : Natural := 0;
 
    --  The milestones whose acceptance criteria are implemented and evidenced by named tests or lanes.
-   Completed : constant String := "M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12";
+   Completed : constant String := "M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13";
 
    --  The remaining milestones of the first release (docs/ROADMAP.md).
    Open_Milestones : constant array (Positive range <>) of Unbounded_String :=
@@ -105,7 +105,7 @@ procedure Check_All is
       Alr_Lane ("M0-01 library builds (validation, relocatable)", Root,
                 [A ("-n"), A ("build"), A ("--"), A ("-XAUDIOLIB_LIBRARY_KIND=relocatable")]);
       Alr_Lane ("M0-01 test suite builds", Root & "/tests", [A ("-n"), A ("build")]);
-      Report ("M2-01 M5-02 M6-02 M7-02 M10-02 the FLAC, Opus, AAC, AC-3 and MPEG audio test files match their digests",
+      Report ("M2-01 M5-02 M6-02 M7-02 M10-02 M13-02 the FLAC, Opus, AAC, AC-3, DTS and MPEG files match their digests",
               Run ("fetch_vectors", Root, Tool ("fetch_vectors"), [1 .. 0 => <>]));
       Report ("M3-02 M3-03 the Vorbis oracle files match their pinned digests",
               Run ("make_vorbis_oracle", Root, Tool ("make_vorbis_oracle"), [A ("--check")]));
@@ -115,6 +115,8 @@ procedure Check_All is
               Run ("make_aac_oracle", Root, Tool ("make_aac_oracle"), [A ("--check")]));
       Report ("M7-03 the AC-3 oracle files match their pinned digests",
               Run ("make_ac3_oracle", Root, Tool ("make_ac3_oracle"), [A ("--check")]));
+      Report ("M13-03 the DTS oracle files match their pinned digests",
+              Run ("make_dts_oracle", Root, Tool ("make_dts_oracle"), [A ("--check")]));
       Report ("M9-03 the ALAC files match their pinned digests",
               Run ("make_alac_oracle", Root, Tool ("make_alac_oracle"), [A ("--check")]));
       Report ("M12-01 the ADPCM blocks that FFmpeg confirmed match their pinned digests",
@@ -335,7 +337,7 @@ procedure Check_All is
               Run ("fuzz Ogg", Root, Tool ("fuzz_audio"),
                    [A ("--iterations"), A ((if Release then "200" else "20")), A ("--seed"), A ("3003"),
                     A ("--corpus"), A (Root & "/tests/fixtures/oracle")]));
-      Report ("M5-06 M6-06 M7-06 M9-04 M10-06 M12-04 fuzz: mutated packets of the other codecs never raise",
+      Report ("M5-06 M6-06 M7-06 M9-04 M10-06 M12-04 M13-06 fuzz: mutated packets of the other codecs never raise",
               Run ("fuzz Opus", Root, Tool ("fuzz_audio"),
                    [A ("--iterations"), A ((if Release then "200" else "20")), A ("--seed"), A ("5005"),
                     A ("--corpus"), A (Root & "/tests/fixtures/oracle")]));

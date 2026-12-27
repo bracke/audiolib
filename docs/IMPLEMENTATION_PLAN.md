@@ -129,13 +129,14 @@ in `docs/SPECIFICATION.md` for owner review.
 | ALAC | Packets of 16, 20, 24 and 32 bits with 1 to 8 channels (M9) |
 | MPEG audio | MPEG-1 and MPEG-2 Layers I, II and III and MPEG-2.5 Layer III, 1 and 2 channels, every bit rate and free format; raw streams with exact length and seeking (M10) |
 | ADPCM | Microsoft ADPCM with 1 and 2 channels and IMA ADPCM (WAVE and `ima4` blocks), 4-bit codes; WAVE and Core Audio files, packets (M12) |
-| Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, ALAC and MPEG audio from container codec identifiers and configuration bytes |
+| DTS | The core of DTS, DTS-ES, DTS 96/24 and DTS-HD streams, 8 to 48 kHz, 1 to 5.1 channels; raw streams and DTS-HD files with exact length and seeking, WAVE files, packets (M13) |
+| Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC and MPEG audio from container codec identifiers and configuration bytes |
 
 ### 3.2 Non-goals
 
 Encoding, editing, resampling (beyond none), mixing beyond a documented down-mix helper, device output,
 network protocols, DRM, playlists, embedded-picture decoding, ReplayGain application, lossy codecs other than
-Vorbis, Opus, AAC, AC-3 and MPEG audio, HE-AAC, Opus output at rates other than 48 kHz, Opus packet loss concealment beyond a documented
+Vorbis, Opus, AAC, AC-3, DTS and MPEG audio, HE-AAC, DTS extensions, Opus output at rates other than 48 kHz, Opus packet loss concealment beyond a documented
 reset, Opus Custom.
 
 ## 4. Architecture
@@ -154,9 +155,9 @@ src/audiolib-capabilities.ads           the verified capability table
 src/audiolib-internal-*                 private implementation
 ```
 
-Internal units: byte and bit readers (MSB-first for FLAC, AAC, AC-3, ALAC and MPEG audio, LSB-first for Vorbis), CRC-8/16/32,
-containers (WAV, native FLAC, Ogg, ADTS, AC-3, MPEG audio), codecs (PCM, FLAC, Vorbis with codebooks, floors, residues and the inverse
-MDCT, Opus with SILK and CELT, AAC-LC, AC-3 with Enhanced AC-3, ALAC, MPEG audio).
+Internal units: byte and bit readers (MSB-first for FLAC, AAC, AC-3, DTS, ALAC and MPEG audio, LSB-first for Vorbis), CRC-8/16/32,
+containers (WAV, native FLAC, Ogg, ADTS, AC-3, DTS, MPEG audio), codecs (PCM, FLAC, Vorbis with codebooks, floors, residues and the inverse
+MDCT, Opus with SILK and CELT, AAC-LC, AC-3 with Enhanced AC-3, DTS, ALAC, MPEG audio).
 
 ## 5. Data and API contracts
 
@@ -221,7 +222,7 @@ stereo.
 ### 8.1 Tools
 
 `check_all` (the gate), `generate_fixtures`, `check_fixtures`, `check_support`, `fetch_vectors`,
-`fuzz_audio`, `make_vorbis_oracle`, `make_opus_oracle`, `make_aac_oracle`, `make_ac3_oracle`, `make_alac_oracle`, `make_mpeg_oracle`. `fetch_vectors` also fetches the Opus test vectors. Every gate lane is
+`fuzz_audio`, `make_vorbis_oracle`, `make_opus_oracle`, `make_aac_oracle`, `make_ac3_oracle`, `make_dts_oracle`, `make_alac_oracle`, `make_mpeg_oracle`. `fetch_vectors` also fetches the Opus test vectors. Every gate lane is
 named by the acceptance IDs it evidences.
 
 ### 8.2 Offline oracle
@@ -430,6 +431,23 @@ Acceptance:
   for `ima4`, where they may differ by less than 128.
 - M12-03: impossible configurations, damaged and cut blocks give their documented status.
 - M12-04: mutated input never raises.
+
+### M13 — DTS
+
+Tasks: core frames in every storage form, all coding tools of the core, raw streams and DTS-HD files, WAVE files and packets;
+passing over extension substreams; the offline oracle.
+
+Acceptance:
+
+- M13-01: first frames of every arrangement, rate and storage form, and container descriptions, are accepted or refused with
+  their documented status.
+- M13-02: published DTS-ES and DTS-HD streams decode without a diagnostic; the channels that DTS-ES leaves alone match the
+  published reference.
+- M13-03: random frames equal the offline oracle; every arrangement, frame length, tool and storage form decodes.
+- M13-04: raw streams, DTS-HD and WAVE files: tags, lost synchronisation, cut frames; seeks give the samples of the linear
+  decode.
+- M13-05: packets with one or more frames and with extensions decode as the stream does.
+- M13-06: damaged frames, limits and failing sources give their documented status; mutated input never raises.
 
 ## 10. Definition of done
 

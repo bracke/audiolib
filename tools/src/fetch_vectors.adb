@@ -108,6 +108,8 @@ procedure Fetch_Vectors is
 
    function AC3_Address (Name : String) return String is (External.AC3_URL & Name);
 
+   function DTS_Address (Name : String) return String is (External.DTS_URL & Name);
+
    function MPEG_Address (Name : String) return String is (External.MPEG_URL & Name);
 
    --  Files for one run of curl: Windows limits a command line to 32,767 characters.
@@ -184,6 +186,7 @@ begin
    Opus_Vectors;
    Single_Files (External.AAC_Directory, "the AAC conformance streams", External.AAC_Files, AAC_Address'Access);
    Single_Files (External.AC3_Directory, "the AC-3 samples", External.AC3_Files, AC3_Address'Access);
+   Single_Files (External.DTS_Directory, "the DTS samples", External.DTS_Files, DTS_Address'Access);
    Single_Files (External.MPEG_Directory, "the MPEG audio vectors", External.MPEG_Files, MPEG_Address'Access);
    if not Ada.Directories.Exists (Target) then
       if Verify then

@@ -1,6 +1,7 @@
 with Ada.Unchecked_Deallocation;
 with Audiolib.Internal.Codecs.ADPCM;
 with Audiolib.Internal.Containers.AC3;
+with Audiolib.Internal.Containers.DTS;
 with Audiolib.Internal.Containers.ADTS;
 with Audiolib.Internal.Containers.MPEG_Audio;
 with Audiolib.Internal.PCM;
@@ -64,6 +65,7 @@ package body Audiolib.Internal.Containers.WAV is
          when 16#0050# | 16#0055# => Audiolib.MPEG_Audio,
          when 16#00FF# | 16#1600# | 16#1610# | 16#4143# | 16#706D# => AAC,
          when 16#2000# => Audiolib.AC3,
+         when 16#2001# => Audiolib.DTS,
          when 16#674F# | 16#6750# | 16#6751# | 16#676F# | 16#6770# | 16#6771# => Vorbis,
          when 16#F1AC# => FLAC,
          when 16#704F# | 16#7050# => Opus,
@@ -131,7 +133,7 @@ package body Audiolib.Internal.Containers.WAV is
       Result.Channels := Channel_Count (Natural'Min (Channels, Max_Format_Channels));
       Result.Sample_Rate := (if Rate > Unsigned_32 (Natural'Last) then Natural'Last else Natural (Rate));
       Result.Block_Align := Align;
-      Result.Framed := Result.Codec in Audiolib.MPEG_Audio | Audiolib.AC3 | AAC;
+      Result.Framed := Result.Codec in Audiolib.MPEG_Audio | Audiolib.AC3 | Audiolib.DTS | AAC;
       if Result.Codec not in Audiolib.PCM | Audiolib.ADPCM and then not Result.Framed then
          Fail (D.Wav_Unsupported_Format, Unsupported_Codec,
                "format tag" & Sub_Tag'Image & " (" & Codec_Image (Result.Codec) & ")");
@@ -467,6 +469,7 @@ package body Audiolib.Internal.Containers.WAV is
          case Item.Format.Codec is
             when Audiolib.MPEG_Audio => Item.Framed := new Containers.MPEG_Audio.MPEG_Reader;
             when Audiolib.AC3        => Item.Framed := new Containers.AC3.AC3_Reader;
+            when Audiolib.DTS        => Item.Framed := new Containers.DTS.DTS_Reader;
             when others              => Item.Framed := new Containers.ADTS.ADTS_Reader;
          end case;
          declare

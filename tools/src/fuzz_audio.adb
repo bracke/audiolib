@@ -10,8 +10,10 @@ with Audiolib;
 with Audiolib.Buffers;
 with Audiolib.Decoders;
 with Audiolib.Diagnostics;
+with Audiolib.Fixture_Codes;
 with Audiolib.Limits;
 with Audiolib_Fixtures.ADPCM;
+with Audiolib_Fixtures.DTS;
 with Audiolib_Fixtures.ALAC;
 with Audiolib_Fixtures.Catalogue;
 with Audiolib_Fixtures.FLAC;
@@ -19,8 +21,8 @@ with Audiolib_Fixtures.Vorbis;
 with Audiolib_Tool_Support;
 
 --  Deterministic mutation fuzzing of every catalogue fixture through the reader (read, seek, read) and of
---  PCM, FLAC, Vorbis, Opus, AAC, AC-3, ALAC and ADPCM packets (and all but PCM and FLAC configurations) through the
---  packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg, .oga, .opus, .aac, .ac3
+--  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC and ADPCM packets (and all but PCM and FLAC configurations) through
+--  the packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg, .oga, .opus, .aac, .ac3
 --  and .eac3 files of DIR and its subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors; the
 --  oracle streams) are seeds too.
 --  A run fails when any input raises an exception or takes longer than the per-input time bound; the failing
@@ -261,6 +263,28 @@ procedure Fuzz_Audio is
             Dec.Configure (Config, S, Fuzz_Limits);
          end if;
       end loop;
+      --  DTS frames: the input as it is and behind the 12-byte header of a frame, and as the setup.
+      Audiolib.Decoders.From_Container ("A_DTS", [1 .. 0 => 0], 48_000, 6, 0, Config, Diags, S);
+      Dec.Configure (Config, S, Fuzz_Limits);
+      if S = Audiolib.Ok then
+         Dec.Decode (Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                              (Input'Length, 16_384) - 1), Buffer, S);
+         declare
+            Frame : Byte_Array := Audiolib_Fixtures.DTS.Random_Frame
+              ((Mode => 9, Low_Frequency => 2, others => <>), 1, Audiolib.Fixture_Codes.DTS_Code'Access);
+            Tail  : constant Ada.Streams.Stream_Element_Offset :=
+              Ada.Streams.Stream_Element_Offset'Min (Input'Length, Frame'Length - 12);
+         begin
+            Frame (Frame'First + 12 .. Frame'First + 11 + Tail) := Input (Input'First .. Input'First + Tail - 1);
+            Dec.Decode (Frame, Buffer, S);
+         end;
+      end if;
+      Audiolib.Decoders.From_Container
+        ("A_DTS", Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min (Input'Length, 4_096)
+                         - 1), 48_000, 6, 0, Config, Diags, S);
+      if S = Audiolib.Ok then
+         Dec.Configure (Config, S, Fuzz_Limits);
+      end if;
       --  MPEG audio frames of every layer: the input behind a header.
       for Second of Byte_Array'[16#FB#, 16#FD#, 16#FF#, 16#F3#, 16#F5#, 16#E3#] loop
          for Mode of Byte_Array'[16#00#, 16#70#, 16#C0#] loop
@@ -334,7 +358,7 @@ procedure Fuzz_Audio is
       end;
    end Exercise_Packets;
 
-   --  Fuzz every .flac, .ogg, .oga, .opus, .aac, .ac3, .eac3, .mp3 and .mp2 file of Folder and its
+   --  Fuzz every .flac, .ogg, .oga, .opus, .aac, .ac3, .eac3, .dts, .mp3 and .mp2 file of Folder and its
    --  subdirectories up to 512 KiB.
    procedure Fuzz_Directory (Folder : String);
 
@@ -388,7 +412,7 @@ procedure Fuzz_Audio is
                end if;
             elsif (Extension (Name) = "flac" or else Extension (Name) = "ogg" or else Extension (Name) = "oga"
                    or else Extension (Name) = "opus" or else Extension (Name) = "aac"
-                   or else Extension (Name) = "ac3" or else Extension (Name) = "eac3"
+                   or else Extension (Name) = "ac3" or else Extension (Name) = "dts" or else Extension (Name) = "eac3"
                    or else Extension (Name) = "mp3" or else Extension (Name) = "mp2")
               and then Size (Item) <= 512 * 1_024
             then

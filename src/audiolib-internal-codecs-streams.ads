@@ -1,6 +1,6 @@
 --  Frames in a byte stream. AVI and WAVE files cut the data of a compressed stream anywhere: a piece may hold parts of
---  frames, or many of them. This decoder finds the frames (MPEG audio, AC-3, AAC with ADTS headers), keeps what is left
---  over for the next piece and gives each whole frame to the packet decoder of its codec.
+--  frames, or many of them. This decoder finds the frames (MPEG audio, AC-3, DTS, AAC with ADTS headers), keeps what is
+--  left over for the next piece and gives each whole frame to the packet decoder of its codec.
 --
 --  A damaged frame between good ones is silence of its length, so that what follows stays in its place.
 
@@ -32,7 +32,7 @@ package Audiolib.Internal.Codecs.Streams is
 private
 
    --  How the frames of the stream are found. AAC may also come as one raw block per piece; its first piece tells.
-   type Framing is (MPEG_Frames, AC3_Units, AAC_Unknown, ADTS_Frames, Raw_Blocks);
+   type Framing is (MPEG_Frames, AC3_Units, DTS_Frames, AAC_Unknown, ADTS_Frames, Raw_Blocks);
 
    --  A frame of Size bytes at From in the data at hand.
    type Unit is record

@@ -99,6 +99,11 @@ is
    --  @enum Ac3_Bad_Frame A damaged (Enhanced) AC-3 frame; it gives no samples (a stream reader delivers silence).
    --  @enum Ac3_Lost_Sync Bytes between (Enhanced) AC-3 frames were skipped.
    --  @enum Ac3_Truncated_Frame The source ends inside an (Enhanced) AC-3 frame, which is ignored.
+   --  @enum Dts_Bad_Configuration The first frame of a DTS stream or a DTS-HD file header is invalid.
+   --  @enum Dts_Unsupported A version, channel layout or kind of DTS stream that is not supported.
+   --  @enum Dts_Bad_Frame A damaged DTS frame; it gives no samples (a stream reader delivers silence).
+   --  @enum Dts_Lost_Sync Bytes between DTS frames were skipped.
+   --  @enum Dts_Truncated_Frame The source ends inside a DTS frame, which is ignored.
    --  @enum Alac_Bad_Configuration An invalid ALAC configuration (magic cookie).
    --  @enum Alac_Unsupported An ALAC version, bit depth or channel count that is not supported.
    --  @enum Alac_Bad_Packet A damaged ALAC packet; it gives no samples.
@@ -156,6 +161,8 @@ is
       Adts_Truncated_Frame,
       --  AC-3 and Enhanced AC-3.
       Ac3_Bad_Configuration, Ac3_Unsupported, Ac3_Bad_Frame, Ac3_Lost_Sync, Ac3_Truncated_Frame,
+      --  DTS.
+      Dts_Bad_Configuration, Dts_Unsupported, Dts_Bad_Frame, Dts_Lost_Sync, Dts_Truncated_Frame,
       --  ALAC.
       Alac_Bad_Configuration, Alac_Unsupported, Alac_Bad_Packet,
       --  MPEG audio.

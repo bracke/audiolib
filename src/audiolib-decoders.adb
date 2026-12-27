@@ -2,6 +2,7 @@ with Ada.Unchecked_Deallocation;
 with Interfaces;
 with Audiolib.Internal.Codecs.AAC;
 with Audiolib.Internal.Codecs.AC3;
+with Audiolib.Internal.Codecs.DTS;
 with Audiolib.Internal.Codecs.ADPCM;
 with Audiolib.Internal.Codecs.ALAC;
 with Audiolib.Internal.Codecs.FLAC;
@@ -37,10 +38,9 @@ package body Audiolib.Decoders is
    function Recognised (Identifier : String) return Codec_Id is
      (if Identifier in "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/LC/SBR" then AAC
       elsif Identifier in "A_MPEG/L1" | "A_MPEG/L2" | "A_MPEG/L3" | ".mp3" then MPEG_Audio
-      elsif Identifier in "A_DTS" | "A_TRUEHD" | "A_WAVPACK4" | "A_TTA1"
+      elsif Identifier in "A_TRUEHD" | "A_WAVPACK4" | "A_TTA1"
                         | "A_QUICKTIME" | "A_REAL/14_4" | "A_REAL/28_8" | "A_REAL/COOK" | "A_REAL/SIPR"
                         | "A_REAL/RALF" | "A_REAL/ATRC" | "A_MLP" | "A_MPC"
-                        | "dtsc"
       then Other_Codec
       else Unknown_Codec);
 
@@ -280,6 +280,28 @@ package body Audiolib.Decoders is
             Result.Setup := Byte_Holders.To_Holder (Private_Data);
          end;
          return;
+      elsif Identifier in "A_DTS" | "A_DTS/LOSSLESS" | "dtsc" | "dtsh" | "dtsl" then
+         --  The first frame, or else a ddts payload (ETSI TS 102 114 annex E) or nothing.
+         declare
+            Parsed : Internal.Codecs.DTS.Stream_Info;
+         begin
+            Result.Codec := DTS;
+            Internal.Codecs.DTS.Parse_Setup (Private_Data, Sample_Rate, Channels, Parsed, Diags, Status);
+            if Status /= Ok then
+               return;
+            end if;
+            Result.Sample_Rate := Parsed.Sample_Rate;
+            Result.Channels := Parsed.Layout.Count;
+            Result.Setup := Byte_Holders.To_Holder (Private_Data);
+         end;
+         return;
+      elsif Identifier in "A_DTS/EXPRESS" | "dtse" then
+         Result.Codec := DTS;
+         Audiolib.Diagnostics.Add
+           (Diags, Audiolib.Diagnostics.Dts_Unsupported, Audiolib.Diagnostics.Error,
+            "DTS Express has no core, which alone is decoded");
+         Status := Unsupported_Feature;
+         return;
       elsif Identifier in "mp4a" | "A_AAC" | "A_AAC/MPEG2/LC" | "A_AAC/MPEG4/LC" | "A_AAC/MPEG2/MAIN"
                            | "A_AAC/MPEG4/MAIN" | "A_AAC/MPEG4/LTP" | "A_AAC/MPEG2/SSR" | "A_AAC/MPEG4/SSR"
       then
@@ -442,6 +464,8 @@ package body Audiolib.Decoders is
                Item.Impl := new Internal.Codecs.AC3.AC3_Decoder;
             when ALAC =>
                Item.Impl := new Internal.Codecs.ALAC.ALAC_Decoder;
+            when DTS =>
+               Item.Impl := new Internal.Codecs.DTS.DTS_Decoder;
             when ADPCM =>
                Item.Impl := new Internal.Codecs.ADPCM.ADPCM_Decoder;
             when MPEG_Audio =>

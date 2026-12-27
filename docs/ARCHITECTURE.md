@@ -23,11 +23,12 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ Opus                  range decoder, packets, SILK, CELT, the elementary and multistream decoders
      ├─ AAC, AAC_Tables       configurations, ADTS headers, the block decoder and its constants
      ├─ AC3, AC3_Tables       AC-3 and Enhanced AC-3 headers, the frame decoder and its constants
+     ├─ DTS, DTS_Tables, .._Vectors  DTS headers, the core decoder and its constants
      ├─ MPEG_Audio, .._Tables frame headers, the decoder of Layers I to III and its constants
      ├─ ADPCM                 the block layouts and decoders of Microsoft and IMA ADPCM
-     ├─ Containers            abstract container reader; WAV; native FLAC; Ogg; ADTS; AC-3; MPEG audio; CAF
+     ├─ Containers            abstract container reader; WAV; native FLAC; Ogg; ADTS; AC-3; DTS; MPEG audio; CAF
      └─ Codecs                abstract packet decoder; PCM; FLAC; Vorbis; Opus; AAC; AC-3; ALAC;
-                              MPEG audio; ADPCM
+                              MPEG audio; ADPCM; DTS
 ```
 
 **Readers.** `Readers.Open` validates the limits, checks the source size against `Max_Input_Bytes`, detects
@@ -68,6 +69,10 @@ decoder over it and `Containers.ADTS` the file reader, which indexes the frame h
 spectra (exponents, bit allocation, mantissas, coupling, spectral extension), and the transforms run per channel
 once all substreams are known to be right, so a damaged unit changes no output. `Codecs.AC3` is the packet decoder
 over it and `Containers.AC3` the raw stream reader, which indexes the access units when it opens.
+
+**DTS.** `Internal.DTS` parses frame headers, brings 14-bit and swapped words into order and decodes the core: side
+information, subband samples, prediction, joined channels, then one synthesis filterbank per channel. `Codecs.DTS` is the
+packet decoder over it and `Containers.DTS` the reader of raw streams and DTS-HD files, which indexes the frames when it opens.
 
 **Opus.** `Internal.Opus.Ranges` is the range decoder of RFC 6716 §4.1 and `Opus.Packets` the TOC, frame
 packing and self-delimited framing with rules R1 to R7. `Opus.SILK` decodes SILK frames in the fixed-point

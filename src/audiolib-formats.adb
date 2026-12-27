@@ -1,6 +1,7 @@
 with Audiolib.Diagnostics;
 with Audiolib.Internal.AAC;
 with Audiolib.Internal.AC3;
+with Audiolib.Internal.DTS;
 with Audiolib.Internal.FLAC;
 with Audiolib.Internal.MPEG_Audio;
 
@@ -80,6 +81,15 @@ package body Audiolib.Formats is
       return Result in Internal.AC3.No_Problem | Internal.AC3.Reduced_Rate and then Internal.AC3.Starts_Unit (Header);
    end AC3_Header;
 
+   --  Whether a DTS core frame, or a DTS-HD stream without a core, starts at Prefix'First.
+   function DTS_Header (Prefix : Byte_Array) return Boolean is
+      Header : Internal.DTS.Frame_Header;
+      Result : Internal.DTS.Problem;
+   begin
+      Internal.DTS.Parse_Header (Prefix, Prefix'First, Header, Result);
+      return Result in Internal.DTS.No_Problem | Internal.DTS.Unsupported_Problem;
+   end DTS_Header;
+
    function Detect (Prefix : Byte_Array) return Container_Kind is
       Head : constant String := Text (Prefix, 0, 4);
    begin
@@ -108,6 +118,8 @@ package body Audiolib.Formats is
          return ADTS;
       elsif AC3_Header (Prefix) then
          return AC3_Stream;
+      elsif DTS_Header (Prefix) or else (Prefix'Length >= 8 and then Text (Prefix, 0, 8) = "DTSHDHDR") then
+         return DTS_Stream;
       else
          return Unknown_Container;
       end if;
@@ -153,6 +165,9 @@ package body Audiolib.Formats is
                Start := After;
             elsif AC3_Header (Next (0 .. Last)) then
                Kind := AC3_Stream;
+               Start := After;
+            elsif DTS_Header (Next (0 .. Last)) then
+               Kind := DTS_Stream;
                Start := After;
             else
                Start := After;

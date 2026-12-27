@@ -22,7 +22,7 @@ end if;
 Reader.Seek (48_000, Status);                     --  exact: the next Read starts at frame 48000
 ```
 
-`Open` takes `Audiolib.Limits.Default` unless limits are given. Vorbis, Opus, AAC and AC-3 are decoded to float
+`Open` takes `Audiolib.Limits.Default` unless limits are given. Vorbis, Opus, AAC, AC-3 and DTS are decoded to float
 samples (`Kind = Float_Samples`, `Bits_Per_Sample = 0`; Opus always at 48 kHz, the OpusHead input rate is
 only informative), PCM, FLAC, ALAC and ADPCM to integers; `Positions` gives each channel's speaker in the codec's own
 order (Vorbis I §4.3.9 for Vorbis and for Opus mapping families 0 and 1; family 255 channels are
@@ -71,7 +71,8 @@ the rate and 1 or 2 channels; a packet holds one or more whole frames, and after
 their data is complete. `alac` and `A_ALAC` take the magic cookie, with or without its boxes. `ima4` takes the rate and the channels; ADPCM with a
 WAVEFORMATEX (`A_MS/ACM`) the whole structure, and a packet of either one or more blocks. `ac-3` takes a `dac3` and `ec-3` a `dec3` payload; they, `A_AC3` and `A_EAC3`
 also take a first frame, or nothing when the rate and channel count are given; a packet holds one or more access
-units. Configuration bytes win over
+units. `A_DTS`, `dtsc`, `dtsh` and `dtsl` take a first frame, which is best since containers often describe the whole
+DTS-HD stream, or nothing, when the rate and channel count are given; a `ddts` payload is not read. Configuration bytes win over
 the container's numbers when they disagree
 (`config_mismatch` warning).
 

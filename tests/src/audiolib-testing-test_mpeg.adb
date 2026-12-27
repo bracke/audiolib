@@ -924,16 +924,18 @@ package body Audiolib.Testing.Test_MPEG is
       Rate     : Positive;
    end record;
 
-   --  AC-3 and AAC streams have no header frame to leave out.
+   --  AC-3, DTS and AAC streams have no header frame to leave out.
    function Data_Of (Item : Stream_Case) return Byte_Array is
      (if Item.Tag = 16#55# then Plain_Of (Item.Name.all)
       elsif Item.Tag = 16#50# then Stream_Of (Item.Name.all)
-      else Load (Oracle_Directory & "/" & Item.Name.all & (if Item.Tag = 16#2000# then ".ac3" else ".aac")));
+      else Load (Oracle_Directory & "/" & Item.Name.all
+                 & (case Item.Tag is when 16#2000# => ".ac3", when 16#2001# => ".dts", when others => ".aac")));
 
    Stream_Cases : constant array (Positive range <>) of Stream_Case :=
      [(new String'("mp3_stereo_44100"), 16#55#, 2, 44_100), (new String'("mp3_stereo_vbr_48000"), 16#55#, 2, 48_000),
       (new String'("mp3_mono_22050"), 16#55#, 1, 22_050), (new String'("mp2_stereo_48000"), 16#50#, 2, 48_000),
       (new String'("ac3_51_48000"), 16#2000#, 6, 48_000), (new String'("ac3_stereo_44100"), 16#2000#, 2, 44_100),
+      (new String'("dts_22_32000"), 16#2001#, 4, 32_000), (new String'("dts_low_words"), 16#2001#, 2, 48_000),
       (new String'("aac_stereo_44100"), 16#FF#, 2, 44_100), (new String'("aac_51_48000"), 16#1600#, 6, 48_000)];
 
    procedure Cut_Streams (T : in out AUnit.Test_Cases.Test_Case'Class) is

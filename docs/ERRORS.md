@@ -112,6 +112,11 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `ac3_bad_frame` | `malformed`, `truncated`, `integrity_error` (that packet); warning in raw streams | A damaged AC-3 frame, with the reason in the text; `integrity_error` when its checksum is wrong. A packet gives no samples; the raw reader delivers silence of the same length. |
 | `ac3_lost_sync` | warning | Bytes that are not AC-3 frames were skipped. |
 | `ac3_truncated_frame` | warning | The source ends inside an AC-3 frame, which is ignored. |
+| `dts_bad_configuration` | `malformed`, `truncated` | A first DTS frame that is cut off or uses a reserved value, a raw stream without one complete frame (`truncated`), or a DTS-HD file without the chunk `STRMDATA`. |
+| `dts_unsupported` | `unsupported_feature` | A stream that uses what is left out: another version, a user-defined channel arrangement, DTS-HD without a core, or channels or a rate that change to what the description does not hold. |
+| `dts_bad_frame` | `malformed`, `truncated` (that packet); warning in raw streams | A damaged DTS frame, with the reason in the text. A packet gives no samples; a raw stream delivers silence of the frame's length. |
+| `dts_lost_sync` | warning | Bytes that are not DTS frames were skipped. |
+| `dts_truncated_frame` | warning | The source ends inside a DTS frame, which is ignored. |
 | `alac_bad_configuration` | `malformed` | A magic cookie shorter than 24 bytes, or one whose frame length, entropy parameter, channel count or sampling rate is 0. |
 | `alac_unsupported` | `unsupported_feature` | An ALAC version other than 0, a bit depth other than 16, 20, 24 or 32, or more than 8 channels. |
 | `alac_bad_packet` | `malformed`, `truncated` (that packet) | A damaged ALAC packet, with the reason in the text; it gives no samples. |

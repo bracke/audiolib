@@ -4,7 +4,7 @@
 alr test                                               # the AUnit suite (tests/)
 alr --chdir=tests exec -- ./bin/audiolib_tests M1-03   # only routines whose name contains M1-03
 alr --chdir=tools build
-alr --chdir=tools exec -- ./bin/fetch_vectors          # the FLAC, Opus, AAC and AC-3 test files
+alr --chdir=tools exec -- ./bin/fetch_vectors          # the FLAC, Opus, AAC, AC-3, DTS and MPEG audio test files
 alr --chdir=tools exec -- ./bin/check_all              # the gate
 alr --chdir=tools exec -- ./bin/check_all --release    # also fails on pending lanes and runs coverage
 alr --chdir=tools exec -- ./bin/fuzz_audio --iterations 400
@@ -14,6 +14,7 @@ alr --chdir=tools exec -- ./bin/make_vorbis_oracle --check   # the committed ora
 alr --chdir=tools exec -- ./bin/make_opus_oracle --check     # the same for the Opus oracle (FFmpeg with libopus)
 alr --chdir=tools exec -- ./bin/make_aac_oracle --check      # the same for the AAC oracle (FFmpeg)
 alr --chdir=tools exec -- ./bin/make_ac3_oracle --check      # the same for the AC-3 oracle (FFmpeg)
+alr --chdir=tools exec -- ./bin/make_dts_oracle --check      # the same for the DTS oracle (FFmpeg)
 alr --chdir=tools exec -- ./bin/make_adpcm_oracle --check    # the same for the ADPCM blocks (computed, not files)
 alr --chdir=tools exec -- ./bin/make_alac_oracle --check     # the same for the ALAC files (FFmpeg)
 alr --chdir=tools exec -- ./bin/make_mpeg_oracle --check     # the same for the MPEG audio oracle (FFmpeg with LAME)
@@ -64,6 +65,8 @@ pins and verified in every run.
 | Offline AAC oracle (the project signal encoded and decoded by FFmpeg's own AAC codec) | MIT inputs | the oracle approach approved for Vorbis and Opus; 4 cases in `tests/fixtures/oracle/` (1.8 MB), committed and pinned in `Audiolib_Fixtures.AAC_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_aac_oracle` |
 | AC-3 and Enhanced AC-3 streams of FFmpeg's test suite with their reference samples (fate-suite.ffmpeg.org) | excerpts of commercial material without a licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/ac3-samples` (ignored by git); 9 streams and their 9 references, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
 | Offline AC-3 oracle (random frames of the project's generator decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 13 cases in `tests/fixtures/oracle/`, committed and pinned in `Audiolib_Fixtures.AC3_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_ac3_oracle` |
+| DTS and DTS-HD streams of FFmpeg's test suite (fate-suite.ffmpeg.org/dts) | no licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/dts-samples` (ignored by git); a DTS-ES stream with its reference and 19 DTS-HD files, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
+| Offline DTS oracle (random frames of the project's generator decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 14 cases in `tests/fixtures/oracle/` (0.4 MB), committed and pinned in `Audiolib_Fixtures.DTS_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_dts_oracle` |
 | MPEG audio test vectors of minimp3 (github.com/lieff/minimp3, commit 43ca0d8b) | CC0-1.0 according to the repository; some derive from the conformance streams of ISO/IEC 11172-4 and 13818-4, so they are not redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/mpeg-vectors` (ignored by git); 66 streams and their 16-bit references, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
 | Offline MPEG audio oracle (the project signal encoded by LAME and FFmpeg's MP2 encoder, decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 7 cases in `tests/fixtures/oracle/` (0.9 MB), committed and pinned in `Audiolib_Fixtures.MPEG_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_mpeg_oracle` |
 
@@ -114,6 +117,15 @@ Enhanced coupling is not in these comparisons: FFmpeg does not decode it, and no
 it. Above 3.4 kHz (at 48 kHz) everything it can say can also be said with standard coupling. The generator therefore
 writes such frames in both ways, and their samples must be identical. Below that frequency, the tests check that the
 coupled part of the samples follows the amplitude, and that every range and band structure decodes.
+
+### What the DTS comparisons show
+
+The random frames (`Audiolib_Fixtures.DTS`) use every tool of the core. Their Huffman codes come from the library's own tables, so
+a wrong code would be wrong on both sides; the oracle is what checks them, since FFmpeg has its own. FFmpeg must decode without
+its processor optimisations (`-cpuflags 0`): in version 6.1 those reverse groups of four samples in the interpolation filter of
+the low frequency channel (decimation 128). It also overwrites that filter's history in frames of 8 blocks; the oracle has no such
+case. While the decoder was written, 40 further random streams agreed within 2 x 10^-5 but for these two things, and the core of two
+real streams and of 18 DTS-HD files within 2 x 10^-6.
 
 ## Coverage
 

@@ -14,6 +14,7 @@ package body Audiolib is
          when ADTS              => "adts",
          when AC3_Stream        => "ac3",
          when CAF               => "caf",
+         when DTS_Stream        => "dts",
          when RF64              => "rf64",
          when AIFF              => "aiff",
          when MP3_Stream        => "mpeg-audio");
@@ -32,6 +33,7 @@ package body Audiolib is
          when ALAC          => "alac",
          when MPEG_Audio    => "mpeg-audio",
          when ADPCM         => "adpcm",
+         when DTS           => "dts",
          when Other_Codec   => "other");
 
 end Audiolib;
