@@ -1,0 +1,77 @@
+package body Audiolib_Fixtures.DTS_Oracle is
+
+   function C (Name : String; Shape : DTS.Shape; Seed, Frames, Channels, Rate : Positive; Stream_Size : Natural;
+               Stream_Digest : String; PCM_Size : Natural; PCM_Digest : String) return Case_Info is
+     (Name => new String'(Name), Shape => Shape, Seed => Seed, Frames => Frames, Channels => Channels, Rate => Rate,
+      Stream_Size => Stream_Size, Stream_Digest => new String'(Stream_Digest), PCM_Size => PCM_Size,
+      PCM_Digest => new String'(PCM_Digest));
+
+   use all type DTS.Storage;
+
+   Table : constant Case_Array :=
+     [C ("dts_mono_32000",
+         (Mode => 0, Low_Frequency => 1, Rate_Code => 3, Lossless => True, Predicted => True,
+          Keep_History => True, others => <>),
+         1, 4, 2, 32_000, 1_748, "08f24df1856a49d92b118a275c770d12253e4f39156b01deb749893c3c4894b7",
+         16_384, "09495771d6292db7e40ffb886b3e91e4cf9d5a0df21734d9e46bd567b51db326"),
+      C ("dts_dual_48000",
+         (Mode => 1, Low_Frequency => 2, Perfect => True, Checked => True, Predicted => True, others => <>),
+         2, 4, 3, 48_000, 4_440, "4252ca9c8f7a91fdf5d79a5af19fc4ee463e91210e560b659641b05b7b9788c8",
+         24_576, "b3a1ec61d3d10151030f6389080429257636da5ddbede320cbbab224bf94aa47"),
+      C ("dts_stereo_44100",
+         (Rate_Code => 8, Vectors => True, Predicted => True, Keep_History => True, Gains => True, others => <>),
+         3, 4, 2, 44_100, 2_176, "eb0431d8c2e674c8b68927747a5a10a0da2f4fa826d7f5ae64489cd0349589ba",
+         16_384, "56cd20a37026a329ecec4699f57aadfd8137e17fc9ac52ea86ea8a77f43ec26f"),
+      C ("dts_sums_48000",
+         (Mode => 3, Blocks => 8, Front_Sums => True, Joined => True, Perfect => True, others => <>),
+         4, 8, 2, 48_000, 4_384, "3ff1a7c1a85e3526b50b70a943cb90c5da3999e739f6a672f23332b02f4708d6",
+         16_384, "7dec3ba3a84bb87a8698cce982095eb799fcd587c1f1fd982a8b3a5f63c77444"),
+      C ("dts_total_48000",
+         (Mode => 4, Low_Frequency => 1, Blocks => 32, Every_Sync => True, Vectors => True, others => <>),
+         5, 2, 3, 48_000, 2_180, "9d63e3337977fe353c4d2c13ee1a23925ab0272edd6f80b93ba5de00b9740cc2",
+         24_576, "895b0c3411500558a4cf7135007becc9ff1eca896264116c7d938d5f5afe88bc"),
+      C ("dts_30_48000",
+         (Mode => 5, Low_Frequency => 2, Front_Sums => True, Joined => True, Vectors => True,
+          Predicted => True, others => <>),
+         6, 4, 4, 48_000, 3_404, "ad836eb18a51ed59ef49bb4d05df0817144aab11dd139f51aee12099036d6a2b",
+         32_768, "4f8dd721177c0c50f981765de604e373170e25bc0a1c2d729898ace90cca06a8"),
+      C ("dts_21_44100",
+         (Mode => 6, Rate_Code => 8, Lossless => True, Joined => True, Checked => True,
+          Every_Sync => True, others => <>),
+         7, 4, 3, 44_100, 5_352, "ff6b7a33bbd1f550b70fc0d74ab72c8334d9212ba71a2a2b083e636d48498954",
+         24_576, "c128fd7293b1be196e9e6a9ff189eb760983a745695e972e433090fe8397b51c"),
+      C ("dts_31_48000",
+         (Mode => 7, Low_Frequency => 1, Perfect => True, Predicted => True, Vectors => True,
+          Gains => True, others => <>),
+         8, 4, 5, 48_000, 3_740, "0c3c13e722741d0ed361a74d440639795a8881c792098ea6cba94e937285f511",
+         40_960, "285bdc71dfa4b990fe86d53e2a7ccee46f701631e869a8aec0561b881c6ae624"),
+      C ("dts_22_32000",
+         (Mode => 8, Rate_Code => 3, Front_Sums => True, Side_Sums => True, Joined => True,
+          Predicted => True, others => <>),
+         9, 4, 4, 32_000, 8_544, "fa20d06a0c5e1a5d5a049e12fe1e6712aa1dcffee93021f06e8935ed02806ec6",
+         32_768, "594670a34936e32a80991ceaf9323ed5ac0273026e95a93622ff0a6e094b7662"),
+      C ("dts_51_48000",
+         (Mode => 9, Low_Frequency => 2, Side_Sums => True, Joined => True, Vectors => True,
+          Predicted => True, Keep_History => True, others => <>),
+         10, 4, 6, 48_000, 5_712, "0ada864bf376b4a3df45b7d98300a04e135a496cebf5a9897475f1fe003508d6",
+         49_152, "97fe84264ebf9451c57dee56a4432151ca6a4de66e199500ba50c222aab4eb38"),
+      C ("dts_long_48000",
+         (Mode => 2, Low_Frequency => 2, Blocks => 128, Joined => True, others => <>),
+         11, 1, 3, 48_000, 5_168, "1e7f596d68fb37293450657f4b2560aa30a649cf6f8871a593454807ce29a678",
+         49_152, "97efedbcc2dbd378e8faeb37ef9ed8c827853976c5ef38a76f02d541ad9e9a69"),
+      C ("dts_low_words",
+         (Stored_As => Words_Low, Predicted => True, others => <>),
+         12, 4, 2, 48_000, 4_252, "7820f8fe75cd641c7e3ec29ac5ff4091ee09fcc0b1961b38f9d37ee046d7dfa5",
+         16_384, "89b7a036965553fce9c024a023c6d6a7b9ddc26242bb4a14ed4c322767f0980c"),
+      C ("dts_short_high",
+         (Stored_As => Short_High, Vectors => True, others => <>),
+         13, 4, 2, 48_000, 2_860, "ca012f0c2aa6c5b064c942057b3cfe012b2ac0f17619c4c2d226c138ae5a4c12",
+         16_384, "4e93dea60fb4f2bf932374ce854bac3a23ba275c6de7327971f1bd8cde7a0d66"),
+      C ("dts_short_low",
+         (Stored_As => Short_Low, Joined => True, Checked => True, others => <>),
+         14, 4, 2, 48_000, 5_160, "02a9a1659faba8ccde0f253a464a797ba9aa6d6a1fdc87cca47ca252dfde06dc",
+         16_384, "600a1a820570dfe38f2522d8c315494acac71b9189b1e6cbfb9c7e33fc9017c5")];
+
+   function Cases return Case_Array is (Table);
+
+end Audiolib_Fixtures.DTS_Oracle;

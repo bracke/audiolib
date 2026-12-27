@@ -10,8 +10,9 @@ packet-level decoder interface, and neither crate depends on the other.
 `Audiolib.Capabilities`):
 
 - **WAV**: PCM, IEEE float and extensible; unsigned 8-bit, signed up to 32-bit, float 32 and 64-bit; A-law and mu-law; up to 8
-  channels by default; LIST/INFO tags; exact seeking. MP3, MP2, AC-3 and AAC (ADTS) in WAV as well.
+  channels by default; LIST/INFO tags; exact seeking. MP3, MP2, AC-3, DTS and AAC (ADTS) in WAV as well.
 - **Core Audio files** (`.caf`) with linear PCM, A-law, mu-law and ALAC, exact seeking.
+- **ADPCM** (Microsoft and IMA, 4-bit) in WAV, `.caf` (`ima4`) and as packets of Matroska, AVI and QuickTime.
 - **PCM packets** from Matroska, ISO BMFF/QuickTime and WAVEFORMATEX codec identifiers.
 - **FLAC** (RFC 9639): every coding tool, 4 to 32 bits, 1 to 8 channels, CRC and MD5 checks, seek tables and
   exact seeking, Vorbis comments, streams without metadata; verified against the IETF CELLAR testbench.
@@ -31,6 +32,9 @@ packet-level decoder interface, and neither crate depends on the other.
 - **AC-3** and **Enhanced AC-3** (ETSI TS 102 366) in raw streams (`.ac3`, `.eac3`) and as ISO BMFF/QuickTime
   `ac-3`, `ec-3` and Matroska `A_AC3`, `A_EAC3` packets: 32 to 48 kHz, up to 5.1 (AC-3) and 7.1 channels and
   more (Enhanced AC-3), exact seeking. No patent licence comes with these decoders either.
+- **DTS** (ETSI TS 102 114): the core, 8 to 48 kHz and up to 5.1 channels, in raw streams (`.dts`), DTS-HD files
+  (`.dtshd`) and as Matroska `A_DTS` and ISO BMFF `dtsc`, `dtsh` and `dtsl` packets, exact seeking. Of DTS-ES, DTS 96/24
+  and DTS-HD streams only the core is decoded. No patent licence comes with it.
 - **MP3, MP2 and MP1** (MPEG-1 and MPEG-2 audio Layers I to III, MPEG-2.5 Layer III) in raw streams (`.mp3`, `.mp2`)
   and as Matroska `A_MPEG/L1` to `A_MPEG/L3` and QuickTime `.mp3` packets: 8 to 48 kHz, constant, variable and free
   bit rates, ID3 and APE tags skipped, the encoder's delay removed, exact length and seeking.

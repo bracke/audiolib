@@ -1,5 +1,7 @@
 with Ada.Unchecked_Deallocation;
+with Audiolib.Internal.Codecs.ADPCM;
 with Audiolib.Internal.Containers.AC3;
+with Audiolib.Internal.Containers.DTS;
 with Audiolib.Internal.Containers.ADTS;
 with Audiolib.Internal.Containers.MPEG_Audio;
 with Audiolib.Internal.PCM;
@@ -21,7 +23,8 @@ package body Audiolib.Internal.Containers.WAV is
    Max_Chunks : constant := 65_536;
 
    --  The longest "fmt " chunk read; the bytes past it carry no field audiolib uses.
-   Max_Format_Bytes : constant := 256;
+   --  ADPCM may list 256 coefficient pairs.
+   Max_Format_Bytes : constant := 22 + 4 * 256;
 
    --  The tail shared by the KSDATAFORMAT subformat GUIDs of WAVE format tags (bytes 4 .. 15).
    GUID_Tail : constant Byte_Array (0 .. 11) :=
@@ -58,9 +61,11 @@ package body Audiolib.Internal.Containers.WAV is
    function Codec_Of_Tag (Tag : Natural) return Codec_Id is
      (case Tag is
          when 16#0001# | 16#0003# | 16#0006# | 16#0007# => Audiolib.PCM,
+         when 16#0002# | 16#0011# => Audiolib.ADPCM,
          when 16#0050# | 16#0055# => Audiolib.MPEG_Audio,
          when 16#00FF# | 16#1600# | 16#1610# | 16#4143# | 16#706D# => AAC,
          when 16#2000# => Audiolib.AC3,
+         when 16#2001# => Audiolib.DTS,
          when 16#674F# | 16#6750# | 16#6751# | 16#676F# | 16#6770# | 16#6771# => Vorbis,
          when 16#F1AC# => FLAC,
          when 16#704F# | 16#7050# => Opus,
@@ -128,8 +133,8 @@ package body Audiolib.Internal.Containers.WAV is
       Result.Channels := Channel_Count (Natural'Min (Channels, Max_Format_Channels));
       Result.Sample_Rate := (if Rate > Unsigned_32 (Natural'Last) then Natural'Last else Natural (Rate));
       Result.Block_Align := Align;
-      Result.Framed := Result.Codec in Audiolib.MPEG_Audio | Audiolib.AC3 | AAC;
-      if Result.Codec /= Audiolib.PCM and then not Result.Framed then
+      Result.Framed := Result.Codec in Audiolib.MPEG_Audio | Audiolib.AC3 | Audiolib.DTS | AAC;
+      if Result.Codec not in Audiolib.PCM | Audiolib.ADPCM and then not Result.Framed then
          Fail (D.Wav_Unsupported_Format, Unsupported_Codec,
                "format tag" & Sub_Tag'Image & " (" & Codec_Image (Result.Codec) & ")");
          return;
@@ -155,6 +160,21 @@ package body Audiolib.Internal.Containers.WAV is
               Byte_Offset'Min (Data'Last, Data'First + 17 + Byte_Offset (U16_LE (Data, 16)));
          end if;
          Status := Ok;
+         return;
+      elsif Result.Codec = Audiolib.ADPCM then
+         if Tag = 16#FFFE# then
+            Fail (D.Wav_Unsupported_Format, Unsupported_Feature, "ADPCM in an extensible format");
+            return;
+         end if;
+         declare
+            Fault : Internal.ADPCM.Problem;
+         begin
+            Internal.ADPCM.Parse (Data, Result.Blocks, Fault);
+            Codecs.ADPCM.Report (Fault, Diags, Status, Offset);
+         end;
+         if Status = Ok then
+            Codecs.ADPCM.Check_Limits (Result.Blocks, Bounds, Diags, Status);
+         end if;
          return;
       elsif Sub_Tag = 16#0003# then
          if Bits not in 32 | 64 then
@@ -247,6 +267,7 @@ package body Audiolib.Internal.Containers.WAV is
       Tag_Bytes  : Natural := 0;
       Tag_Full   : Boolean := False;
       Format_Status : Status_Code := Ok;
+      Stated     : Frame_Count := 0;  --  the frames of the fact chunk, or 0
 
       procedure Add_Tag (Name : String; Raw : Byte_Array; Full_Length : Natural) is
          Changed, Cut : Boolean;
@@ -398,6 +419,16 @@ package body Audiolib.Internal.Containers.WAV is
                   Item.Data_Start := Pos + 8;
                   Data_Size := Size;
                end if;
+            elsif Id = "fact" and then Size >= 4 and then Stated = 0 then
+               declare
+                  Number : Byte_Array (0 .. 3);
+               begin
+                  Read_Exact (Source.all, Pos + 8, Number, Got, Diags, Status);
+                  if Status /= Ok then
+                     return;
+                  end if;
+                  Stated := Frame_Count (U32_LE (Number, 0));
+               end;
             elsif Id = "LIST" and then Size >= 4 then
                declare
                   List_Type : Byte_Array (0 .. 3);
@@ -438,6 +469,7 @@ package body Audiolib.Internal.Containers.WAV is
          case Item.Format.Codec is
             when Audiolib.MPEG_Audio => Item.Framed := new Containers.MPEG_Audio.MPEG_Reader;
             when Audiolib.AC3        => Item.Framed := new Containers.AC3.AC3_Reader;
+            when Audiolib.DTS        => Item.Framed := new Containers.DTS.DTS_Reader;
             when others              => Item.Framed := new Containers.ADTS.ADTS_Reader;
          end case;
          declare
@@ -447,6 +479,27 @@ package body Audiolib.Internal.Containers.WAV is
             Info.Container := Audiolib.WAV;
             Info.Tags := Tags.Tags;
          end;
+         return;
+      end if;
+      Item.Next := 0;
+      if Item.Format.Codec = Audiolib.ADPCM then
+         Item.Data_Size := Data_Size;
+         Item.Held := -1;
+         Item.Total := Frame_Count (Data_Size / Byte_Count (Item.Format.Blocks.Block_Bytes))
+           * Frame_Count (Item.Format.Blocks.Block_Frames)
+           + Frame_Count (Internal.ADPCM.Frames_In
+                          (Item.Format.Blocks, Natural (Data_Size mod Byte_Count (Item.Format.Blocks.Block_Bytes))));
+         --  The last block is filled up; the fact chunk tells where the sound ends.
+         if Stated in 1 .. Item.Total then
+            Item.Total := Stated;
+         end if;
+         Info.Kind := Descriptions.Integer_Samples;
+         Info.Bits_Per_Sample := 16;
+         Info.Positions := Descriptions.Default_Positions (Info.Channels);
+         Info.Total_Known := True;
+         Info.Total_Frames := Item.Total;
+         Info.Seekable := True;
+         Status := Ok;
          return;
       end if;
       Item.Frame_Bytes := Item.Format.Block_Align;
@@ -460,7 +513,6 @@ package body Audiolib.Internal.Containers.WAV is
       if Data_Size mod Byte_Count (Item.Frame_Bytes) /= 0 then
          D.Add (Diags, D.Wav_Partial_Frame, D.Warning, "the data chunk ends with a partial frame");
       end if;
-      Item.Next := 0;
       Info.Kind := (if Item.Format.Layout.Kind = Audiolib.PCM_Layouts.IEEE_Float then Descriptions.Float_Samples
                     else Descriptions.Integer_Samples);
       Info.Bits_Per_Sample := Audiolib.PCM_Layouts.Decoded_Bits (Item.Format.Layout);
@@ -474,6 +526,71 @@ package body Audiolib.Internal.Containers.WAV is
       Info.Seekable := True;
       Status := Ok;
    end Open;
+
+   --  Read ADPCM: what the current block has left, at most Max_Frames.
+   procedure Read_Blocks
+     (Item       : in out WAV_Reader;
+      Into       : in out Buffers.Buffer;
+      Max_Frames : Positive;
+      Diags      : in out Diagnostics.Diagnostic_List;
+      Status     : out Status_Code)
+   is
+      Blocks : Internal.ADPCM.Block_Format renames Item.Format.Blocks;
+      Index  : constant Frame_Count := Item.Next / Frame_Count (Blocks.Block_Frames);
+      Inside : constant Natural := Natural (Item.Next mod Frame_Count (Blocks.Block_Frames));
+      First  : constant Byte_Count := Byte_Count (Index) * Byte_Count (Blocks.Block_Bytes);
+      Count  : Natural;
+      Valid  : Boolean;
+      Got    : Natural;
+   begin
+      Into.Clear;
+      if Item.Next = Item.Total then
+         Status := End_Of_Stream;
+         return;
+      end if;
+      if Item.Held /= Index then
+         Item.Held := -1;
+         declare
+            Data : Byte_Array
+              (0 .. Byte_Offset (Byte_Count'Min (Byte_Count (Blocks.Block_Bytes), Item.Data_Size - First)) - 1);
+            Frames : constant Natural := Internal.ADPCM.Frames_In (Blocks, Data'Length);
+         begin
+            Read_Exact (Item.Source.all, Item.Data_Start + First, Data, Got, Diags, Status);
+            if Status /= Ok then
+               return;
+            end if;
+            Item.Block.Prepare (Blocks.Channels, Frames, Descriptions.Integer_Samples, 16, Status);
+            if Status /= Ok then
+               return;
+            end if;
+            Internal.ADPCM.Decode (Item.Past, Blocks, Data, Item.Block, 0, Valid);
+            Item.Block.Set_Frames (Frames);
+            if not Valid then
+               D.Add (Diags, D.Adpcm_Bad_Block, D.Warning, "a block with an invalid header is silent",
+                      Long_Long_Integer (Item.Data_Start + First));
+            end if;
+         end;
+         Item.Held := Index;
+      end if;
+      Count := Natural (Frame_Count'Min
+        (Frame_Count (Natural'Min (Max_Frames, Item.Block.Frames - Inside)), Item.Total - Item.Next));
+      Into.Prepare (Blocks.Channels, Count, Descriptions.Integer_Samples, 16, Status);
+      if Status /= Ok then
+         return;
+      end if;
+      for C in 1 .. Blocks.Channels loop
+         declare
+            Samples : Buffers.Integer_Samples (0 .. Count - 1);
+         begin
+            for N in Samples'Range loop
+               Samples (N) := Item.Block.Integer_Sample (C, Inside + N);
+            end loop;
+            Into.Put (C, 0, Samples);
+         end;
+      end loop;
+      Into.Set_Frames (Count);
+      Item.Next := Item.Next + Frame_Count (Count);
+   end Read_Blocks;
 
    overriding procedure Read
      (Item       : in out WAV_Reader;
@@ -490,6 +607,9 @@ package body Audiolib.Internal.Containers.WAV is
    begin
       if Item.Framed /= null then
          Item.Framed.Read (Into, Max_Frames, Diags, Status);
+         return;
+      elsif Item.Format.Codec = Audiolib.ADPCM then
+         Read_Blocks (Item, Into, Max_Frames, Diags, Status);
          return;
       end if;
       Into.Prepare

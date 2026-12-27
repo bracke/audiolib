@@ -118,6 +118,9 @@ package body Audiolib.Internal.AC3 is
       if Dual then
          Append (Left, Descriptions.Unassigned);
          Append (Right, Descriptions.Unassigned);
+         if Set (LFE) then
+            Append (LFE, Descriptions.Low_Frequency);
+         end if;
          Result.Dual := True;
          return Result;
       end if;

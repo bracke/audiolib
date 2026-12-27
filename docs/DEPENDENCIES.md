@@ -23,8 +23,8 @@ is hostkit's (reviewed 2026-12-27). A static-pic or relocatable build needs host
 | `project_tools` | 0.1.0 | e2e873676fca4be4dcd9b847a91af4e15c6ab2e7 | MIT | gate helpers: processes, files, gcov parsing (`tools/`) |
 
 `gnatdoc` and `gcov` come with the toolchain. FFmpeg (6.1.1, with libvorbis 1.3.7 and libopus 1.4) is used
-only by the offline oracle tools (`make_vorbis_oracle`, `make_opus_oracle`, `make_aac_oracle`, `make_ac3_oracle`,
+only by the offline oracle tools (`make_vorbis_oracle`, `make_opus_oracle`, `make_aac_oracle`, `make_ac3_oracle`, `make_dts_oracle`,
 `make_alac_oracle`, `make_mpeg_oracle`), run by hand
 (plan §8.2); the gate only checks their committed outputs, and neither the library nor the tests run it.
-`fetch_vectors` runs `git` (the FLAC testbench) and `curl` and `tar` (the Opus vectors, the AAC, AC-3 and MPEG audio streams); nothing else runs
+`fetch_vectors` runs `git` (the FLAC testbench) and `curl` and `tar` (the Opus vectors, the AAC, AC-3, DTS and MPEG audio streams); nothing else runs
 them.

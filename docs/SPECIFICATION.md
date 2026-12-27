@@ -20,6 +20,9 @@ stays normative; this file records how its open points were read.
   other (plan §1.1); it is never copied (M9).
 - 2026-12-27: the owner pointed out that the rule to work only from normative specifications is not theirs. MPEG audio
   is therefore written from minimp3, which its author gave to the public domain (CC0), without copying it (plan §1.1).
+- 2026-12-27: the owner asked for ADPCM and DTS, and to leave out TrueHD, WavPack, TTA, Speex, Musepack and RealAudio
+  (M12, M13). ETSI TS 102 114 leaves out two tables of numbers, the prediction coefficients and the vectors of the high
+  subbands (its clauses D.10.1 and D.10.2); the owner allowed them to be taken from FFmpeg (`docs/STANDARDS.md`).
 
 ## WAV (M1)
 
@@ -298,6 +301,21 @@ stays normative; this file records how its open points were read.
   unassigned; ALAC has its own order.
 - **A damaged packet** costs its own frames; the position moves behind it.
 
+## ADPCM (M12)
+
+- **IMA arithmetic**: the difference is the sum of the shifted steps, as the IMA document computes it. FFmpeg multiplies
+  once for the blocks of WAVE, so that its samples differ slightly within a block; for `ima4` it adds like audiolib.
+- **Block length**: the `wSamplesPerBlock` of the format counts when it is at most what the block's bytes hold.
+- **Coefficients**: those in the format count (at most 256 pairs), and without a list the seven standard ones.
+- **A short last block** gives its whole frames; of IMA ADPCM in WAVE, whole groups of eight.
+- **The end**: a `fact` chunk states the length of a WAVE file. One that is 0 or exceeds the blocks is ignored.
+- **`ima4` headers** leave out the lowest 7 bits of the sample. A decoder that has the block before knows them and goes on
+  with its own value when the header agrees with it, as QuickTime and FFmpeg do. After a seek or a reset they are not
+  known: the samples may differ by up to 127 of 32768 from the linear decode, until a header disagrees.
+- **`ima4` packets** in Core Audio files have 34 bytes for each channel; another size in the `desc` chunk is reported and
+  not used, since FFmpeg writes 0 or 1 there.
+- **A damaged header** makes its block silent, so that the length stays.
+
 ## Pieces of a stream (AVI and WAVE, M10)
 
 - **Frames** are found by their headers. A frame is decoded in the piece it ends in, and `Last_Placement` tells where in
@@ -326,3 +344,26 @@ stays normative; this file records how its open points were read.
 - **Channels** may change from frame to frame. The description keeps those of the first frame: one channel serves both
   of two, and two are averaged for one.
 - **MPEG-2.5** (8, 11.025 and 12 kHz) is defined by its encoders for Layer III only; other layers are refused.
+
+## DTS (M13, ETSI TS 102 114)
+
+- **Output** is 32-bit float with full scale 1.0, not clipped: the samples of FFmpeg's decoder. The dynamic range gain and
+  the dialogue normalisation of the stream are read and not applied, and nothing is mixed down.
+- **Channels** are ordered left, right, centre, LFE, then the others in channel-mask order, as for AC-3. Sum and difference
+  (arrangement 3) become left and right only when the frame asks for it by its front sum flag; arrangement 4 (Lt/Rt) is left and right.
+- **Two misprints** in the tables of V1.6.1 are corrected: in code book D129 the second entry for 37 is the one for -37, and in
+  D65 the entries for 31, -31, 32 and -32 have the codes that make the book complete and prefix-free. With them all 62 books
+  are complete; FFmpeg decodes the random frames that use them to the same samples.
+- **Subbands above the active ones** whose number is below the first vector quantised one are in the stream; they are read and
+  silent, as the loops of clause 5.4.1 say.
+- **Extensions** (XCH, XXCH, X96, XBR, XLL, LBR), in the core frame or behind it, are passed over by their length.
+- **Rates above 48 kHz** that a container states for a DTS-HD stream stand for that of the core: 64 and 128 kHz for 32,
+  88.2 and 176.4 for 44.1, 96 and 192 for 48.
+- **Without a first frame** the layout is the usual one of the channel count, 5.1 for seven and eight channels, whose stream has
+  such a core; the first packet corrects the order of the same number of channels with a `config_mismatch` warning.
+- **Synchronisation**: frames have no usable checksum. Away from the place where a frame is expected, one counts only with the
+  rate, arrangement and storage form of the first and another frame, or the end, behind it.
+- **Seeking** decodes 16384 samples before the target for the filters and the predictors. A stream may keep its predictors from
+  frame to frame; what a wrong start leaves in them fades: in tonal sound to 1 percent of full scale after 4096 samples, and to
+  less than 10^-6 after 12288.
+- **Damage**: a frame that cannot be decoded gives no samples as a packet and silence in a file.

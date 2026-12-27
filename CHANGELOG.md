@@ -58,3 +58,12 @@
   the position heard, the end), and `Audiolib.Playback.Output` queues decoded buffers on the system's default
   sound output and says how many frames have been heard. Output goes through hostkit's `Audio_Output`, a new
   dependency; it is tested with PipeWire on Linux, and only compile-checked on Windows and macOS.
+- M12: Microsoft and IMA ADPCM with 4-bit codes: WAVE files (format tags 2 and 17), `ima4` in Core Audio files, packets of
+  `ima4` and of `A_MS/ACM`; `make_adpcm_oracle` has FFmpeg confirm the test blocks. `Audiolib.ADPCM` and the diagnostics
+  `adpcm_*` are new enumeration values; `Supported_Codec` now ends with `ADPCM`.
+- M13: the DTS core (ETSI TS 102 114): raw streams in 16-bit and 14-bit words of either byte order, DTS-HD files
+  (`.dtshd`), WAVE files (format tag 0x2001), packets of `A_DTS`, `dtsc`, `dtsh`, `dtsl` and of `A_MS/ACM`; published streams;
+  the offline oracle of random frames (`make_dts_oracle`, 14 committed cases); fuzzing. `Audiolib.DTS_Stream`, `Audiolib.DTS`
+  and the diagnostics `dts_*` are new enumeration values; `Supported_Container` and `Supported_Codec` now end with `DTS_Stream`
+  and `DTS`. `Formats.Signature_Bytes` is 20.
+- AC-3 with two programmes and a low frequency channel delivers that channel too, instead of leaving it out.

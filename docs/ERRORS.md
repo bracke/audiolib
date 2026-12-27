@@ -112,6 +112,11 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `ac3_bad_frame` | `malformed`, `truncated`, `integrity_error` (that packet); warning in raw streams | A damaged AC-3 frame, with the reason in the text; `integrity_error` when its checksum is wrong. A packet gives no samples; the raw reader delivers silence of the same length. |
 | `ac3_lost_sync` | warning | Bytes that are not AC-3 frames were skipped. |
 | `ac3_truncated_frame` | warning | The source ends inside an AC-3 frame, which is ignored. |
+| `dts_bad_configuration` | `malformed`, `truncated` | A first DTS frame that is cut off or uses a reserved value, a raw stream without one complete frame (`truncated`), or a DTS-HD file without the chunk `STRMDATA`. |
+| `dts_unsupported` | `unsupported_feature` | A stream that uses what is left out: another version, a user-defined channel arrangement, DTS-HD without a core, or channels or a rate that change to what the description does not hold. |
+| `dts_bad_frame` | `malformed`, `truncated` (that packet); warning in raw streams | A damaged DTS frame, with the reason in the text. A packet gives no samples; a raw stream delivers silence of the frame's length. |
+| `dts_lost_sync` | warning | Bytes that are not DTS frames were skipped. |
+| `dts_truncated_frame` | warning | The source ends inside a DTS frame, which is ignored. |
 | `alac_bad_configuration` | `malformed` | A magic cookie shorter than 24 bytes, or one whose frame length, entropy parameter, channel count or sampling rate is 0. |
 | `alac_unsupported` | `unsupported_feature` | An ALAC version other than 0, a bit depth other than 16, 20, 24 or 32, or more than 8 channels. |
 | `alac_bad_packet` | `malformed`, `truncated` (that packet) | A damaged ALAC packet, with the reason in the text; it gives no samples. |
@@ -121,6 +126,10 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `mpeg_missing_data` | none | A Layer III frame needs data of frames that were not given (after a cut, a reset or damage); it is silent. |
 | `mpeg_lost_sync` | none | Bytes between MPEG audio frames were skipped. |
 | `mpeg_truncated_frame` | none | The source ends inside an MPEG audio frame, which is ignored. |
+| `adpcm_bad_configuration` | `malformed`, `invalid_argument` | ADPCM without a rate or channels, Microsoft ADPCM of more than two channels, blocks no longer than their headers, or a list of coefficients that is cut short. |
+| `adpcm_unsupported` | `unsupported_feature` | ADPCM codes of other than 4 bits. |
+| `adpcm_bad_block` | warning | An ADPCM block whose header names a coefficient pair or a step that does not exist; it is silent. |
+| `adpcm_partial_block` | `malformed`, warning | An ADPCM packet shorter than the header of a block (malformed), or one that ends inside a block, which is decoded as far as it goes (warning). |
 | `caf_bad_chunk` | `malformed` | The file does not start with `caff` and a `desc` chunk, or has no usable `data` chunk. |
 | `caf_chunk_overflow` | warning, `malformed` | A chunk claims more bytes than the file holds: the `data` chunk is cut there and a chunk behind it is dropped (warnings); any other is malformed. |
 | `caf_bad_format` | `malformed` | A `desc` chunk of fewer than 32 bytes, a sample rate below 1 or from 2^31 on, no channels, PCM packets that are not one frame of whole samples (one byte for each channel in A-law and mu-law), more bits than a sample holds, or ALAC without a `kuki` chunk. |

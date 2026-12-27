@@ -18,8 +18,10 @@ package Audiolib_Fixtures.External is
    --  @enum Opus_Vector An Opus test vector: a .bit stream with its .dec and m.dec reference outputs.
    --  @enum AAC_Conformance An AAC stream in MP4 or a reference waveform of ISO/IEC 14496-26.
    --  @enum AC3_Sample An AC-3 or Enhanced AC-3 stream, or its reference samples, of FFmpeg's test collection.
+   --  @enum DTS_Sample A DTS or DTS-HD stream, or its reference samples, of FFmpeg's test collection.
    --  @enum MPEG_Vector An MPEG audio stream, or its reference samples, of the test vectors of minimp3.
-   type Group_Kind is (Subset, Uncommon, Faulty, Opus_Vector, AAC_Conformance, AC3_Sample, MPEG_Vector);
+   type Group_Kind is
+     (Subset, Uncommon, Faulty, Opus_Vector, AAC_Conformance, AC3_Sample, DTS_Sample, MPEG_Vector);
 
    --  One file of a corpus.
    --  @field Group Its group.
@@ -1093,6 +1095,79 @@ package Audiolib_Fixtures.External is
       (AC3_Sample,
        new String'("eac3/the_great_wall_7.1.pcm"),
        3_858_432, "c9a0c4dd6787566e45f282a9304d1a659d7bd6a1e6e5c6c1e15eab33d9bcf01e")];
+
+   --  The DTS streams of FFmpeg's test collection (FATE): a DTS-ES stream, its reference samples (signed 16-bit
+   --  little-endian, seven channels in channel mask order, of which the extension leaves the left, right, centre and
+   --  low frequency channels as in the core), and DTS-HD files of a few frames with every kind of core.
+   DTS_URL : constant String := "https://fate-suite.ffmpeg.org/dts/";
+
+   --  The directory below tests/fixtures/external they are fetched into.
+   DTS_Directory : constant String := "dts-samples";
+
+   DTS_Files : constant Corpus_Files :=
+     [(DTS_Sample,
+       new String'("dts_es.dts"),
+       503_000, "2e2530d220d51b914d1e7acb63badb5b2dae1578f3274116206fa1aa5e597638"),
+      (DTS_Sample,
+       new String'("dts_es.pcm"),
+       1_792_000, "39c1e8071787f4a8e291caa0be6439bb9807a4ba1ba70c2cd0b79428a8e6bde0"),
+      (DTS_Sample,
+       new String'("dcadec-suite/core_51_24_48_768_0.dtshd"),
+       7_368, "95653e7d94307a9d467c28ae10883440dcc39f06ac79d7401b27eb422cd99009"),
+      (DTS_Sample,
+       new String'("dcadec-suite/core_51_24_48_768_1.dtshd"),
+       7_368, "3b85a3bd2723c93e4c341403a45c111bc6777cfc6de890108938580f59886cc4"),
+      (DTS_Sample,
+       new String'("dcadec-suite/x96_51_24_96_1509.dtshd"),
+       14_284, "d4d4df6d83042799df124fe48d3465381c57f4f3b2483cb0fe8aa52ea403a9f5"),
+      (DTS_Sample,
+       new String'("dcadec-suite/x96_xch_61_24_96_3840.dtshd"),
+       36_064, "3c68b08ca9809a589f6d5ad10cd75f1f6458bcef9ce5bbf97d9b0e2c3f9d4e7e"),
+      (DTS_Sample,
+       new String'("dcadec-suite/x96_xxch_71_24_96_3840.dtshd"),
+       36_064, "c8c1ddabb3850f4ff3d25bbed94259a2b53c0336ce0f2b0185a65761f82346a2"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xbr_51_24_48_3840.dtshd"),
+       36_064, "72af29c81314deeab71cd798f38fde136a01f72a1d6c57d981278c82fe1d3f27"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xbr_xch_61_24_48_3840.dtshd"),
+       36_064, "0ce33593cdf6914131f8b3eba664b215a6ce09ba66c444d6ce342301b214153e"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xbr_xxch_71_24_48_3840.dtshd"),
+       36_064, "b24e66db937a45b7ce522b773388d29492a88e83fc8680930be00c5987ac93a1"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xch_61_24_48_768.dtshd"),
+       7_368, "db7c44e47b3c01c57829ac9947a0e77aa93798475773e1f2fd74f99a607c48b7"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xll_51_16_192_768_0.dtshd"),
+       44_608, "34441a4f2df89e086f67a7b0f72aa871e1cbb3b04b301470a7727038bb91b618"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xll_51_16_192_768_1.dtshd"),
+       48_140, "ff9067cf5685d38f6d20d607559b69f14b43d6c5a20fa8438bd8862ab98f375d"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xll_51_24_48_768.dtshd"),
+       25_692, "c0830af121ec78a8271d008999cc54b99843f17b9b33203bb9adbcbc3271d0a9"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xll_51_24_48_none.dtshd"),
+       34_460, "c445bb746c6afc920761b55b00932053d64a96d3d08cd9cad4c759a892fae4cd"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xll_71_24_48_768_0.dtshd"),
+       32_888, "8d380d1323a6fff90a8885d65697217b1bbc4f2c027e30af870fa0dfa50f8eb3"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xll_71_24_48_768_1.dtshd"),
+       33_520, "267828d7db493d16a43d238a7e94c0c20ecd35426f11143683079e67bb2dab2b"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xll_71_24_96_768.dtshd"),
+       54_184, "d2911b34183f7379359cf914ee93228796894e0b0f0055e6ee5baefa4fd6a923"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xll_x96_51_24_96_1509.dtshd"),
+       45_408, "ac8de7e1f2875145aff90db2953f62fb4910e301d7fb48007eb3db0a36d09e90"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xll_xch_61_24_48_768.dtshd"),
+       32_352, "ab29359bd0fbb958ce730496243aa082f4e8cdbd4cf058fe59867db130d755ad"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xxch_71_24_48_2046.dtshd"),
+       19_320, "aa9055e58c50a055ed730b280b48c29ee447ae46af71f7c1ba71c621c0e742a1")];
 
    --  The MPEG audio test vectors of minimp3 (CC0-1.0) at a pinned commit: streams of Layers I, II and III, among them
    --  ones made from the conformance streams of ISO/IEC 11172-4 and 13818-4. Each stream is followed by its

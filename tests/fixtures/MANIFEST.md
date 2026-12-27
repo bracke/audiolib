@@ -159,6 +159,33 @@ digests; the tests also check that the generator still writes the same streams.
 | eac3_22_32000 | 4 | Enhanced AC-3, one block, acmod 6, 12 frames, seed 12 | 38400 | b7286df3c7345ac6ceb58d806de9d5d4956436da5b19cadda7935090619d5b68 | 49152 | 4e56f058cb073b9eab31f44f3aac6397b9482dfd1549e0a22b731e76fc7deeac |
 | eac3_51_48000 | 6 | Enhanced AC-3, one block, acmod 7, 16 frames, seed 13 | 51200 | 27b9576b837543f055e6a0d5b98b2505d9d4ef303e83e64ffe944ebe4361135b | 98304 | 801b704c9f15316f6ad853fe62d1ce7111f90ed1a21c9cacaed201c2518d22e1 |
 
+## DTS oracle (`tests/fixtures/oracle/`)
+
+The streams are random frames of the project's own generator (`Audiolib_Fixtures.DTS`), not encoded sound. `make_dts_oracle`, run
+by hand and never by the tests, writes them and has FFmpeg 6.1.1 decode each with
+
+    ffmpeg -cpuflags 0 -core_only 1 -f dts -i NAME.dts -f f32le -c:a pcm_f32le NAME.f32
+
+All files are MIT-licensed project material. `make_dts_oracle --check` (a check_all lane) and the tests verify these digests; the
+tests also check that the generator still writes the same streams.
+
+| Case | Channels | Content | Stream size | Stream SHA-256 | f32 size | f32 SHA-256 |
+|---|---|---|---|---|---|---|
+| dts_mono_32000 | 2 | arrangement 0, 4 frames, seed 1 | 1748 | 08f24df1856a49d92b118a275c770d12253e4f39156b01deb749893c3c4894b7 | 16384 | 09495771d6292db7e40ffb886b3e91e4cf9d5a0df21734d9e46bd567b51db326 |
+| dts_dual_48000 | 3 | arrangement 1, 4 frames, seed 2 | 4440 | 4252ca9c8f7a91fdf5d79a5af19fc4ee463e91210e560b659641b05b7b9788c8 | 24576 | b3a1ec61d3d10151030f6389080429257636da5ddbede320cbbab224bf94aa47 |
+| dts_stereo_44100 | 2 | arrangement 2, 4 frames, seed 3 | 2176 | eb0431d8c2e674c8b68927747a5a10a0da2f4fa826d7f5ae64489cd0349589ba | 16384 | 56cd20a37026a329ecec4699f57aadfd8137e17fc9ac52ea86ea8a77f43ec26f |
+| dts_sums_48000 | 2 | arrangement 3, 8 frames, seed 4 | 4384 | 3ff1a7c1a85e3526b50b70a943cb90c5da3999e739f6a672f23332b02f4708d6 | 16384 | 7dec3ba3a84bb87a8698cce982095eb799fcd587c1f1fd982a8b3a5f63c77444 |
+| dts_total_48000 | 3 | arrangement 4, 2 frames, seed 5 | 2180 | 9d63e3337977fe353c4d2c13ee1a23925ab0272edd6f80b93ba5de00b9740cc2 | 24576 | 895b0c3411500558a4cf7135007becc9ff1eca896264116c7d938d5f5afe88bc |
+| dts_30_48000 | 4 | arrangement 5, 4 frames, seed 6 | 3404 | ad836eb18a51ed59ef49bb4d05df0817144aab11dd139f51aee12099036d6a2b | 32768 | 4f8dd721177c0c50f981765de604e373170e25bc0a1c2d729898ace90cca06a8 |
+| dts_21_44100 | 3 | arrangement 6, 4 frames, seed 7 | 5352 | ff6b7a33bbd1f550b70fc0d74ab72c8334d9212ba71a2a2b083e636d48498954 | 24576 | c128fd7293b1be196e9e6a9ff189eb760983a745695e972e433090fe8397b51c |
+| dts_31_48000 | 5 | arrangement 7, 4 frames, seed 8 | 3740 | 0c3c13e722741d0ed361a74d440639795a8881c792098ea6cba94e937285f511 | 40960 | 285bdc71dfa4b990fe86d53e2a7ccee46f701631e869a8aec0561b881c6ae624 |
+| dts_22_32000 | 4 | arrangement 8, 4 frames, seed 9 | 8544 | fa20d06a0c5e1a5d5a049e12fe1e6712aa1dcffee93021f06e8935ed02806ec6 | 32768 | 594670a34936e32a80991ceaf9323ed5ac0273026e95a93622ff0a6e094b7662 |
+| dts_51_48000 | 6 | arrangement 9, 4 frames, seed 10 | 5712 | 0ada864bf376b4a3df45b7d98300a04e135a496cebf5a9897475f1fe003508d6 | 49152 | 97fe84264ebf9451c57dee56a4432151ca6a4de66e199500ba50c222aab4eb38 |
+| dts_long_48000 | 3 | arrangement 2, 1 frames, seed 11 | 5168 | 1e7f596d68fb37293450657f4b2560aa30a649cf6f8871a593454807ce29a678 | 49152 | 97efedbcc2dbd378e8faeb37ef9ed8c827853976c5ef38a76f02d541ad9e9a69 |
+| dts_low_words | 2 | arrangement 2, 4 frames, seed 12 | 4252 | 7820f8fe75cd641c7e3ec29ac5ff4091ee09fcc0b1961b38f9d37ee046d7dfa5 | 16384 | 89b7a036965553fce9c024a023c6d6a7b9ddc26242bb4a14ed4c322767f0980c |
+| dts_short_high | 2 | arrangement 2, 4 frames, seed 13 | 2860 | ca012f0c2aa6c5b064c942057b3cfe012b2ac0f17619c4c2d226c138ae5a4c12 | 16384 | 4e93dea60fb4f2bf932374ce854bac3a23ba275c6de7327971f1bd8cde7a0d66 |
+| dts_short_low | 2 | arrangement 2, 4 frames, seed 14 | 5160 | 02a9a1659faba8ccde0f253a464a797ba9aa6d6a1fdc87cca47ca252dfde06dc | 16384 | 600a1a820570dfe38f2522d8c315494acac71b9189b1e6cbfb9c7e33fc9017c5 |
+
 ## ALAC files (`tests/fixtures/oracle/`)
 
 The signal of `Audiolib_Fixtures.ALAC` as FFmpeg 6.1.1's `alac` encoder writes it into Core Audio files. `make_alac_oracle`,

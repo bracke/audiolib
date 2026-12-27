@@ -13,7 +13,7 @@ package Audiolib.Formats is
    --  recognised container is not necessarily a supported one: see Audiolib.Supported_Container.
 
    --  The bytes Detect needs to decide.
-   Signature_Bytes : constant := 16;
+   Signature_Bytes : constant := 20;
 
    --  The container a prefix of a stream starts.
    --  @param Prefix The first bytes of the stream (at least Signature_Bytes to recognise every format).

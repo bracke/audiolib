@@ -50,7 +50,10 @@ package Audiolib.Decoders is
    --  MPEG audio: A_MPEG/L1, A_MPEG/L2, A_MPEG/L3 and .mp3 (Private_Data is not used; Sample_Rate and Channels, 1 or 2,
    --  are needed). Every packet is one or more whole frames of any layer, decoded to Float_Samples. A Layer III frame
    --  whose data starts in a packet that was not given is silent.
-   --  Other identifiers of known codecs (A_AAC/MPEG4/LC/SBR, A_DTS and more) are
+   --  DTS: A_DTS, A_DTS/LOSSLESS, dtsc, dtsh and dtsl; Private_Data may be a first frame, or empty when Sample_Rate and
+   --  Channels are given. A rate of a whole DTS-HD stream (96 kHz and more) stands for that of its core.
+   --  A_DTS/EXPRESS and dtse have no core: Unsupported_Feature.
+   --  Other identifiers of known codecs (A_AAC/MPEG4/LC/SBR, A_TRUEHD and more) are
    --  recognised and reported with Unsupported_Codec until the codec is supported.
 
    --  Codec configuration bytes.

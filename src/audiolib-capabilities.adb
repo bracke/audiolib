@@ -4,7 +4,7 @@ package body Audiolib.Capabilities is
 
    function Container_Support (Kind : Container_Kind) return Support_Level is
      (case Kind is
-         when WAV | FLAC_Stream | Ogg | ADTS | AC3_Stream | MP3_Stream | CAF => Verified,
+         when WAV | FLAC_Stream | Ogg | ADTS | AC3_Stream | MP3_Stream | CAF | DTS_Stream => Verified,
          when RF64 | AIFF                 => Unsupported,
          when Unknown_Container           => Unsupported);
 
@@ -14,7 +14,7 @@ package body Audiolib.Capabilities is
            (case Codec is
                when PCM            => Verified,
                when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
-               when AAC | AC3 | MPEG_Audio => Verified,
+               when AAC | AC3 | MPEG_Audio | ADPCM | DTS => Verified,
                when Vorbis | Opus | EAC3 | ALAC =>
                  (if Kind = Unknown_Container then Verified else Unsupported),
                when others         => Unsupported),
@@ -22,7 +22,8 @@ package body Audiolib.Capabilities is
          when Ogg         => (if Codec in FLAC | Vorbis | Opus then Verified else Unsupported),
          when ADTS        => (if Codec = AAC then Verified else Unsupported),
          when AC3_Stream  => (if Codec in AC3 | EAC3 then Verified else Unsupported),
-         when CAF         => (if Codec in PCM | ALAC then Verified else Unsupported),
+         when DTS_Stream  => (if Codec = DTS then Verified else Unsupported),
+         when CAF         => (if Codec in PCM | ADPCM | ALAC then Verified else Unsupported),
          when MP3_Stream  => (if Codec = MPEG_Audio then Verified else Unsupported),
          when others      => Unsupported);
 
@@ -38,6 +39,13 @@ package body Audiolib.Capabilities is
          "linear PCM of either byte order: signed 1 to 32-bit integers, float 32 and 64-bit; A-law and mu-law"
       elsif Kind = CAF and then Codec = ALAC then
          "ALAC with its packet table: 16, 20, 24 and 32 bits, 1 to 8 channels, exact length and seeking"
+      elsif Kind = WAV and then Codec = ADPCM then
+         "format tags 0x0002 (Microsoft, 1 and 2 channels) and 0x0011 (IMA): 4-bit codes, the length of the fact chunk,"
+         & " exact seeking"
+      elsif Kind = CAF and then Codec = ADPCM then
+         "ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768"
+      elsif Kind = Unknown_Container and then Codec = ADPCM then
+         "QuickTime ima4 (IMA ADPCM), and Microsoft and IMA ADPCM with a WAVEFORMATEX: Matroska A_MS/ACM and the like"
       elsif Kind = WAV and then Codec = MPEG_Audio then
          "format tags 0x0050 and 0x0055: MPEG audio frames in the data chunk, exact seeking"
       elsif Kind = WAV and then Codec = AC3 then
@@ -86,6 +94,14 @@ package body Audiolib.Capabilities is
          "ISO BMFF and QuickTime ac-3 (dac3) and Matroska A_AC3: AC-3 with 1 to 5.1 channels"
       elsif Kind = Unknown_Container and then Codec = EAC3 then
          "ISO BMFF and QuickTime ec-3 (dec3) and Matroska A_EAC3: Enhanced AC-3 with up to 16 channels"
+      elsif Kind = DTS_Stream and then Codec = DTS then
+         "the DTS core: 8 to 48 kHz, 1 to 5.1 channels, 16-bit and 14-bit words of either byte order;"
+         & " of DTS-ES, DTS 96/24 and DTS-HD the core only; .dtshd files;"
+         & " exact length, seeking with a lead-in of 4096 samples"
+      elsif Kind = WAV and then Codec = DTS then
+         "format tag 0x2001: DTS frames in the data chunk; the core only"
+      elsif Kind = Unknown_Container and then Codec = DTS then
+         "Matroska A_DTS and ISO BMFF dtsc, dtsh and dtsl: the DTS core with 1 to 5.1 channels, also of DTS-HD streams"
       elsif Kind = Unknown_Container and then Codec = ALAC then
          "ISO BMFF and QuickTime alac and Matroska A_ALAC (a magic cookie): 16, 20, 24 and 32 bits, 1 to 8 channels,"
          & " lossless"

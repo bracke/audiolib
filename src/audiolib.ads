@@ -8,8 +8,8 @@ is
    --  Common types of the audio library: bytes, counts, status codes, containers and codecs.
    --  @description
    --  audiolib reads, inspects, decodes and seeks audio: uncompressed PCM (WAV and packets), FLAC, Vorbis, Opus,
-   --  AAC (LC, Main, SSR and LTP), AC-3, Enhanced AC-3, ALAC and MPEG audio (MP3). It is read-only, native Ada and
-   --  binds no foreign codec. Every operation reports a Status_Code; a failure carries bounded diagnostics
+   --  AAC (LC, Main, SSR and LTP), AC-3, Enhanced AC-3, ALAC, MPEG audio (MP3) and ADPCM. It is read-only, native Ada
+   --  and binds no foreign codec. Every operation reports a Status_Code; a failure carries bounded diagnostics
    --  (Audiolib.Diagnostics). Damaged input never raises an exception: an exception is a programming error and is
    --  never turned into apparent success.
 
@@ -80,13 +80,15 @@ is
    --  @enum ADTS AAC in ADTS frames (an .aac file).
    --  @enum AC3_Stream AC-3 or Enhanced AC-3 frames (an .ac3 or .eac3 file).
    --  @enum CAF Core Audio files (.caf).
+   --  @enum DTS_Stream DTS frames (a .dts file), or a DTS-HD file (.dtshd).
    --  @enum MP3_Stream MPEG audio frames (an .mp3, .mp2 or .mp1 file), or an ID3-tagged file of an unknown kind.
    --  @enum RF64 RF64 or BW64 (64-bit RIFF): recognised, not supported.
    --  @enum AIFF AIFF or AIFF-C: recognised, not supported.
-   type Container_Kind is (Unknown_Container, WAV, FLAC_Stream, Ogg, ADTS, AC3_Stream, MP3_Stream, CAF, RF64, AIFF);
+   type Container_Kind is (Unknown_Container, WAV, FLAC_Stream, Ogg, ADTS, AC3_Stream, MP3_Stream, CAF, DTS_Stream,
+                           RF64, AIFF);
 
    --  The containers audiolib reads.
-   subtype Supported_Container is Container_Kind range WAV .. CAF;
+   subtype Supported_Container is Container_Kind range WAV .. DTS_Stream;
 
    --  The codecs audiolib recognises.
    --  @enum Unknown_Codec Not recognised.
@@ -99,12 +101,15 @@ is
    --  @enum EAC3 Enhanced AC-3, Dolby Digital Plus (ETSI TS 102 366 annex E).
    --  @enum ALAC Apple Lossless.
    --  @enum MPEG_Audio MPEG-1 and MPEG-2 audio, Layers I, II (MP2) and III (MP3).
+   --  @enum ADPCM Microsoft and IMA ADPCM with 4-bit codes.
+   --  @enum DTS DTS Coherent Acoustics (ETSI TS 102 114): the core, also of DTS-HD streams.
    --  @enum Speex Speex: recognised, not supported.
    --  @enum Other_Codec Another identified format (such as a compressed WAVE format tag).
-   type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, AC3, EAC3, ALAC, MPEG_Audio, Speex, Other_Codec);
+   type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, AC3, EAC3, ALAC, MPEG_Audio, ADPCM, DTS, Speex,
+                     Other_Codec);
 
    --  The codecs audiolib decodes.
-   subtype Supported_Codec is Codec_Id range PCM .. MPEG_Audio;
+   subtype Supported_Codec is Codec_Id range PCM .. DTS;
 
    --  The lower-case name of a container.
    --  @param Kind The container.

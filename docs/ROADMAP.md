@@ -14,6 +14,8 @@
 | M9 ALAC | complete |
 | M10 MPEG audio (MP3, MP2, MP1) | complete |
 | M11 Core Audio files with PCM and ALAC | complete |
+| M12 ADPCM (Microsoft and IMA) | complete |
+| M13 DTS (the core) | complete |
 
 ## Known limits
 
@@ -27,6 +29,11 @@
   specification does not describe) is refused; no encoder or stream is known to the project that uses it.
 - Enhanced coupling in Enhanced AC-3 is decoded, but no encoder or stream is known to the project that uses it: it is
   tested with generated frames only (`docs/TESTING.md`).
+- DTS: of DTS-ES, DTS 96/24 and DTS-HD streams only the core is decoded: at most 5.1 channels and 48 kHz, not lossless.
+  DTS-HD without a core (DTS Express, some lossless streams) and channel arrangements beyond 3/2 are refused. WAVE files that
+  hold DTS under the format tag of PCM (as DTS audio CDs do) are read as PCM, which is noise.
+- A DTS stream that keeps its predictors from frame to frame returns after a seek to the samples of the linear decode only
+  within about 10^-6 of full scale.
 - MPEG audio: checksums are not checked. A stream whose version, layer or sampling rate changes is read only as far
   as its first kind of frame goes; the others are skipped. MPEG-2 multichannel extensions are ignored: the two
   compatible channels are decoded.

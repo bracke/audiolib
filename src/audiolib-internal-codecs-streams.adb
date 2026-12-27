@@ -3,7 +3,9 @@ with Audiolib.Internal.AAC;
 with Audiolib.Internal.AC3;
 with Audiolib.Internal.Codecs.AAC;
 with Audiolib.Internal.Codecs.AC3;
+with Audiolib.Internal.Codecs.DTS;
 with Audiolib.Internal.Codecs.MPEG_Audio;
+with Audiolib.Internal.DTS;
 with Audiolib.Internal.MPEG_Audio;
 
 package body Audiolib.Internal.Codecs.Streams is
@@ -11,6 +13,7 @@ package body Audiolib.Internal.Codecs.Streams is
    use type Byte;
    use type Byte_Offset;
    use type Internal.AC3.Problem;
+   use type Internal.DTS.Problem;
 
    package D renames Audiolib.Diagnostics;
    package M renames Audiolib.Internal.MPEG_Audio;
@@ -21,7 +24,9 @@ package body Audiolib.Internal.Codecs.Streams is
    procedure Free is new Ada.Unchecked_Deallocation (Packet_Decoder'Class, Decoder_Access);
 
    --  Leftovers never exceed the longest frame and its successor's header.
-   Longest_Rest : constant := 2 * T.Max_ADTS_Frame + 16;
+   function Longest_Rest (Form : Framing) return Byte_Offset is
+     (if Form = DTS_Frames then Internal.DTS.Max_Stored + Internal.DTS.Header_Bytes
+      else 2 * T.Max_ADTS_Frame + 16);
 
    --  What there is at a position of the data.
    type Finding is
@@ -117,6 +122,51 @@ package body Audiolib.Internal.Codecs.Streams is
                   Found.Size := Found.Size + Byte_Offset (Header.Frame_Bytes);
                end loop;
             end;
+         when DTS_Frames =>
+            declare
+               Header : Internal.DTS.Frame_Header;
+               Next   : Internal.DTS.Frame_Header;
+               Result : Internal.DTS.Problem;
+               Bytes  : Natural;
+               Known  : Boolean;
+            begin
+               if Left < Internal.DTS.Header_Bytes then
+                  Here := (if Data (From) in 16#7F# | 16#FE# | 16#1F# | 16#FF# then Cut else Nothing);
+                  return;
+               end if;
+               Internal.DTS.Parse_Header (Data, From, Header, Result);
+               if Result /= Internal.DTS.No_Problem or else Header.Sample_Rate /= Item.Sample_Rate then
+                  return;
+               end if;
+               Found.Samples := Header.Blocks * Internal.DTS.Block_Length;
+               Found.Size := Byte_Offset (Header.Stored_Bytes);
+               loop
+                  if Found.Size > Left then
+                     Here := Cut;
+                     return;
+                  end if;
+                  Here := Whole;
+                  if Found.Size = Left then
+                     After := Whole;
+                     return;
+                  end if;
+                  Internal.DTS.Measure_Extension (Data, From + Found.Size, Bytes, Known);
+                  if not Known then
+                     Here := Cut;
+                     return;
+                  end if;
+                  exit when Bytes = 0;
+                  Found.Size := Found.Size + Byte_Offset (Bytes);
+               end loop;
+               if Left - Found.Size < Internal.DTS.Header_Bytes then
+                  After := Cut;
+               else
+                  Internal.DTS.Parse_Header (Data, From + Found.Size, Next, Result);
+                  After :=
+                    (if Result = Internal.DTS.No_Problem and then Next.Sample_Rate = Header.Sample_Rate then Whole
+                     else Nothing);
+               end if;
+            end;
          when ADTS_Frames =>
             declare
                Header : T.ADTS_Header;
@@ -172,6 +222,10 @@ package body Audiolib.Internal.Codecs.Streams is
          when Audiolib.AC3 | Audiolib.EAC3 =>
             Item.Inner := new Codecs.AC3.AC3_Decoder;
             Item.Form := AC3_Units;
+            Item.Settle_For := 1;
+         when Audiolib.DTS =>
+            Item.Inner := new Codecs.DTS.DTS_Decoder;
+            Item.Form := DTS_Frames;
             Item.Settle_For := 1;
          when Audiolib.AAC =>
             Item.Inner := new Codecs.AAC.AAC_Decoder;
@@ -237,7 +291,7 @@ package body Audiolib.Internal.Codecs.Streams is
                Lost := Lost or else Item.Synced;
                Item.Synced := False;
                Next := Next + 1;
-               Item.Passed := Byte_Offset'Min (Item.Passed + 1, Longest_Rest);
+               Item.Passed := Byte_Offset'Min (Item.Passed + 1, Longest_Rest (Item.Form));
             end if;
          end loop;
       end Find;
@@ -279,7 +333,7 @@ package body Audiolib.Internal.Codecs.Streams is
       end if;
       if Item.Work = null or else Item.Work'Length < Length then
          declare
-            Larger : constant Byte_Access := new Byte_Array (0 .. Length + Longest_Rest - 1);
+            Larger : constant Byte_Access := new Byte_Array (0 .. Length + Longest_Rest (Item.Form) - 1);
          begin
             if Item.Kept > 0 then
                Larger (0 .. Item.Kept - 1) := Item.Work (0 .. Item.Kept - 1);
@@ -356,7 +410,7 @@ package body Audiolib.Internal.Codecs.Streams is
       end loop;
 
       Rest := Length - Next;
-      if Rest > Longest_Rest or else Item.Form = Raw_Blocks then
+      if Rest > Longest_Rest (Item.Form) or else Item.Form = Raw_Blocks then
          Rest := 0;
       end if;
       if Rest > 0 then
@@ -364,7 +418,7 @@ package body Audiolib.Internal.Codecs.Streams is
       end if;
       Item.Kept := Rest;
 
-      if Units.Is_Empty and then Item.Passed = Longest_Rest then
+      if Units.Is_Empty and then Item.Passed = Longest_Rest (Item.Form) then
          --  Less than that may be the inside of a frame that started before the first piece.
          D.Add (Diags, D.Generic_Malformed, D.Warning, "the stream holds no frame here");
          Status := Malformed;

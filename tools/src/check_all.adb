@@ -36,7 +36,7 @@ procedure Check_All is
    Pending  : Natural := 0;
 
    --  The milestones whose acceptance criteria are implemented and evidenced by named tests or lanes.
-   Completed : constant String := "M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11";
+   Completed : constant String := "M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13";
 
    --  The remaining milestones of the first release (docs/ROADMAP.md).
    Open_Milestones : constant array (Positive range <>) of Unbounded_String :=
@@ -171,14 +171,17 @@ procedure Check_All is
                  A ("-XHOSTKIT_LIBRARY_TYPE=relocatable")]);
       Alr_Lane ("M0-01 test suite builds", Root & "/tests", [A ("-n"), A ("build")]);
       Run_Lanes
-        ([Lane ("M2-01 M5-02 M6-02 M7-02 M10-02 the FLAC, Opus, AAC, AC-3 and MPEG audio test files match their "
+        ([Lane ("M2-01 M5-02 M6-02 M7-02 M10-02 M13-02 the FLAC, Opus, AAC, AC-3, DTS and MPEG files match their "
                 & "digests", Tool ("fetch_vectors"), [1 .. 0 => <>]),
           Lane ("M3-02 M3-03 the Vorbis oracle files match their pinned digests", Tool ("make_vorbis_oracle"),
                 [A ("--check")]),
           Lane ("M5-03 the Opus oracle files match their pinned digests", Tool ("make_opus_oracle"), [A ("--check")]),
           Lane ("M6-03 the AAC oracle files match their pinned digests", Tool ("make_aac_oracle"), [A ("--check")]),
           Lane ("M7-03 the AC-3 oracle files match their pinned digests", Tool ("make_ac3_oracle"), [A ("--check")]),
+          Lane ("M13-03 the DTS oracle files match their pinned digests", Tool ("make_dts_oracle"), [A ("--check")]),
           Lane ("M9-03 the ALAC files match their pinned digests", Tool ("make_alac_oracle"), [A ("--check")]),
+          Lane ("M12-01 the ADPCM blocks that FFmpeg confirmed match their pinned digests",
+                Tool ("make_adpcm_oracle"), [A ("--check")]),
           Lane ("M10-03 the MPEG audio oracle files match their pinned digests", Tool ("make_mpeg_oracle"),
                 [A ("--check")])]);
       Run_Lanes
@@ -438,7 +441,7 @@ procedure Check_All is
                 Tool ("fuzz_audio"),
                 [A ("--iterations"), A ((if Release then "200" else "20")), A ("--seed"), A ("3003"),
                  A ("--corpus"), A (Root & "/tests/fixtures/oracle")], Stamp => "fuzz-ogg"),
-          Lane ("M5-06 M6-06 M7-06 M9-04 M10-06 fuzz: mutated Opus, AAC, AC-3, ALAC and MPEG audio packets never raise",
+          Lane ("M5-06 M6-06 M7-06 M9-04 M10-06 M12-04 M13-06 fuzz: mutated packets of the other codecs never raise",
                 Tool ("fuzz_audio"),
                 [A ("--iterations"), A ((if Release then "200" else "20")), A ("--seed"), A ("5005"),
                  A ("--corpus"), A (Root & "/tests/fixtures/oracle")], Stamp => "fuzz-packets")],
