@@ -1,3 +1,5 @@
+with "hostkit";
+
 --  The audiolib runtime library. Checks, assertions and overflow checks stay on in every mode
 --  (plan section 1.1); the release mode only raises the optimisation level.
 library project Audiolib is

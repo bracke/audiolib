@@ -26,3 +26,6 @@ project_tools = { path = "../../project_tools" }
 
 [build-profiles]
 "*" = "development"
+
+[[pins]]
+hostkit = { path = "../../hostkit" }

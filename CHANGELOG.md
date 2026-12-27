@@ -54,3 +54,7 @@
   `Decoders.Configuration.Byte_Stream` and `Setup_Given`, `Decoders.Last_Placement`.
 - M11: Core Audio files (`.caf`) with linear PCM and ALAC, exact seeking. `Audiolib.CAF` and the diagnostics `caf_*`
   are new enumeration values; `Supported_Container` now ends with `CAF`.
+- Playing sound: `Audiolib.Playback.Player` plays a file or bytes in memory on its own task (pause, resume, seek,
+  the position heard, the end), and `Audiolib.Playback.Output` queues decoded buffers on the system's default
+  sound output and says how many frames have been heard. Output goes through hostkit's `Audio_Output`, a new
+  dependency; it is tested with PipeWire on Linux, and only compile-checked on Windows and macOS.

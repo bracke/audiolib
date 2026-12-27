@@ -13,6 +13,13 @@ tags = ["audio", "codec", "flac", "vorbis", "wav", "decoder"]
 [[depends-on]]
 gnat_native = "=15.2.1"
 
+[[depends-on]]
+hostkit = "*"
+
+# Local sibling development pin; a release manifest replaces it with a published version.
+[[pins]]
+hostkit = { path = "../hostkit" }
+
 [gpr-externals]
 AUDIOLIB_LIBRARY_KIND = ["static", "static-pic", "relocatable"]
 AUDIOLIB_BUILD_MODE = ["validation", "release", "coverage"]

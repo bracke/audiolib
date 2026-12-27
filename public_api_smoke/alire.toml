@@ -19,3 +19,6 @@ audiolib = { path = ".." }
 
 [build-profiles]
 "*" = "development"
+
+[[pins]]
+hostkit = { path = "../../hostkit" }

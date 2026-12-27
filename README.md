@@ -37,7 +37,12 @@ packet-level decoder interface, and neither crate depends on the other.
 - **ALAC** (Apple Lossless) as ISO BMFF/QuickTime `alac` and Matroska `A_ALAC` packets: 16 to 32 bits, 1 to 8
   channels, exact.
 
-Device output is the caller's: audiolib delivers decoded samples.
+Sound is also played (`Audiolib.Playback`): a `Player` plays a file or bytes in memory on a task of its own,
+with pause, resume, seek and the position heard, and an `Output` takes decoded buffers for a consumer that
+decodes by itself (videolib's player) and says how many frames the listener has heard, which is the clock a
+picture follows. Both go to the system's default output through [hostkit](https://github.com/bracke/hostkit)
+(PulseAudio or PipeWire on Linux, waveOut on Windows, Core Audio on macOS); audiolib binds nothing itself.
+Where the system has no sound output, opening answers `unsupported_feature`.
 
 ## Use
 
@@ -72,6 +77,10 @@ alr build
 alr test
 alr --chdir=tools build && alr --chdir=tools exec -- ./bin/check_all
 ```
+
+`check_all --only M0-03 fuzz` runs only the lanes whose label contains one of the words. The test suite,
+fuzz and GNATdoc lanes are skipped while their inputs are those they last passed with (`--fresh` and
+`--release` run them anyway), and independent lanes run side by side.
 
 ## Documentation
 

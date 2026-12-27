@@ -21,5 +21,8 @@ aunit = "^26.0.0"
 [[pins]]
 audiolib = { path = ".." }
 
+[[pins]]
+hostkit = { path = "../../hostkit" }
+
 [build-profiles]
 "*" = "development"

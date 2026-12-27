@@ -1,0 +1,466 @@
+with Ada.Unchecked_Deallocation;
+with Audiolib.Descriptions;
+with Audiolib.Readers;
+
+package body Audiolib.Playback is
+
+   use Ada.Strings.Unbounded;
+   use type Hostkit.Audio_Output.Outcome;
+   use type Hostkit.Audio_Output.Frame_Count;
+
+   --  The host's frame count as audiolib's; the host never counts past 2 ** 63.
+   function Frames_Of (Value : Hostkit.Audio_Output.Frame_Count) return Frame_Count is
+     (Frame_Count (Hostkit.Audio_Output.Frame_Count'Min (Value, Hostkit.Audio_Output.Frame_Count (Frame_Count'Last))));
+
+   function Output_Available return Boolean is (Hostkit.Audio_Output.Is_Supported);
+
+   procedure Open
+     (Item        : in out Output;
+      Sample_Rate : Positive;
+      Channels    : Channel_Count;
+      Name        : String;
+      Status      : out Status_Code)
+   is
+      Result : Hostkit.Audio_Output.Outcome;
+   begin
+      Close (Item);
+      Item.Why := Null_Unbounded_String;
+      if Sample_Rate not in Hostkit.Audio_Output.Sample_Rate or else Channels not in Hostkit.Audio_Output.Channel_Count
+      then
+         Status := Invalid_Argument;
+         return;
+      end if;
+      Hostkit.Audio_Output.Open (Item.Device, Sample_Rate, Channels, Name, Result, Item.Why);
+      case Result is
+         when Hostkit.Audio_Output.Done =>
+            Item.Rate := Sample_Rate;
+            Item.Channels := Channels;
+            Status := Ok;
+         when Hostkit.Audio_Output.Unsupported =>
+            Status := Unsupported_Feature;
+         when Hostkit.Audio_Output.Refused | Hostkit.Audio_Output.Failed =>
+            Status := Io_Error;
+      end case;
+   end Open;
+
+   function Is_Open (Item : Output) return Boolean is (Hostkit.Audio_Output.Is_Open (Item.Device));
+
+   function Reason (Item : Output) return String is (To_String (Item.Why));
+
+   function Sample_Rate (Item : Output) return Natural is (if Is_Open (Item) then Item.Rate else 0);
+
+   procedure Write_16 (Item : in out Output; Data : Byte_Array; Status : out Status_Code) is
+      Result : Hostkit.Audio_Output.Outcome;
+   begin
+      if not Is_Open (Item) then
+         Status := Invalid_State;
+      elsif Data'Length mod (Item.Channels * 2) /= 0 then
+         Status := Invalid_Argument;
+      elsif Data'Length = 0 then
+         Status := Ok;
+      else
+         Hostkit.Audio_Output.Write (Item.Device, Data, Result, Item.Why);
+         Status := (if Result = Hostkit.Audio_Output.Done then Ok else Io_Error);
+      end if;
+   end Write_16;
+
+   procedure Write (Item : in out Output; Samples : Buffers.Buffer; Status : out Status_Code) is
+   begin
+      if not Is_Open (Item) then
+         Status := Invalid_State;
+      elsif Samples.Channels /= Item.Channels then
+         Status := Invalid_Argument;
+      else
+         declare
+            Size : constant Byte_Count := Buffers.Interleaved_Bytes (Samples, Buffers.Signed_16);
+            Data : Byte_Array (1 .. Byte_Offset (Size));
+         begin
+            Buffers.Interleave (Samples, Buffers.Signed_16, Data);
+            Write_16 (Item, Data, Status);
+         end;
+      end if;
+   end Write;
+
+   function Heard (Item : Output) return Frame_Count is (Frames_Of (Hostkit.Audio_Output.Played (Item.Device)));
+
+   function Written (Item : Output) return Frame_Count is (Frames_Of (Hostkit.Audio_Output.Written (Item.Device)));
+
+   procedure Flush (Item : in out Output) is
+   begin
+      Hostkit.Audio_Output.Flush (Item.Device);
+   end Flush;
+
+   procedure Drain (Item : in out Output; Status : out Status_Code) is
+      Result : Hostkit.Audio_Output.Outcome;
+   begin
+      if not Is_Open (Item) then
+         Status := Invalid_State;
+         return;
+      end if;
+      Hostkit.Audio_Output.Drain (Item.Device, Result);
+      if Result = Hostkit.Audio_Output.Done then
+         Status := Ok;
+      else
+         Item.Why := To_Unbounded_String ("the sound output would not say when it had played everything");
+         Status := Io_Error;
+      end if;
+   end Drain;
+
+   procedure Close (Item : in out Output) is
+   begin
+      Hostkit.Audio_Output.Close (Item.Device);
+      Item.Rate := 0;
+      Item.Channels := 0;
+   end Close;
+
+   overriding procedure Finalize (Item : in out Output) is
+   begin
+      Close (Item);
+   end Finalize;
+
+   type Order is (None, Pause_Order, Resume_Order, Seek_Order, Stop_Order);
+
+   --  What the caller and the playing task share.
+   protected type Control is
+      procedure Give (Value : Order; Frame : Frame_Count := 0);
+      procedure Take (Value : out Order; Frame : out Frame_Count);
+      procedure Set (Value : Player_State; Where : Frame_Count; Why : Status_Code);
+      procedure Set_Position (Where : Frame_Count);
+      function Get_State return Player_State;
+      function Get_Position return Frame_Count;
+      function Get_Failure return Status_Code;
+   private
+      Pending : Order := None;
+      Target  : Frame_Count := 0;
+      Current : Player_State := Idle;
+      Where_Now : Frame_Count := 0;
+      Why_Not : Status_Code := Ok;
+   end Control;
+
+   type Stream_Access is access Byte_Array;
+
+   task type Runner (Link : not null access Control) is
+      entry Begin_Play (Data : Stream_Access; File : String; Name : String; Bounds : Limits.Limits);
+      entry Opened (Status : out Status_Code; Rate : out Natural);
+   end Runner;
+
+   protected body Control is
+
+      procedure Give (Value : Order; Frame : Frame_Count := 0) is
+      begin
+         if Pending /= Stop_Order then
+            Pending := Value;
+            Target := Frame;
+         end if;
+      end Give;
+
+      procedure Take (Value : out Order; Frame : out Frame_Count) is
+      begin
+         Value := Pending;
+         Frame := Target;
+         Pending := None;
+      end Take;
+
+      procedure Set (Value : Player_State; Where : Frame_Count; Why : Status_Code) is
+      begin
+         Current := Value;
+         Where_Now := Where;
+         Why_Not := Why;
+      end Set;
+
+      procedure Set_Position (Where : Frame_Count) is
+      begin
+         Where_Now := Where;
+      end Set_Position;
+
+      function Get_State return Player_State is (Current);
+
+      function Get_Position return Frame_Count is (Where_Now);
+
+      function Get_Failure return Status_Code is (Why_Not);
+
+   end Control;
+
+   procedure Free is new Ada.Unchecked_Deallocation (Byte_Array, Stream_Access);
+
+   task body Runner is
+      Reader   : Readers.Reader;
+      Sound    : Output;
+      Samples  : Buffers.Buffer;
+      Status   : Status_Code := Ok;
+      Rate     : Natural := 0;
+      Current  : Player_State := Playing;
+      Request  : Order;
+      Target   : Frame_Count;
+      --  The stream's frame where the output last started afresh, and the output's count of heard frames then.
+      Run_Frame : Frame_Count := 0;
+      Run_Heard : Frame_Count := 0;
+      --  Every frame has been read and queued.
+      All_Read : Boolean := False;
+      --  The frames heard at the last turn, and for how many turns that has not changed.
+      Last_Heard : Frame_Count := 0;
+      Still : Natural := 0;
+
+      --  How far the listener has got in the stream.
+      function Where return Frame_Count is
+        (if Sound.Is_Open then Run_Frame + (Sound.Heard - Run_Heard) else Run_Frame);
+
+      procedure Change (Value : Player_State; Why : Status_Code := Ok) is
+      begin
+         Current := Value;
+         Link.Set (Value, Where, Why);
+      end Change;
+
+      --  The output starts afresh at a frame of the stream: what was queued is dropped.
+      procedure Restart_At (Frame : Frame_Count) is
+         Moved : Status_Code;
+      begin
+         Sound.Flush;
+         Readers.Seek (Reader, Frame, Moved);
+         --  A stream that cannot seek goes on from where reading had got to.
+         Run_Frame := (if Moved = Ok then Frame else Readers.Position (Reader));
+         Run_Heard := Sound.Heard;
+         All_Read := False;
+      end Restart_At;
+
+      --  Keep a twentieth of a second queued, a hundredth at a time: well under what the host holds, so writing
+      --  never waits and an order is obeyed at once.
+      procedure Feed is
+         Read_Status : Status_Code;
+      begin
+         while not All_Read and then Sound.Written - Sound.Heard < Frame_Count (Rate / 20) loop
+            Readers.Read (Reader, Samples, Positive'Max (1, Rate / 100), Read_Status);
+            if Read_Status = End_Of_Stream then
+               All_Read := True;
+            elsif Read_Status in Ok | Damage_Status then
+               --  A damaged stretch plays what was decoded before the damage; reading goes on after it.
+               if Samples.Frames > 0 then
+                  Sound.Write (Samples, Status);
+                  if Status /= Ok then
+                     Change (Failed, Status);
+                     return;
+                  end if;
+               elsif Read_Status /= Ok then
+                  All_Read := True;
+               end if;
+            else
+               Change (Failed, Read_Status);
+               return;
+            end if;
+         end loop;
+      end Feed;
+
+      procedure Obey is
+      begin
+         case Request is
+            when Pause_Order =>
+               if Current = Playing then
+                  Restart_At (Where);
+                  Change (Paused);
+               end if;
+            when Resume_Order =>
+               if Current = Paused then
+                  Change (Playing);
+               elsif Current = Ended then
+                  Restart_At (0);
+                  Change (Playing);
+               end if;
+            when Seek_Order =>
+               if Current in Playing | Paused | Ended then
+                  Restart_At (Target);
+                  if Current = Ended then
+                     Change (Paused);
+                  else
+                     Link.Set_Position (Where);
+                  end if;
+               end if;
+            when None | Stop_Order =>
+               null;
+         end case;
+      end Obey;
+
+      Data  : Stream_Access;
+      Shown : Unbounded_String;
+   begin
+      select
+         accept Begin_Play (Data : Stream_Access; File : String; Name : String; Bounds : Limits.Limits) do
+            Runner.Data := Data;
+            Shown := To_Unbounded_String (Name);
+            if Data = null then
+               Readers.Open_File (Reader, File, Status, Bounds);
+            else
+               Readers.Open_Memory (Reader, Data.all, Status, Bounds);
+            end if;
+         end Begin_Play;
+      or
+         terminate;
+      end select;
+      Free (Data);
+      if Status = Ok then
+         declare
+            Info : constant Descriptions.Description := Readers.Description (Reader);
+         begin
+            Rate := Info.Sample_Rate;
+            if Rate = 0 or else Info.Channels = 0 then
+               Status := Unsupported_Feature;
+            else
+               Sound.Open (Rate, Info.Channels, To_String (Shown), Status);
+            end if;
+         end;
+      end if;
+      --  Playing before the caller hears that the stream opened, so it never sees Idle.
+      if Status = Ok then
+         Change (Playing);
+      end if;
+      accept Opened (Status : out Status_Code; Rate : out Natural) do
+         Status := Runner.Status;
+         Rate := Runner.Rate;
+      end Opened;
+      if Status /= Ok then
+         Link.Set (Idle, 0, Status);
+      else
+         loop
+            Link.Take (Request, Target);
+            exit when Request = Stop_Order;
+            Obey;
+            if Current = Playing then
+               Feed;
+            end if;
+            if Sound.Heard /= Last_Heard then
+               Last_Heard := Sound.Heard;
+               Still := 0;
+            elsif Still < Natural'Last then
+               Still := Still + 1;
+            end if;
+            --  All queued, and less than a twentieth of a second left, or hearing has stood still for five turns
+            --  (a host may count its own delay as not yet heard once nothing is left to play).
+            if Current = Playing and then All_Read
+              and then (Sound.Written - Sound.Heard <= Frame_Count (Rate / 20) or else Still >= 5)
+            then
+               --  The rest, and the device's own delay.
+               Sound.Drain (Status);
+               Change (Ended);
+            end if;
+            Link.Set_Position (Where);
+            delay 0.01;
+         end loop;
+      end if;
+      Sound.Close;
+      Readers.Close (Reader);
+   exception
+      when others =>  --  AQ: audited exception boundary. A player that fails says so and never ends the program.
+         Sound.Close;
+         Link.Set (Failed, 0, Io_Error);
+   end Runner;
+
+   procedure Free_Control is new Ada.Unchecked_Deallocation (Control, Control_Access);
+   procedure Free_Runner is new Ada.Unchecked_Deallocation (Runner, Runner_Access);
+
+   --  How long stopping waits for the playing task, before and after aborting it.
+   Most_Stop_Wait : constant Duration := 5.0;
+
+   procedure Stop (Item : in out Player) is
+   begin
+      if Item.Worker /= null then
+         Item.Link.Give (Stop_Order);
+         --  The task ends at its next step. One stuck in the host is aborted, so it never holds up the program.
+         for Step in 1 .. Natural (Most_Stop_Wait / 0.002) loop
+            exit when Item.Worker'Terminated;
+            delay 0.002;
+         end loop;
+         if not Item.Worker'Terminated then
+            abort Item.Worker.all;
+            for Step in 1 .. Natural (Most_Stop_Wait / 0.002) loop
+               exit when Item.Worker'Terminated;
+               delay 0.002;
+            end loop;
+         end if;
+         if Item.Worker'Terminated then
+            Free_Runner (Item.Worker);
+            Free_Control (Item.Link);
+         else
+            --  Never freed while the task may still use them.
+            Item.Worker := null;
+            Item.Link := null;
+         end if;
+      end if;
+      Free_Control (Item.Link);
+      Item.Rate := 0;
+   end Stop;
+
+   --  Starts the task on a stream and waits until it has opened the stream and the output.
+   procedure Start
+     (Item : in out Player; Data : Stream_Access; File, Name : String; Bounds : Limits.Limits;
+      Status : out Status_Code)
+   is
+   begin
+      Stop (Item);
+      Item.Link := new Control;
+      Item.Worker := new Runner (Item.Link);
+      Item.Worker.Begin_Play (Data, File, Name, Bounds);
+      Item.Worker.Opened (Status, Item.Rate);
+      if Status /= Ok then
+         Stop (Item);
+      end if;
+   end Start;
+
+   procedure Play_File
+     (Item       : in out Player;
+      Name       : String;
+      Status     : out Status_Code;
+      Name_Shown : String := "audiolib";
+      Bounds     : Limits.Limits := Limits.Default)
+   is
+   begin
+      Start (Item, null, Name, Name_Shown, Bounds, Status);
+   end Play_File;
+
+   procedure Play_Memory
+     (Item       : in out Player;
+      Data       : Byte_Array;
+      Status     : out Status_Code;
+      Name_Shown : String := "audiolib";
+      Bounds     : Limits.Limits := Limits.Default)
+   is
+   begin
+      Start (Item, new Byte_Array'(Data), "", Name_Shown, Bounds, Status);
+   end Play_Memory;
+
+   procedure Pause (Item : in out Player) is
+   begin
+      if Item.Link /= null then
+         Item.Link.Give (Pause_Order);
+      end if;
+   end Pause;
+
+   procedure Resume (Item : in out Player) is
+   begin
+      if Item.Link /= null then
+         Item.Link.Give (Resume_Order);
+      end if;
+   end Resume;
+
+   procedure Seek (Item : in out Player; Frame : Frame_Count) is
+   begin
+      if Item.Link /= null then
+         Item.Link.Give (Seek_Order, Frame);
+      end if;
+   end Seek;
+
+   function State (Item : Player) return Player_State is
+     (if Item.Link = null then Idle else Item.Link.Get_State);
+
+   function Position (Item : Player) return Frame_Count is
+     (if Item.Link = null then 0 else Item.Link.Get_Position);
+
+   function Sample_Rate (Item : Player) return Natural is (Item.Rate);
+
+   function Failure (Item : Player) return Status_Code is
+     (if Item.Link = null then Ok else Item.Link.Get_Failure);
+
+   overriding procedure Finalize (Item : in out Player) is
+   begin
+      Stop (Item);
+   end Finalize;
+
+end Audiolib.Playback;

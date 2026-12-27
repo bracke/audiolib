@@ -8,6 +8,7 @@ with Audiolib.Testing.Test_FLAC;
 with Audiolib.Testing.Test_Foundation;
 with Audiolib.Testing.Test_Ogg;
 with Audiolib.Testing.Test_Opus;
+with Audiolib.Testing.Test_Playback;
 with Audiolib.Testing.Test_Vorbis;
 with Audiolib.Testing.Test_WAV;
 
@@ -32,6 +33,7 @@ package body Audiolib.Testing.Suite is
       Add (Result, new Audiolib.Testing.Test_MPEG.Test);
       Add (Result, new Audiolib.Testing.Test_ALAC.Test);
       Add (Result, new Audiolib.Testing.Test_CAF.Test);
+      Add (Result, new Audiolib.Testing.Test_Playback.Test);
       return Result;
    end All_Tests;
 
