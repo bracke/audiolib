@@ -289,12 +289,11 @@ package body Audiolib.Testing.Test_WAV is
               DG.Wav_Unsupported_Format, "an unknown subformat GUID");
       Expect (Custom_WAV (Format_Chunk (16#FFFE#, 2, 8_000, 16) & [22, 0]), Malformed, DG.Wav_Bad_Format,
               "an extensible tag without its extension");
-      for Tag of Positive_Array'[2, 6, 7, 16#11#, 16#55#, 16#FF#, 16#F1AC#] loop
+      for Tag of Positive_Array'[2, 6, 7, 16#11#, 16#F1AC#] loop
          R.Open_Memory (Custom_WAV (Format_Chunk (Tag, 2, 8_000, 16)), S);
          Check_Status (S, Unsupported_Codec, "format tag" & Tag'Image);
          Check_Diagnostic (R.Diagnostics, DG.Wav_Unsupported_Format, "format tag" & Tag'Image);
-         Check (R.Description.Codec = (case Tag is when 16#55# => MPEG_Audio, when 16#FF# => AAC,
-                                       when 16#F1AC# => FLAC, when others => Other_Codec),
+         Check (R.Description.Codec = (if Tag = 16#F1AC# then FLAC else Other_Codec),
                 "the codec of tag" & Tag'Image);
       end loop;
       --  A data chunk longer than the file: opened, cut, with a warning.
@@ -585,7 +584,7 @@ package body Audiolib.Testing.Test_WAV is
                 "a WAVEFORMATEX that disagrees with the container wins with a warning");
          Audiolib.Decoders.From_Container ("A_MS/ACM", Format_Chunk (16#55#, 2, 44_100, 0, Align => 1), 0, 0, 0,
                                            Config, Diags, S);
-         Check (S = Unsupported_Codec and then Config.Codec = MPEG_Audio, "an MP3 WAVEFORMATEX");
+         Check (S = Ok and then Config.Codec = MPEG_Audio and then Config.Byte_Stream, "an MP3 WAVEFORMATEX");
          Audiolib.Decoders.From_Container ("A_PCM/INT/LIT", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
          Dec.Configure (Config, S, (Audiolib.Limits.Default with delta Max_Packet_Bytes => 8));
          Dec.Decode (F.PCM_Packet (2, 3, (others => <>)), B, S);

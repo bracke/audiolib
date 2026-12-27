@@ -121,4 +121,10 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `mpeg_missing_data` | none | A Layer III frame needs data of frames that were not given (after a cut, a reset or damage); it is silent. |
 | `mpeg_lost_sync` | none | Bytes between MPEG audio frames were skipped. |
 | `mpeg_truncated_frame` | none | The source ends inside an MPEG audio frame, which is ignored. |
+| `caf_bad_chunk` | `malformed` | The file does not start with `caff` and a `desc` chunk, or has no usable `data` chunk. |
+| `caf_chunk_overflow` | warning, `malformed` | A chunk claims more bytes than the file holds: the `data` chunk is cut there and a chunk behind it is dropped (warnings); any other is malformed. |
+| `caf_bad_format` | `malformed` | A `desc` chunk of fewer than 32 bytes, a sample rate below 1 or from 2^31 on, no channels, PCM packets that are not one frame of whole samples, more bits than a sample holds, or ALAC without a `kuki` chunk. |
+| `caf_unsupported_format` | `unsupported_codec`, `unsupported_feature` | A codec other than linear PCM and ALAC (codec); a file version other than 1, a source of unknown size, a sample rate that is not a whole number, a PCM sample size that is not decoded, ALAC packets of varying length (feature). |
+| `caf_bad_packet_table` | `malformed`, warning | A packet table that is missing, too short or holds impossible numbers (errors); packets beyond the audio data, more frames than the packets hold, or a packet with fewer frames than stated (warnings; that packet is `malformed`). |
+| `caf_partial_frame` | warning | The audio data ends inside a frame; the partial frame is not presented. |
 | `seek_out_of_range` | `invalid_argument` | The seek target is past the last frame. |

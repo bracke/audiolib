@@ -108,6 +108,12 @@ is
    --  @enum Mpeg_Missing_Data A Layer III frame needs data of frames that were not given; it is silent.
    --  @enum Mpeg_Lost_Sync Bytes between MPEG audio frames were skipped.
    --  @enum Mpeg_Truncated_Frame The source ends inside an MPEG audio frame, which is ignored.
+   --  @enum Caf_Bad_Chunk Not a Core Audio file, or a missing, short or misplaced chunk.
+   --  @enum Caf_Chunk_Overflow A chunk extends beyond the file; the audio data is cut there (warning).
+   --  @enum Caf_Bad_Format A Core Audio description that contradicts itself, or ALAC without its configuration.
+   --  @enum Caf_Unsupported_Format A Core Audio codec, version, rate or sample size that is not supported.
+   --  @enum Caf_Bad_Packet_Table A packet table that is missing, damaged or states more than the file holds.
+   --  @enum Caf_Partial_Frame The audio data ends inside a frame, which is ignored (warning).
    --  @enum Seek_Out_Of_Range A seek target beyond the end of the stream.
    type Diagnostic_Code is
      (No_Diagnostic,
@@ -150,6 +156,9 @@ is
       --  MPEG audio.
       Mpeg_Bad_Configuration, Mpeg_Unsupported, Mpeg_Bad_Frame, Mpeg_Missing_Data, Mpeg_Lost_Sync,
       Mpeg_Truncated_Frame,
+      --  Core Audio files.
+      Caf_Bad_Chunk, Caf_Chunk_Overflow, Caf_Bad_Format, Caf_Unsupported_Format, Caf_Bad_Packet_Table,
+      Caf_Partial_Frame,
       --  Seeking.
       Seek_Out_Of_Range);
 

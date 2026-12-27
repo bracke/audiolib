@@ -6,6 +6,7 @@ with Audiolib.Internal.Codecs.ALAC;
 with Audiolib.Internal.Codecs.FLAC;
 with Audiolib.Internal.Codecs.MPEG_Audio;
 with Audiolib.Internal.Codecs.Opus;
+with Audiolib.Internal.Codecs.Streams;
 with Audiolib.Internal.Codecs.Vorbis;
 with Audiolib.Internal.Codecs.PCM;
 with Audiolib.Internal.AAC;
@@ -359,6 +360,17 @@ package body Audiolib.Decoders is
             Result.Sample_Rate := Format.Sample_Rate;
             Result.Channels := Format.Channels;
             Result.Layout := Format.Layout;
+            Result.Byte_Stream := Format.Framed;
+            Result.Setup_Given := Format.Setup_Last - Format.Setup_First >= 1;
+            if Format.Codec = AAC then
+               Result.Setup := Byte_Holders.To_Holder
+                 (if Result.Setup_Given
+                  then Private_Data (Format.Setup_First .. Format.Setup_Last)
+                  elsif Format.Channels in 1 .. 6 | 8 and then Format.Sample_Rate in 1 .. 2 ** 24 - 1
+                  then Internal.Codecs.AAC.Plain_Setup
+                    (Format.Sample_Rate, (if Format.Channels = 8 then 7 else Format.Channels))
+                  else Byte_Array'(1 .. 0 => 0));
+            end if;
          end;
       else
          Result.Codec := Recognised (Identifier);
@@ -393,32 +405,37 @@ package body Audiolib.Decoders is
          Status := Invalid_Argument;
          return;
       end if;
-      case Config.Codec is
-         when PCM =>
-            Item.Impl := new Internal.Codecs.PCM.PCM_Decoder;
-         when FLAC =>
-            Item.Impl := new Internal.Codecs.FLAC.FLAC_Decoder;
-         when Vorbis =>
-            Item.Impl := new Internal.Codecs.Vorbis.Vorbis_Decoder;
-         when Opus =>
-            Item.Impl := new Internal.Codecs.Opus.Opus_Decoder;
-         when AAC =>
-            Item.Impl := new Internal.Codecs.AAC.AAC_Decoder;
-         when AC3 | EAC3 =>
-            Item.Impl := new Internal.Codecs.AC3.AC3_Decoder;
-         when ALAC =>
-            Item.Impl := new Internal.Codecs.ALAC.ALAC_Decoder;
-         when MPEG_Audio =>
-            Item.Impl := new Internal.Codecs.MPEG_Audio.MPEG_Decoder;
-         when others =>
-            D.Add (Item.Diags, D.Generic_Unsupported, D.Error, Codec_Image (Config.Codec) & " is not supported");
-            Item.Info.Codec := Config.Codec;
-            Status := Unsupported_Codec;
-            return;
-      end case;
+      if Config.Byte_Stream then
+         Item.Impl := new Internal.Codecs.Streams.Stream_Decoder;
+      else
+         case Config.Codec is
+            when PCM =>
+               Item.Impl := new Internal.Codecs.PCM.PCM_Decoder;
+            when FLAC =>
+               Item.Impl := new Internal.Codecs.FLAC.FLAC_Decoder;
+            when Vorbis =>
+               Item.Impl := new Internal.Codecs.Vorbis.Vorbis_Decoder;
+            when Opus =>
+               Item.Impl := new Internal.Codecs.Opus.Opus_Decoder;
+            when AAC =>
+               Item.Impl := new Internal.Codecs.AAC.AAC_Decoder;
+            when AC3 | EAC3 =>
+               Item.Impl := new Internal.Codecs.AC3.AC3_Decoder;
+            when ALAC =>
+               Item.Impl := new Internal.Codecs.ALAC.ALAC_Decoder;
+            when MPEG_Audio =>
+               Item.Impl := new Internal.Codecs.MPEG_Audio.MPEG_Decoder;
+            when others =>
+               D.Add (Item.Diags, D.Generic_Unsupported, D.Error, Codec_Image (Config.Codec) & " is not supported");
+               Item.Info.Codec := Config.Codec;
+               Status := Unsupported_Codec;
+               return;
+         end case;
+      end if;
       Item.Impl.Configure
         ((Setup_Length => Setup_Bytes'Length, Codec => Config.Codec, Sample_Rate => Config.Sample_Rate,
-          Channels => Config.Channels, Layout => Config.Layout, Data => Setup_Bytes),
+          Channels => Config.Channels, Layout => Config.Layout,
+          Setup_Given => Config.Setup_Given, Data => Setup_Bytes),
          Bounds, Item.Info, Item.Diags, Status);
       if Status /= Ok then
          Free (Item.Impl);
@@ -453,6 +470,10 @@ package body Audiolib.Decoders is
    end Reset;
 
    function Diagnostics (Item : Decoder) return Audiolib.Diagnostics.Diagnostic_List is (Item.Diags);
+
+   function Last_Placement (Item : Decoder) return Placement is
+     (if Item.Impl = null then (others => <>)
+      else (First_Byte => Item.Impl.Place.First_Byte, Unsettled => Item.Impl.Place.Unsettled));
 
    overriding procedure Finalize (Item : in out Decoder) is
    begin

@@ -40,10 +40,6 @@ package body Audiolib.Internal.Containers.ADTS is
       Available := Natural'Min (Count, Item.Cached - Natural (Index));
    end Ensure;
 
-   function Same_Stream (Left, Right : A.ADTS_Header) return Boolean is
-     (Left.Profile = Right.Profile and then Left.Rate_Index = Right.Rate_Index
-      and then Left.Channel_Configuration = Right.Channel_Configuration);
-
    --  Find the next frame of the stream from Offset on, which must be there or, after damage, anywhere behind it.
    --  Status is Ok, End_Of_Stream, or the source's failure. Skipped counts the bytes passed over. A frame found
    --  after skipping must be followed by another one or end the source.
@@ -72,7 +68,7 @@ package body Audiolib.Internal.Containers.ADTS is
             return;
          end if;
          A.Parse_ADTS (Item.Cache, Index, Header, Valid);
-         if Valid and then Same_Stream (Header, Item.First) then
+         if Valid and then A.Same_Stream (Header, Item.First) then
             exit when Skipped = 0;
             Ensure (Item, Offset + Byte_Count (Header.Frame_Bytes), A.ADTS_Header_Bytes, Index, Available, Status);
             if Status /= Ok then
@@ -80,7 +76,7 @@ package body Audiolib.Internal.Containers.ADTS is
             end if;
             if Available = A.ADTS_Header_Bytes then
                A.Parse_ADTS (Item.Cache, Index, Follower, Valid);
-               exit when Valid and then Same_Stream (Follower, Item.First);
+               exit when Valid and then A.Same_Stream (Follower, Item.First);
             else
                exit when Available = 0;
             end if;

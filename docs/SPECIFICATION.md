@@ -264,6 +264,24 @@ stays normative; this file records how its open points were read.
 - **Undefined in the source**: prediction with 0 fractional bits is not rounded.
 - **Packets** are independent, so a decoder has no state to reset.
 
+## Core Audio files (M11, structures as in Apple's ALAC source)
+
+- **Chunks** may come in any order behind `desc`; the first of each kind counts, unknown ones are skipped. A `data` size
+  of -1 runs to the end of the file. The source must know its size.
+- **Length**: the packet table's valid frames behind its priming frames. FFmpeg counts a short last ALAC packet as a full
+  one, so that packet is decoded once at opening and its own length limits the total.
+- **Channel layouts**: a channel mask, and 5.1 in WAVE order. Another layout tag above stereo leaves the positions of PCM
+  unassigned; ALAC has its own order.
+- **A damaged packet** costs its own frames; the position moves behind it.
+
+## Pieces of a stream (AVI and WAVE, M10)
+
+- **Frames** are found by their headers. A frame is decoded in the piece it ends in, and `Last_Placement` tells where in
+  that piece the first one starts (negative when it started earlier).
+- **After a reset** the samples that lack the frames before them are returned and counted as `Unsettled`.
+- **AAC** in a WAVEFORMATEX with an AudioSpecificConfig behind it may be raw blocks, one in each piece; without one the
+  frames are ADTS.
+
 ## MPEG audio (M10, read from minimp3)
 
 - **Samples** are floating point with full scale 1.0 and are not clipped: loud streams go beyond it.

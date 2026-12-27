@@ -1,10 +1,13 @@
+with Ada.Unchecked_Deallocation;
+with Audiolib.Internal.Containers.AC3;
+with Audiolib.Internal.Containers.ADTS;
+with Audiolib.Internal.Containers.MPEG_Audio;
 with Audiolib.Internal.PCM;
 with Audiolib.Internal.Reads;
 with Audiolib.Internal.Text;
 
 package body Audiolib.Internal.Containers.WAV is
 
-   use type Byte_Offset;
    use type Byte_Array;
 
    use Interfaces;
@@ -24,11 +27,40 @@ package body Audiolib.Internal.Containers.WAV is
    GUID_Tail : constant Byte_Array (0 .. 11) :=
      [16#00#, 16#00#, 16#10#, 16#00#, 16#80#, 16#00#, 16#00#, 16#AA#, 16#00#, 16#38#, 16#9B#, 16#71#];
 
+   procedure Free is new Ada.Unchecked_Deallocation (Container_Reader'Class, Reader_Access);
+
+   overriding procedure Read_At
+     (Item   : in out Part_Source;
+      Offset : Byte_Count;
+      Into   : out Byte_Array;
+      Last   : out Byte_Offset;
+      Status : out Status_Code) is
+   begin
+      if Offset >= Item.Length or else Into'Length = 0 then
+         Into := [others => 0];
+         Last := Into'First - 1;
+         Status := Ok;
+      elsif Byte_Count (Into'Length) > Item.Length - Offset then
+         Into := [others => 0];
+         Item.Whole.Read_At
+           (Item.Start + Offset, Into (Into'First .. Into'First + Byte_Offset (Item.Length - Offset) - 1), Last,
+            Status);
+      else
+         Item.Whole.Read_At (Item.Start + Offset, Into, Last, Status);
+      end if;
+   end Read_At;
+
+   overriding procedure Finalize (Item : in out WAV_Reader) is
+   begin
+      Free (Item.Framed);
+   end Finalize;
+
    function Codec_Of_Tag (Tag : Natural) return Codec_Id is
      (case Tag is
          when 16#0001# | 16#0003# => Audiolib.PCM,
-         when 16#0050# | 16#0055# => MPEG_Audio,
-         when 16#00FF# | 16#1600# | 16#1610# | 16#4143# => AAC,
+         when 16#0050# | 16#0055# => Audiolib.MPEG_Audio,
+         when 16#00FF# | 16#1600# | 16#1610# | 16#4143# | 16#706D# => AAC,
+         when 16#2000# => Audiolib.AC3,
          when 16#674F# | 16#6750# | 16#6751# | 16#676F# | 16#6770# | 16#6771# => Vorbis,
          when 16#F1AC# => FLAC,
          when 16#704F# | 16#7050# => Opus,
@@ -96,7 +128,8 @@ package body Audiolib.Internal.Containers.WAV is
       Result.Channels := Channel_Count (Natural'Min (Channels, Max_Format_Channels));
       Result.Sample_Rate := (if Rate > Unsigned_32 (Natural'Last) then Natural'Last else Natural (Rate));
       Result.Block_Align := Align;
-      if Sub_Tag not in 16#0001# | 16#0003# then
+      Result.Framed := Result.Codec in Audiolib.MPEG_Audio | Audiolib.AC3 | AAC;
+      if Sub_Tag not in 16#0001# | 16#0003# and then not Result.Framed then
          Fail (D.Wav_Unsupported_Format, Unsupported_Codec,
                "format tag" & Sub_Tag'Image & " (" & Codec_Image (Result.Codec) & ")");
          return;
@@ -114,7 +147,16 @@ package body Audiolib.Internal.Containers.WAV is
          Fail (D.Generic_Limit, Over_Limit, "the sample rate exceeds Max_Sample_Rate");
          return;
       end if;
-      if Sub_Tag = 16#0003# then
+      if Result.Framed then
+         if Result.Codec = AAC and then Tag /= 16#FFFE# and then Data'Length > 18 then
+            --  HEAACWAVEINFO has 12 bytes of its own before the configuration.
+            Result.Setup_First := Data'First + 18 + (if Tag = 16#1610# then 12 else 0);
+            Result.Setup_Last :=
+              Byte_Offset'Min (Data'Last, Data'First + 17 + Byte_Offset (U16_LE (Data, 16)));
+         end if;
+         Status := Ok;
+         return;
+      elsif Sub_Tag = 16#0003# then
          if Bits not in 32 | 64 then
             Fail (D.Wav_Unsupported_Format, Unsupported_Feature, Bits'Image & "-bit float samples");
             return;
@@ -380,6 +422,25 @@ package body Audiolib.Internal.Containers.WAV is
          Status := Format_Status;
          return;
       end if;
+      if Item.Format.Framed then
+         Item.Data_Part.Whole := Source;
+         Item.Data_Part.Start := Item.Data_Start;
+         Item.Data_Part.Length := Data_Size;
+         Free (Item.Framed);
+         case Item.Format.Codec is
+            when Audiolib.MPEG_Audio => Item.Framed := new Containers.MPEG_Audio.MPEG_Reader;
+            when Audiolib.AC3        => Item.Framed := new Containers.AC3.AC3_Reader;
+            when others              => Item.Framed := new Containers.ADTS.ADTS_Reader;
+         end case;
+         declare
+            Tags : constant Descriptions.Description := Info;
+         begin
+            Item.Framed.Open (Item.Data_Part'Unchecked_Access, 0, Bounds, Info, Diags, Status);
+            Info.Container := Audiolib.WAV;
+            Info.Tags := Tags.Tags;
+         end;
+         return;
+      end if;
       Item.Frame_Bytes := Item.Format.Block_Align;
       if Item.Frame_Bytes > Bounds.Max_Packet_Bytes then
          D.Add (Diags, D.Generic_Limit, D.Error, "one frame exceeds Max_Packet_Bytes");
@@ -419,6 +480,10 @@ package body Audiolib.Internal.Containers.WAV is
       Count : constant Natural :=
         Natural (Frame_Count'Min (Frame_Count (Natural'Min (Max_Frames, Item.Max_Block)), Item.Total - Item.Next));
    begin
+      if Item.Framed /= null then
+         Item.Framed.Read (Into, Max_Frames, Diags, Status);
+         return;
+      end if;
       Into.Prepare (Item.Format.Channels, Count, Kind, Item.Format.Layout.Valid_Bits, Status);
       if Status /= Ok then
          return;
@@ -460,7 +525,10 @@ package body Audiolib.Internal.Containers.WAV is
       Diags  : in out Diagnostics.Diagnostic_List;
       Status : out Status_Code) is
    begin
-      if Frame > Item.Total then
+      if Item.Framed /= null then
+         Item.Framed.Seek (Frame, Diags, Status);
+         return;
+      elsif Frame > Item.Total then
          D.Add (Diags, D.Seek_Out_Of_Range, D.Error, "the target is beyond the end",
                 Frame => Long_Long_Integer (Frame));
          Status := Invalid_Argument;
@@ -470,6 +538,7 @@ package body Audiolib.Internal.Containers.WAV is
       Status := Ok;
    end Seek;
 
-   overriding function Position (Item : WAV_Reader) return Frame_Count is (Item.Next);
+   overriding function Position (Item : WAV_Reader) return Frame_Count is
+     (if Item.Framed /= null then Item.Framed.Position else Item.Next);
 
 end Audiolib.Internal.Containers.WAV;

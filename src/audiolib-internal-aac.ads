@@ -94,6 +94,10 @@ package Audiolib.Internal.AAC is
    procedure Parse_ADTS
      (Data : Byte_Array; From : Byte_Offset; Header : out ADTS_Header; Valid : out Boolean);
 
+   function Same_Stream (Left, Right : ADTS_Header) return Boolean is
+     (Left.Profile = Right.Profile and then Left.Rate_Index = Right.Rate_Index
+      and then Left.Channel_Configuration = Right.Channel_Configuration);
+
    --  The configuration an ADTS header states.
    procedure Configuration_Of (Header : ADTS_Header; Config : out Configuration; Result : out Problem);
 

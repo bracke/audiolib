@@ -1,5 +1,7 @@
 package body Audiolib.Internal.Codecs.AAC is
 
+   use type Byte_Offset;
+
    package D renames Audiolib.Diagnostics;
    package A renames Audiolib.Internal.AAC;
    use type A.Problem;
@@ -112,6 +114,7 @@ package body Audiolib.Internal.Codecs.AAC is
          return;
       end if;
       Item.Channels := Parsed.Channels;
+      Item.Sample_Rate := Parsed.Sample_Rate;
       Item.Max_Packet := Bounds.Max_Packet_Bytes;
       Item.Told := Parsed.Band_Replication;
       if Parsed.Band_Replication then
@@ -170,6 +173,71 @@ package body Audiolib.Internal.Codecs.AAC is
       end loop;
       Into.Set_Frames (A.Frame_Length);
    end Decode;
+
+   procedure Decode_ADTS
+     (Item   : in out AAC_Decoder;
+      Frame  : Byte_Array;
+      Into   : in out Buffers.Buffer;
+      Diags  : in out Diagnostics.Diagnostic_List;
+      Status : out Status_Code)
+   is
+      Header  : A.ADTS_Header;
+      Valid   : Boolean;
+      Stream  : A.Configuration;
+      Problem : A.Problem;
+      From    : Byte_Offset;
+      Next    : Byte_Offset;
+      Plane   : Buffers.Float_Samples (0 .. A.Frame_Length - 1);
+   begin
+      Into.Clear;
+      A.Parse_ADTS (Frame, Frame'First, Header, Valid);
+      if not Valid or else Frame'Length /= Header.Frame_Bytes then
+         Report_Block (A.Truncated, D.Warning, Diags, Status);
+         return;
+      end if;
+      A.Configuration_Of (Header, Stream, Problem);
+      if Problem /= A.No_Problem then
+         Report_Configuration (Problem, Diags, Status);
+         return;
+      elsif Stream.Sample_Rate /= Item.Sample_Rate
+        or else (Stream.Layout_Known and then Stream.Channels /= Item.Channels)
+      then
+         D.Add (Diags, D.Aac_Unsupported, D.Error, "an ADTS frame has another rate or other channels than its stream");
+         Status := Unsupported_Feature;
+         return;
+      end if;
+      Into.Prepare (Item.Channels, Header.Blocks * A.Frame_Length, Descriptions.Float_Samples, 0, Status);
+      if Status /= Ok then
+         D.Add (Diags, D.Out_Of_Memory_Condition, D.Error, "the output buffer");
+         return;
+      end if;
+      From := Frame'First + Byte_Offset (Header.Header_Bytes);
+      for Block in 0 .. Header.Blocks - 1 loop
+         Problem := A.Truncated;
+         if From <= Frame'Last then
+            Item.Core.Decode_Block (Frame, From, Next, Problem);
+         end if;
+         if Problem /= A.No_Problem then
+            Into.Clear;
+            Report_Block (Problem, D.Warning, Diags, Status);
+            return;
+         end if;
+         --  In a protected frame of several blocks, a checksum follows each.
+         From := Next + (if Header.Protected_Frame and then Header.Blocks > 1 then 2 else 0);
+         for C in 1 .. Item.Channels loop
+            for K in Plane'Range loop
+               Plane (K) := Item.Core.Sample (C, K);
+            end loop;
+            Into.Put (C, Block * A.Frame_Length, Plane);
+         end loop;
+      end loop;
+      if Item.Core.Band_Replication_Seen and then not Item.Told then
+         Item.Told := True;
+         Report_Band_Replication (Diags);
+      end if;
+      Into.Set_Frames (Header.Blocks * A.Frame_Length);
+      Status := Ok;
+   end Decode_ADTS;
 
    overriding procedure Reset (Item : in out AAC_Decoder) is
    begin

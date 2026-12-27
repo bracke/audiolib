@@ -13,6 +13,7 @@
 | M8 Opus in ISO BMFF | complete |
 | M9 ALAC | complete |
 | M10 MPEG audio (MP3, MP2, MP1) | complete |
+| M11 Core Audio files with PCM and ALAC | complete |
 
 ## Known limits
 
@@ -25,11 +26,10 @@
 - AC-3 at halved sampling rates (Enhanced AC-3 `fscod2`, and the `bsid` 9 and 10 variants, which the
   specification does not describe) and Enhanced AC-3 with enhanced coupling are refused; no encoder or stream is
   known to the project that uses them.
-- MPEG audio: checksums are not checked. MP3 in WAVE files and Matroska `A_MS/ACM` is recognised and refused, because
-  blocks there need not hold whole frames. A stream whose version, layer or sampling rate changes is read only as far
+- MPEG audio: checksums are not checked. A stream whose version, layer or sampling rate changes is read only as far
   as its first kind of frame goes; the others are skipped. MPEG-2 multichannel extensions are ignored: the two
   compatible channels are decoded.
-- ALAC is decoded from packets only; Core Audio files (`.caf`) are not read.
+- Core Audio files (`.caf`) are read with linear PCM and ALAC; other codecs in them are refused.
 - Opus forward error correction is not
   used (LBRR data is skipped, as the reference decoder does when FEC is off).
 - After an Opus seek, SILK frames do not return exactly to the samples of a linear decode: a decoder reset

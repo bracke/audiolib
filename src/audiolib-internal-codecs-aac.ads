@@ -25,6 +25,15 @@ package Audiolib.Internal.Codecs.AAC is
 
    overriding procedure Reset (Item : in out AAC_Decoder);
 
+   --  Decode one whole ADTS frame, header and all: 1024 samples of each of its blocks. The header must agree with the
+   --  configuration.
+   procedure Decode_ADTS
+     (Item   : in out AAC_Decoder;
+      Frame  : Byte_Array;
+      Into   : in out Buffers.Buffer;
+      Diags  : in out Diagnostics.Diagnostic_List;
+      Status : out Status_Code);
+
    --  Configure Core for a parsed configuration, checked against Bounds, and describe its output.
    procedure Prepare
      (Core   : in out Internal.AAC.Decoder;
@@ -59,10 +68,11 @@ package Audiolib.Internal.Codecs.AAC is
 private
 
    type AAC_Decoder is new Packet_Decoder with record
-      Core       : Internal.AAC.Decoder;
-      Channels   : Natural := 0;
-      Max_Packet : Natural := 0;
-      Told       : Boolean := False;   --  Aac_Band_Replication was reported
+      Core        : Internal.AAC.Decoder;
+      Channels    : Natural := 0;
+      Sample_Rate : Natural := 0;
+      Max_Packet  : Natural := 0;
+      Told        : Boolean := False;   --  Aac_Band_Replication was reported
    end record;
 
 end Audiolib.Internal.Codecs.AAC;

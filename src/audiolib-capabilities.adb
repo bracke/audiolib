@@ -4,7 +4,7 @@ package body Audiolib.Capabilities is
 
    function Container_Support (Kind : Container_Kind) return Support_Level is
      (case Kind is
-         when WAV | FLAC_Stream | Ogg | ADTS | AC3_Stream | MP3_Stream => Verified,
+         when WAV | FLAC_Stream | Ogg | ADTS | AC3_Stream | MP3_Stream | CAF => Verified,
          when RF64 | AIFF                 => Unsupported,
          when Unknown_Container           => Unsupported);
 
@@ -14,13 +14,15 @@ package body Audiolib.Capabilities is
            (case Codec is
                when PCM            => Verified,
                when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
-               when Vorbis | Opus | AAC | AC3 | EAC3 | ALAC | MPEG_Audio =>
+               when AAC | AC3 | MPEG_Audio => Verified,
+               when Vorbis | Opus | EAC3 | ALAC =>
                  (if Kind = Unknown_Container then Verified else Unsupported),
                when others         => Unsupported),
          when FLAC_Stream => (if Codec = FLAC then Verified else Unsupported),
          when Ogg         => (if Codec in FLAC | Vorbis | Opus then Verified else Unsupported),
          when ADTS        => (if Codec = AAC then Verified else Unsupported),
          when AC3_Stream  => (if Codec in AC3 | EAC3 then Verified else Unsupported),
+         when CAF         => (if Codec in PCM | ALAC then Verified else Unsupported),
          when MP3_Stream  => (if Codec = MPEG_Audio then Verified else Unsupported),
          when others      => Unsupported);
 
@@ -31,6 +33,16 @@ package body Audiolib.Capabilities is
    function Verified_Profile (Kind : Container_Kind; Codec : Codec_Id) return String is
      (if Kind = WAV and then Codec = PCM then
          "PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit"
+      elsif Kind = CAF and then Codec = PCM then
+         "linear PCM of either byte order: signed 1 to 32-bit integers, float 32 and 64-bit"
+      elsif Kind = CAF and then Codec = ALAC then
+         "ALAC with its packet table: 16, 20, 24 and 32 bits, 1 to 8 channels, exact length and seeking"
+      elsif Kind = WAV and then Codec = MPEG_Audio then
+         "format tags 0x0050 and 0x0055: MPEG audio frames in the data chunk, exact seeking"
+      elsif Kind = WAV and then Codec = AC3 then
+         "format tag 0x2000: AC-3 frames in the data chunk, exact seeking"
+      elsif Kind = WAV and then Codec = AAC then
+         "format tags 0x00FF, 0x1600 and their like: AAC-LC in ADTS frames in the data chunk, exact seeking"
       elsif Kind = Unknown_Container and then Codec = PCM then
          "Matroska A_PCM and A_MS/ACM, ISO BMFF and QuickTime sowt, twos, raw, in24, in32, fl32, fl64, lpcm,"
          & " ipcm, fpcm, and WAVEFORMATEX"

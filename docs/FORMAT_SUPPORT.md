@@ -17,6 +17,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | adts | verified |
 | ac3 | verified |
 | mpeg-audio | verified |
+| caf | verified |
 | rf64 | unsupported |
 | aiff | unsupported |
 
@@ -34,6 +35,9 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | alac | verified | ISO BMFF and QuickTime alac and Matroska A_ALAC (a magic cookie): 16, 20, 24 and 32 bits, 1 to 8 channels, lossless |
 | packets | mpeg-audio | verified | Matroska A_MPEG/L1, A_MPEG/L2 and A_MPEG/L3 and QuickTime .mp3: whole MPEG audio frames |
 | wav | pcm | verified | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit |
+| wav | aac | verified | format tags 0x00FF, 0x1600 and their like: AAC-LC in ADTS frames in the data chunk, exact seeking |
+| wav | ac3 | verified | format tag 0x2000: AC-3 frames in the data chunk, exact seeking |
+| wav | mpeg-audio | verified | format tags 0x0050 and 0x0055: MPEG audio frames in the data chunk, exact seeking |
 | flac | flac | verified | RFC 9639 streamable and non-subset streams: 4 to 32 bits, 1 to 8 channels, fixed and variable blocks, CRC and MD5 checked, seek tables, Vorbis comments, streams without metadata |
 | ogg | flac | verified | the Ogg FLAC mapping 1.0: one FLAC frame per packet, CRC and MD5 checked, exact seeking |
 | ogg | vorbis | verified | Vorbis I in Ogg (RFC 3533): every floor, residue, mapping and codebook type, 1 to 8 channels, page CRC checked, granule trimming, multiplexed and chained streams, exact seeking |
@@ -42,6 +46,8 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | ac3 | ac3 | verified | AC-3 (bsid 0 to 8) frames: 32, 44.1 and 48 kHz, 1 to 5.1 channels, every coding tool, the dynamic range words applied, frame checksums checked, exact seeking |
 | ac3 | eac3 | verified | Enhanced AC-3 (bsid 11 to 16) frames: 32, 44.1 and 48 kHz, up to 16 channels from independent substream 0 and two dependent substreams, the adaptive hybrid transform and spectral extension, without enhanced coupling; exact seeking |
 | mpeg-audio | mpeg-audio | verified | MPEG-1 and MPEG-2 Layers I, II (MP2) and III (MP3) and MPEG-2.5 Layer III: 8 to 48 kHz, 1 and 2 channels, constant, variable and free bit rates, ID3 and APE tags skipped, encoder delay removed, exact seeking; checksums are not checked |
+| caf | pcm | verified | linear PCM of either byte order: signed 1 to 32-bit integers, float 32 and 64-bit |
+| caf | alac | verified | ALAC with its packet table: 16, 20, 24 and 32 bits, 1 to 8 channels, exact length and seeking |
 
 ### Features
 
@@ -130,6 +136,11 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 - **AC-3 packets** (M7): `ac-3` with `dac3`, `ec-3` with `dec3`, `A_AC3` and `A_EAC3` with one of these, a first frame
   or nothing; one or more access units per packet.
 - **Opus in ISO BMFF** (M8): `Opus` with a `dOps` payload of version 0, decoded as `A_OPUS`.
+- **Compressed WAV** (M10): format tags 16#50# and 16#55# (MPEG audio), 16#2000# (AC-3) and 16#FF#, 16#1600# and their
+  like (AAC in ADTS frames): the data chunk is read as the raw stream it holds, with that stream's length and seeking.
+  WAVEFORMATEX packets of these codecs may cut frames anywhere, as AVI files do; raw AAC blocks come one per packet.
+- **Core Audio files** (M11): linear PCM of either byte order (signed 8 to 32-bit containers, float 32 and 64-bit) and
+  ALAC with its packet table; priming and remainder frames left out, `info` strings as tags, channel masks.
 - **ALAC packets** (M9): `alac` and `A_ALAC` with a magic cookie, alone or in the boxes of ISO BMFF and older files;
   16, 20, 24 and 32 bits, 1 to 8 channels, every option of the format. Exactly the encoded samples, for packets
   confirmed by FFmpeg and by Apple's decoder and for files written by FFmpeg.
@@ -144,7 +155,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 ## Not supported
 
 Encoding, resampling, device output, embedded pictures, HE-AAC and AAC above 48 kHz, AC-3 at halved sampling
-rates and Enhanced AC-3 with enhanced coupling, MP3 in WAVE files, and other codecs; Opus forward error correction (LBRR data is
+rates and Enhanced AC-3 with enhanced coupling, and other codecs; Opus forward error correction (LBRR data is
 skipped, as the reference does when FEC is off); FLAC streams whose properties change mid-stream; chained Ogg
 links whose codec, channels or rate change; Speex and Theora streams in Ogg (reported and ignored). See
 `docs/ROADMAP.md`.

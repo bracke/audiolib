@@ -26,6 +26,8 @@ package Audiolib.Decoders is
    --  (Private_Data is the 32-bit big-endian formatSpecificFlags of the version 2 sound description and Bits
    --  its constBitsPerChannel), ipcm and fpcm (Private_Data is the pcmC box payload).
    --  WAVEFORMATEX: Private_Data is a complete WAVEFORMATEX or WAVEFORMATEXTENSIBLE (an AVI "strf" chunk).
+   --  Its MPEG audio, AC-3 and AAC formats make a Byte_Stream: a packet may hold parts of frames, or many. What is
+   --  left over is kept for the next packet, and a damaged frame between good ones is silence (see Placement).
    --  FLAC: A_FLAC (Private_Data is the CodecPrivate: "fLaC" and the metadata blocks) and fLaC (Private_Data
    --  is the dfLa box payload: version 0, flags, the metadata blocks); every packet is one FLAC frame, and the
    --  rate, channels and bits come from STREAMINFO.
@@ -60,12 +62,17 @@ package Audiolib.Decoders is
    --  @field Channels The channel count.
    --  @field Layout The PCM sample layout (PCM only).
    --  @field Setup The codec configuration bytes (empty for PCM).
+   --  @field Byte_Stream Whether packets are pieces of a stream, cut without regard to its frames (AVI, WAVE).
+   --  @field Setup_Given Whether Setup came with the format of a Byte_Stream; AAC without ADTS headers is then one
+   --  raw block in each packet.
    type Configuration is record
       Codec       : Codec_Id := Unknown_Codec;
       Sample_Rate : Natural := 0;
       Channels    : Channel_Count := 0;
       Layout      : PCM_Layouts.Layout;
       Setup       : Byte_Holders.Holder;
+      Byte_Stream : Boolean := False;
+      Setup_Given : Boolean := False;
    end record;
 
    --  A configuration from a container's codec identifier and configuration bytes.
@@ -127,6 +134,20 @@ package Audiolib.Decoders is
    --  Forget the decoder's history, keeping its configuration.
    --  @param Item The decoder.
    procedure Reset (Item : in out Decoder);
+
+   --  Where the samples of a packet of a Byte_Stream lie.
+   --  @field First_Byte Where the first decoded frame starts, counted from the start of the packet: negative when it
+   --  started in an earlier one.
+   --  @field Unsettled How many samples at the front came without the frames before them, after Configure or Reset.
+   type Placement is record
+      First_Byte : Long_Long_Integer := 0;
+      Unsettled  : Natural := 0;
+   end record;
+
+   --  Where the samples of the last packet lie.
+   --  @param Item The decoder.
+   --  @return The placement; all zero unless the configuration is a Byte_Stream.
+   function Last_Placement (Item : Decoder) return Placement;
 
    --  The diagnostics of the last operation.
    --  @param Item The decoder.

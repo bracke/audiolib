@@ -13,6 +13,7 @@ package body Audiolib is
          when Ogg               => "ogg",
          when ADTS              => "adts",
          when AC3_Stream        => "ac3",
+         when CAF               => "caf",
          when RF64              => "rf64",
          when AIFF              => "aiff",
          when MP3_Stream        => "mpeg-audio");

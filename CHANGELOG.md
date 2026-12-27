@@ -41,3 +41,7 @@
   minimp3 (fetched by `fetch_vectors`); the offline oracle (`make_mpeg_oracle`, 7 committed cases); fuzzing.
   `Supported_Container` and `Supported_Codec` now end with `MP3_Stream` and `MPEG_Audio`, which moved before the
   unsupported values; the diagnostics `mpeg_*` are new enumeration values.
+- MP3, MP2, AC-3 and AAC (ADTS) in WAVE files, and their WAVEFORMATEX packets, which may cut frames anywhere:
+  `Decoders.Configuration.Byte_Stream` and `Setup_Given`, `Decoders.Last_Placement`.
+- M11: Core Audio files (`.caf`) with linear PCM and ALAC, exact seeking. `Audiolib.CAF` and the diagnostics `caf_*`
+  are new enumeration values; `Supported_Container` now ends with `CAF`.

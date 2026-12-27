@@ -14,7 +14,14 @@ package Audiolib.Internal.Codecs is
       Sample_Rate : Natural;
       Channels    : Channel_Count;
       Layout      : Audiolib.PCM_Layouts.Layout;
+      Setup_Given : Boolean := False;
       Data        : Byte_Array (1 .. Setup_Length);
+   end record;
+
+   --  Where the samples of the last packet lie in a byte stream (see Audiolib.Decoders.Placement).
+   type Output_Place is record
+      First_Byte : Long_Long_Integer := 0;
+      Unsettled  : Natural := 0;
    end record;
 
    --  A decoder of one codec.
@@ -42,5 +49,8 @@ package Audiolib.Internal.Codecs is
 
    --  Forget the history (after a seek or a gap).
    procedure Reset (Item : in out Packet_Decoder) is abstract;
+
+   --  Where the samples of the last packet lie. Only a stream of frames cut anywhere has more to say than nothing.
+   function Place (Item : Packet_Decoder) return Output_Place is (others => <>);
 
 end Audiolib.Internal.Codecs;

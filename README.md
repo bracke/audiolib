@@ -10,7 +10,8 @@ packet-level decoder interface, and neither crate depends on the other.
 `Audiolib.Capabilities`):
 
 - **WAV**: PCM, IEEE float and extensible; unsigned 8-bit, signed up to 32-bit, float 32 and 64-bit; up to 8
-  channels by default; LIST/INFO tags; exact seeking.
+  channels by default; LIST/INFO tags; exact seeking. MP3, MP2, AC-3 and AAC (ADTS) in WAV as well.
+- **Core Audio files** (`.caf`) with linear PCM and ALAC, exact seeking.
 - **PCM packets** from Matroska, ISO BMFF/QuickTime and WAVEFORMATEX codec identifiers.
 - **FLAC** (RFC 9639): every coding tool, 4 to 32 bits, 1 to 8 channels, CRC and MD5 checks, seek tables and
   exact seeking, Vorbis comments, streams without metadata; verified against the IETF CELLAR testbench.

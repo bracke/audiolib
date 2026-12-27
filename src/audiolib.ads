@@ -79,13 +79,14 @@ is
    --  @enum Ogg An Ogg bitstream.
    --  @enum ADTS AAC in ADTS frames (an .aac file).
    --  @enum AC3_Stream AC-3 or Enhanced AC-3 frames (an .ac3 or .eac3 file).
+   --  @enum CAF Core Audio files (.caf).
    --  @enum MP3_Stream MPEG audio frames (an .mp3, .mp2 or .mp1 file), or an ID3-tagged file of an unknown kind.
    --  @enum RF64 RF64 or BW64 (64-bit RIFF): recognised, not supported.
    --  @enum AIFF AIFF or AIFF-C: recognised, not supported.
-   type Container_Kind is (Unknown_Container, WAV, FLAC_Stream, Ogg, ADTS, AC3_Stream, MP3_Stream, RF64, AIFF);
+   type Container_Kind is (Unknown_Container, WAV, FLAC_Stream, Ogg, ADTS, AC3_Stream, MP3_Stream, CAF, RF64, AIFF);
 
    --  The containers audiolib reads.
-   subtype Supported_Container is Container_Kind range WAV .. MP3_Stream;
+   subtype Supported_Container is Container_Kind range WAV .. CAF;
 
    --  The codecs audiolib recognises.
    --  @enum Unknown_Codec Not recognised.

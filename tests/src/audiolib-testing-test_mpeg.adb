@@ -40,6 +40,9 @@ package body Audiolib.Testing.Test_MPEG is
    --  FFmpeg's decoder works in single precision.
    Oracle_Tolerance : constant Long_Float := 2.0 ** (-14);
 
+   type Text_Access is access constant String;
+   type Byte_Array_Sizes is array (Positive range <>) of Byte_Offset;
+
    package Float_Vectors is new Ada.Containers.Vectors (Natural, Long_Float);
    type Channel_Floats is array (1 .. 8) of Float_Vectors.Vector;
 
@@ -249,7 +252,7 @@ package body Audiolib.Testing.Test_MPEG is
       Check (Audiolib.Capabilities.Container_Support (MP3_Stream) = Audiolib.Capabilities.Verified
              and then (for all Kind in Unknown_Container .. MP3_Stream =>
                          Audiolib.Capabilities.Binding_Support (Kind, MPEG_Audio)
-                         = (if Kind in Unknown_Container | MP3_Stream then Audiolib.Capabilities.Verified
+                         = (if Kind in Unknown_Container | WAV | MP3_Stream then Audiolib.Capabilities.Verified
                             else Audiolib.Capabilities.Unsupported)), "the capability table");
    end Configurations;
 
@@ -464,7 +467,7 @@ package body Audiolib.Testing.Test_MPEG is
          Decode (Plain, Want, S, Diags);
          Check (S = End_Of_Stream and then Diags.Count = 0, "a stream without the frame of its encoder");
          Decode (Plain (Ends (Lost) + 9 .. Plain'Last), Got, S, Diags);
-         Check_Status (S, End_Of_Stream, "a stream from the middle of a frame");
+         Check_Status (S, End_Of_Stream, "a stream from inside of a frame");
          Check (Count (Got (1)) = Count (Want (1)) - (Lost + 1) * Frame, "it lacks the frames before");
          Check ((for all C in 1 .. 2 =>
                    (for all N in 12 * Frame .. Count (Got (1)) - 1 => Got (C) (N) = Want (C) (N + (Lost + 1) * Frame))),
@@ -882,6 +885,185 @@ package body Audiolib.Testing.Test_MPEG is
              Decoded'Image & " mutated packets decoded and" & Refused'Image & " refused");
    end Mutations;
 
+   --  M10-05: the data of AVI and WAVE files, cut anywhere.
+
+   function Little (Value : Natural; Bytes : Positive) return Byte_Array is
+      Result : Byte_Array (1 .. Byte_Offset (Bytes));
+      Left   : Natural := Value;
+   begin
+      for B of Result loop
+         B := Byte (Left mod 256);
+         Left := Left / 256;
+      end loop;
+      return Result;
+   end Little;
+
+   --  A WAVEFORMATEX with the extension Extra.
+   function Wave_Format (Tag, Channels, Rate : Natural; Extra : Byte_Array := No_Bytes) return Byte_Array is
+     (Little (Tag, 2) & Little (Channels, 2) & Little (Rate, 4) & Little (16_000, 4) & Little (1, 2) & Little (0, 2)
+      & Little (Extra'Length, 2) & Extra);
+
+   function Text (Item : String) return Byte_Array is
+     ([for C of Item => Byte (Character'Pos (C))]);
+
+   --  A WAVE file with a chunk before and one behind the data.
+   function Wave_File (Format, Data : Byte_Array) return Byte_Array is
+      Pad    : constant Byte_Array (1 .. Data'Length mod 2) := [others => 0];
+      Inside : constant Byte_Array :=
+        Text ("WAVEfmt ") & Little (Format'Length, 4) & Format & Text ("fact") & Little (4, 4) & Little (0, 4)
+        & Text ("data") & Little (Data'Length, 4) & Data & Pad
+        & Text ("LIST") & Little (16, 4) & Text ("INFOINAM") & Little (4, 4) & Text ("song");
+   begin
+      return Text ("RIFF") & Little (Inside'Length, 4) & Inside;
+   end Wave_File;
+
+   type Stream_Case is record
+      Name     : Text_Access;
+      Tag      : Positive;
+      Channels : Positive;
+      Rate     : Positive;
+   end record;
+
+   --  AC-3 and AAC streams have no header frame to leave out.
+   function Data_Of (Item : Stream_Case) return Byte_Array is
+     (if Item.Tag = 16#55# then Plain_Of (Item.Name.all)
+      elsif Item.Tag = 16#50# then Stream_Of (Item.Name.all)
+      else Load (Oracle_Directory & "/" & Item.Name.all & (if Item.Tag = 16#2000# then ".ac3" else ".aac")));
+
+   Stream_Cases : constant array (Positive range <>) of Stream_Case :=
+     [(new String'("mp3_stereo_44100"), 16#55#, 2, 44_100), (new String'("mp3_stereo_vbr_48000"), 16#55#, 2, 48_000),
+      (new String'("mp3_mono_22050"), 16#55#, 1, 22_050), (new String'("mp2_stereo_48000"), 16#50#, 2, 48_000),
+      (new String'("ac3_51_48000"), 16#2000#, 6, 48_000), (new String'("ac3_stereo_44100"), 16#2000#, 2, 44_100),
+      (new String'("aac_stereo_44100"), 16#FF#, 2, 44_100), (new String'("aac_51_48000"), 16#1600#, 6, 48_000)];
+
+   procedure Cut_Streams (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      Dec   : Audiolib.Decoders.Decoder;
+      B     : Audiolib.Buffers.Buffer;
+      S     : Status_Code;
+      Diags : DG.Diagnostic_List;
+
+      procedure Set_Up (Format : Byte_Array; What : String) is
+         Config : Audiolib.Decoders.Configuration;
+      begin
+         Audiolib.Decoders.From_Container ("A_MS/ACM", Format, 0, 0, 0, Config, Diags, S);
+         Check (S = Ok and then Config.Byte_Stream, What & ": " & S'Image);
+         Dec.Configure (Config, S);
+         Check_Status (S, Ok, What & ": configure");
+      end Set_Up;
+   begin
+      for Item of Stream_Cases loop
+         declare
+            Data : constant Byte_Array := Data_Of (Item);
+            Want : Channel_Floats;
+         begin
+            Decode (Data, Want, S, Diags);
+            for Piece of Byte_Array_Sizes'[1, 100, 417, 1_000, 5_000, 1_000_000] loop
+               declare
+                  What : constant String := Item.Name.all & " in pieces of" & Piece'Image;
+                  Got  : Channel_Floats;
+                  From : Byte_Offset := Data'First;
+                  Last : Byte_Offset;
+               begin
+                  Set_Up (Wave_Format (Item.Tag, Item.Channels, Item.Rate), What);
+                  while From <= Data'Last loop
+                     Last := Byte_Offset'Min (Data'Last, From + Piece - 1);
+                     Dec.Decode (Data (From .. Last), B, S);
+                     Check (S = Ok and then Dec.Diagnostics.Count = 0, What & " at" & From'Image & ": " & S'Image);
+                     if B.Frames > 0 then
+                        declare
+                           Start : constant Byte_Offset := From + Byte_Offset (Dec.Last_Placement.First_Byte);
+                        begin
+                           Check (Data (Start) = Data (Data'First) and then Data (Start + 1) = Data (Data'First + 1),
+                                  What & ": the first frame of a piece starts where it says");
+                        end;
+                     end if;
+                     Append (B, Got);
+                     From := Last + 1;
+                  end loop;
+                  Check (Same (Got, Want, Item.Channels), What & " decodes as the stream");
+               end;
+            end loop;
+
+            --  From the middle of a frame on, the settled samples are those of the stream.
+            declare
+               Got    : Channel_Floats;
+               From   : Byte_Offset := Data'First + Data'Length / 4 - 7;
+               Last   : Byte_Offset;
+               Behind : Natural;
+            begin
+               Dec.Reset;
+               while From <= Data'Last loop
+                  Last := Byte_Offset'Min (Data'Last, From + 299);
+                  Dec.Decode (Data (From .. Last), B, S);
+                  Check_Status (S, Ok, Item.Name.all & " from inside");
+                  for N in Dec.Last_Placement.Unsettled .. B.Frames - 1 loop
+                     Got (1).Append (B.Float_Sample (1, N));
+                  end loop;
+                  From := Last + 1;
+               end loop;
+               Behind := Count (Want (1)) - Count (Got (1));
+               --  Three quarters of the stream, less the frame it starts in and the one that settles.
+               Check (Count (Got (1)) >= Count (Want (1)) / 4 * 3 - 3 * 1_536,
+                      Item.Name.all & " from inside: enough samples:" & Count (Got (1))'Image & " of"
+                      & Count (Want (1))'Image);
+               Check (Count (Got (1)) > 0, Item.Name.all & " from inside: some samples");
+               Check ((for all N in 0 .. Count (Got (1)) - 1 =>
+                         abs (Got (1) (N) - Want (1) (Behind + N)) <= (if Item.Tag = 16#2000# then 1.0E-2 else 0.0)),
+                      Item.Name.all & " from inside: the samples of the stream");
+            end;
+
+            --  The same data in a WAVE file.
+            declare
+               Got : Channel_Floats;
+            begin
+               Decode (Wave_File (Wave_Format (Item.Tag, Item.Channels, Item.Rate), Data), Got, S, Diags);
+               Check (Same (Got, Want, Item.Channels), Item.Name.all & " in a WAVE file: " & S'Image);
+            end;
+         end;
+      end loop;
+
+      --  A damaged header costs its frame.
+      declare
+         Data  : Byte_Array := Plain_Of ("mp2_stereo_48000");
+         Size  : constant Byte_Offset := Frame_Size (Data, Data'First);
+      begin
+         Set_Up (Wave_Format (16#50#, 2, 48_000), "MP2");
+         Data (Data'First + 2 * Size) := 0;
+         Dec.Decode (Data (Data'First .. Data'First + 6 * Size - 1), B, S);
+         Check (S = Ok and then B.Frames = 5 * Frame and then Dec.Diagnostics.Count > 0, "a lost header: " & S'Image
+                & B.Frames'Image);
+         Dec.Reset;
+         Dec.Decode ([1 .. 3_000 => 16#55#], B, S);
+         Check (S = Ok and then B.Frames = 0, "maybe the inside of a frame: " & S'Image);
+         Dec.Decode ([1 .. 20_000 => 16#55#], B, S);
+         Check (S = Malformed and then B.Frames = 0, "no frame at all: " & S'Image);
+         Dec.Decode (No_Bytes, B, S);
+         Check (S = Ok and then B.Frames = 0, "an empty piece");
+      end;
+
+      --  Raw AAC blocks, one in each piece, with their configuration in the format.
+      declare
+         Data   : constant Byte_Array := Load (Oracle_Directory & "/aac_stereo_44100.aac");
+         Want   : Channel_Floats;
+         Got    : Channel_Floats;
+         From   : Byte_Offset := Data'First;
+         Length : Byte_Offset;
+      begin
+         Decode (Data, Want, S, Diags);
+         Set_Up (Wave_Format (16#FF#, 2, 44_100, [16#12#, 16#10#]), "raw AAC");
+         while From + 6 <= Data'Last loop
+            Length := Byte_Offset (Data (From + 3) mod 4) * 2_048 + Byte_Offset (Data (From + 4)) * 8
+              + Byte_Offset (Data (From + 5) / 32);
+            Dec.Decode (Data (From + (if Data (From + 1) mod 2 = 1 then 7 else 9) .. From + Length - 1), B, S);
+            Check_Status (S, Ok, "raw AAC");
+            Append (B, Got);
+            From := From + Length;
+         end loop;
+         Check (Same (Got, Want, 2), "raw AAC blocks decode as the stream");
+      end;
+   end Cut_Streams;
+
    overriding procedure Register_Tests (T : in out Test) is
       use AUnit.Test_Cases.Registration;
    begin
@@ -892,6 +1074,7 @@ package body Audiolib.Testing.Test_MPEG is
       Register_Routine (T, Encoder_Delay'Access, "M10-04 the encoder's delay is left out");
       Register_Routine (T, Seeks'Access, "M10-04 seeks give the samples of the linear decode");
       Register_Routine (T, Packets'Access, "M10-05 packets, resets and changing channels");
+      Register_Routine (T, Cut_Streams'Access, "M10-05 streams cut anywhere, as in AVI, and WAVE files");
       Register_Routine (T, Damage'Access, "M10-06 damaged and incomplete frames");
       Register_Routine (T, Bounds_And_Sources'Access, "M10-06 limits and failing sources");
       Register_Routine (T, Mutations'Access, "M10-06 mutated streams and packets never raise");

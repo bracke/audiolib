@@ -4,6 +4,8 @@ with Audiolib.PCM_Layouts;
 --  RIFF WAVE files.
 package Audiolib.Internal.Containers.WAV is
 
+   use type Byte_Offset;
+
    --  A WAVE reader.
    type WAV_Reader is new Container_Reader with private;
 
@@ -41,10 +43,15 @@ package Audiolib.Internal.Containers.WAV is
       Layout      : Audiolib.PCM_Layouts.Layout;
       Mask_Known  : Boolean := False;
       Mask        : Interfaces.Unsigned_32 := 0;
+      --  The data is a stream of MPEG audio, AC-3 or AAC frames, cut without regard to them; Layout is not set. Bytes
+      --  Setup_First .. Setup_Last of the format are the AudioSpecificConfig of AAC.
+      Framed      : Boolean := False;
+      Setup_First : Byte_Offset := 0;
+      Setup_Last  : Byte_Offset := -1;
    end record;
 
-   --  Parse a WAVEFORMATEX (PCM, IEEE float or extensible) and check it against Bounds. Status is Ok,
-   --  Unsupported_Codec (another format tag or subformat), Malformed or Over_Limit.
+   --  Parse a WAVEFORMATEX (PCM, IEEE float, MPEG audio, AC-3, AAC, or extensible) and check it against Bounds.
+   --  Status is Ok, Unsupported_Codec (another format tag or subformat), Malformed or Over_Limit.
    procedure Parse_Format
      (Data   : Byte_Array;
       Bounds : Limits.Limits;
@@ -55,6 +62,24 @@ package Audiolib.Internal.Containers.WAV is
 
 private
 
+   --  The bytes Start .. Start + Length - 1 of another source.
+   type Part_Source is limited new Sources.Source with record
+      Whole  : Sources.Source_Access;
+      Start  : Byte_Count := 0;
+      Length : Byte_Count := 0;
+   end record;
+
+   overriding function Size_Known (Item : Part_Source) return Boolean is (True);
+
+   overriding function Size (Item : Part_Source) return Byte_Count is (Item.Length);
+
+   overriding procedure Read_At
+     (Item   : in out Part_Source;
+      Offset : Byte_Count;
+      Into   : out Byte_Array;
+      Last   : out Byte_Offset;
+      Status : out Status_Code);
+
    type WAV_Reader is new Container_Reader with record
       Source      : Sources.Source_Access;
       Format      : Format_Info;
@@ -63,6 +88,11 @@ private
       Next        : Frame_Count := 0;
       Frame_Bytes : Positive := 1;
       Max_Block   : Positive := 1;
+      --  A stream of frames is read by the reader of such streams, from the data chunk alone.
+      Data_Part   : aliased Part_Source;
+      Framed      : Reader_Access;
    end record;
+
+   overriding procedure Finalize (Item : in out WAV_Reader);
 
 end Audiolib.Internal.Containers.WAV;

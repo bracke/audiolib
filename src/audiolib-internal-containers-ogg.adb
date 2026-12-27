@@ -515,7 +515,7 @@ package body Audiolib.Internal.Containers.Ogg is
       end if;
       Item.Decoder.Configure
         ((Setup_Length => Bytes'Length, Codec => L.Codec, Sample_Rate => 0, Channels => 0, Layout => <>,
-          Data => Bytes),
+          Setup_Given => False, Data => Bytes),
          Item.Bounds, Info, Diags, Status);
    exception
       when Storage_Error =>

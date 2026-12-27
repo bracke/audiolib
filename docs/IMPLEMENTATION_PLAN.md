@@ -396,10 +396,21 @@ Acceptance:
 - M10-02: the test vectors of minimp3 decode to their reference samples.
 - M10-03: streams that LAME and FFmpeg's MP2 encoder wrote decode as FFmpeg decodes them, with the signal's length.
 - M10-04: tags, damage and cut streams are handled as documented; every seek gives the samples of the linear decode.
-- M10-05: packets decode as the stream does, also with several frames per packet, after a reset, and when the channel
-  count changes.
+- M10-05: packets, and the pieces of a stream cut anywhere (AVI, WAVE), decode as the stream does, also with several
+  frames per packet, after a reset, and when the channel count changes.
 - M10-06: damaged and incomplete frames, limits and failing sources give their documented status; mutated input never
   raises.
+
+### M11 — Core Audio files
+
+Tasks: the chunks of `.caf` files, linear PCM and ALAC with its packet table, exact length and seeking, strings.
+
+Acceptance:
+
+- M11-01: PCM of every supported layout and ALAC of every bit depth and channel count give the signal exactly, with the
+  frames the packet table presents; every seek gives the samples of the linear decode.
+- M11-02: damaged, cut and unsupported files, limits and failing sources give their documented status.
+- M11-03: mutated files never raise.
 
 ## 10. Definition of done
 
