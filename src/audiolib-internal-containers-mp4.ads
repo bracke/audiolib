@@ -1,8 +1,10 @@
 with Ada.Containers.Vectors;
 with Audiolib.Internal.AAC;
+with Audiolib.Internal.Codecs;
 
 --  AAC in ISO BMFF and QuickTime files (.m4a, .mp4, .mov; ISO/IEC 14496-12, -14 and -3 section 1.6): the first sound
---  track of the movie, an mp4a sample entry whose esds descriptor holds an AudioSpecificConfig.
+--  track of the movie, an mp4a sample entry whose esds descriptor holds an AudioSpecificConfig. And AMR in 3GP files
+--  (.3gp; 3GPP TS 26.244): samr and sawb sample entries.
 --
 --  Open reads the movie box whole (at most Max_Metadata_Bytes) and the track's sample table into a list of packets,
 --  each its place and size. The track's edit list, as encoders write it, leaves out the encoder's priming frames
@@ -58,6 +60,9 @@ private
       History  : Positive := 1;                          --  blocks decoded before the target of a seek
       Alignment : Positive := 1;                         --  which starts at a multiple of this
       Packets  : Place_Vectors.Vector;
+      --  AMR is decoded by Speech into Voice; every other track by Core.
+      Speech   : Codecs.Decoder_Access;
+      Voice    : Buffers.Buffer;
       Bytes    : Bytes_Access;                           --  room for the largest packet
       --  The frames the edit list leaves out at the start, the frames presented and the next of them.
       Latency  : Natural := 0;                           --  frames that the decoded sound lags behind its blocks

@@ -89,11 +89,12 @@ is
    --  @enum AU AU files (.au, .snd).
    --  @enum TTA_File TTA files (.tta).
    --  @enum WavPack_File WavPack files (.wv).
+   --  @enum AMR_File AMR and AMR-WB files (.amr, .awb).
    type Container_Kind is (Unknown_Container, WAV, FLAC_Stream, Ogg, ADTS, AC3_Stream, MP3_Stream, CAF, DTS_Stream,
-                           MP4_File, RF64, Wave64, AIFF, AU, TTA_File, WavPack_File);
+                           MP4_File, RF64, Wave64, AIFF, AU, TTA_File, WavPack_File, AMR_File);
 
    --  The containers audiolib reads.
-   subtype Supported_Container is Container_Kind range WAV .. WavPack_File;
+   subtype Supported_Container is Container_Kind range WAV .. AMR_File;
 
    --  The codecs audiolib recognises.
    --  @enum Unknown_Codec Not recognised.
@@ -112,12 +113,14 @@ is
    --  @enum TTA TTA (True Audio), lossless.
    --  @enum WavPack WavPack: lossless, and lossy without its correction file.
    --  @enum Speex Speex: speech at 8, 16 and 32 kHz.
+   --  @enum AMR_NB AMR narrowband: speech at 8 kHz (3GPP TS 26.090).
+   --  @enum AMR_WB AMR wideband: speech at 16 kHz (3GPP TS 26.190, ITU-T G.722.2).
    --  @enum Other_Codec Another identified format (such as a compressed WAVE format tag).
    type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, AC3, EAC3, ALAC, MPEG_Audio, ADPCM, DTS, TTA,
-                     WavPack, Speex, Other_Codec);
+                     WavPack, Speex, AMR_NB, AMR_WB, Other_Codec);
 
    --  The codecs audiolib decodes.
-   subtype Supported_Codec is Codec_Id range PCM .. Speex;
+   subtype Supported_Codec is Codec_Id range PCM .. AMR_WB;
 
    --  The lower-case name of a container.
    --  @param Kind The container.

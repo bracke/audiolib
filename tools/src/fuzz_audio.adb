@@ -22,10 +22,10 @@ with Audiolib_Fixtures.Vorbis;
 with Audiolib_Tool_Support;
 
 --  Deterministic mutation fuzzing of every catalogue fixture through the reader (read, seek, read) and of
---  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC, ADPCM, TTA, WavPack and Speex packets (and most configurations)
---  through the packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg, .oga, .opus,
---  .aac, .ac3, .eac3, .dts, .mp3, .mp2, .wv, .tta and .spx files of DIR and its subdirectories up to 512 KiB (the
---  FLAC testbench, fetched by fetch_vectors; the oracle streams) are seeds too.
+--  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC, ADPCM, TTA, WavPack, Speex and AMR packets (and most
+--  configurations) through the packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg,
+--  .oga, .opus, .aac, .ac3, .eac3, .dts, .mp3, .mp2, .wv, .tta, .spx, .amr and .awb files of DIR and its
+--  subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors; the oracle streams) are seeds too.
 --  A run fails when any input raises an exception or takes longer than the per-input time bound; the failing
 --  input is written to tests/fixtures/generated/ for reproduction.
 --
@@ -323,6 +323,21 @@ procedure Fuzz_Audio is
       if S = Audiolib.Ok then
          Dec.Configure (Config, S, Fuzz_Limits);
       end if;
+      --  AMR frames of every kind, intact and marked as damaged.
+      for Wide in Boolean loop
+         Audiolib.Decoders.From_Container
+           ((if Wide then "sawb" else "samr"), [1 .. 0 => 0], 0, 0, 0, Config, Diags, S);
+         Dec.Configure (Config, S, Fuzz_Limits);
+         if S = Audiolib.Ok and then Input'Length >= 64 then
+            for Kind in Byte range 0 .. 15 loop
+               for Size in Ada.Streams.Stream_Element_Offset range 0 .. 60 loop
+                  Dec.Decode ([Kind * 8 or (Input (Input'First) and 4)]
+                              & Input (Input'First + 1 .. Input'First + Size), Buffer, S);
+                  exit when S = Audiolib.Ok;
+               end loop;
+            end loop;
+         end if;
+      end loop;
       --  Speex packets of one and two channels in every mode, and the input as a header.
       for Shift in 0 .. 5 loop
          Audiolib.Decoders.From_Container
@@ -503,7 +518,8 @@ procedure Fuzz_Audio is
                    or else Extension (Name) = "opus" or else Extension (Name) = "aac"
                    or else Extension (Name) = "ac3" or else Extension (Name) = "dts" or else Extension (Name) = "eac3"
                    or else Extension (Name) = "mp3" or else Extension (Name) = "mp2"
-                   or else Extension (Name) = "wv" or else Extension (Name) = "tta" or else Extension (Name) = "spx")
+                   or else Extension (Name) = "wv" or else Extension (Name) = "tta" or else Extension (Name) = "spx"
+                   or else Extension (Name) = "amr" or else Extension (Name) = "awb")
               and then Size (Item) <= 512 * 1_024
             then
                Fuzz_Seed (Name, Audiolib_Tool_Support.Read_Bytes (Path));

@@ -5,7 +5,7 @@ package body Audiolib.Capabilities is
    function Container_Support (Kind : Container_Kind) return Support_Level is
      (case Kind is
          when WAV | FLAC_Stream | Ogg | ADTS | AC3_Stream | MP3_Stream | CAF | DTS_Stream
-            | MP4_File | RF64 | Wave64 | AIFF | AU | TTA_File | WavPack_File => Verified,
+            | MP4_File | RF64 | Wave64 | AIFF | AU | TTA_File | WavPack_File | AMR_File => Verified,
          when Unknown_Container           => Unsupported);
 
    function Binding_Support (Kind : Container_Kind; Codec : Codec_Id) return Support_Level is
@@ -15,7 +15,7 @@ package body Audiolib.Capabilities is
                when PCM            => Verified,
                when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
                when AAC | AC3 | MPEG_Audio | ADPCM | DTS => Verified,
-               when Vorbis | Opus | EAC3 | ALAC | TTA | WavPack | Speex =>
+               when Vorbis | Opus | EAC3 | ALAC | TTA | WavPack | Speex | AMR_NB | AMR_WB =>
                  (if Kind = Unknown_Container then Verified else Unsupported),
                when others         => Unsupported),
          when FLAC_Stream => (if Codec = FLAC then Verified else Unsupported),
@@ -24,7 +24,8 @@ package body Audiolib.Capabilities is
          when AC3_Stream  => (if Codec in AC3 | EAC3 then Verified else Unsupported),
          when DTS_Stream  => (if Codec = DTS then Verified else Unsupported),
          when CAF         => (if Codec in PCM | ADPCM | ALAC then Verified else Unsupported),
-         when MP4_File    => (if Codec = AAC then Verified else Unsupported),
+         when AMR_File    => (if Codec in AMR_NB | AMR_WB then Verified else Unsupported),
+         when MP4_File    => (if Codec in AAC | AMR_NB | AMR_WB then Verified else Unsupported),
          when MP3_Stream  => (if Codec = MPEG_Audio then Verified else Unsupported),
          when AU          => (if Codec = PCM then Verified else Unsupported),
          when AIFF        => (if Codec in PCM | ADPCM then Verified else Unsupported),
@@ -56,6 +57,13 @@ package body Audiolib.Capabilities is
       elsif Codec = Speex then
          "narrowband, wideband and ultra-wideband, every bit rate and variable ones, silence, intensity stereo"
          & (if Kind = Ogg then "; exact length and seeking, comments" else "")
+      elsif Codec in AMR_NB | AMR_WB then
+         (if Codec = AMR_NB then "8 kHz, 4.75 to 12.2 kbit/s" else "16 kHz, 6.6 to 23.85 kbit/s")
+         & ", comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder"
+         & (if Kind = AMR_File then "; 1 to 6 channels, exact length and seeking"
+            elsif Kind = MP4_File then "; " & (if Codec = AMR_NB then "samr" else "sawb") & " tracks, one channel"
+            else "; ISO BMFF " & (if Codec = AMR_NB then "samr" else "sawb") & ", and WAVEFORMATEX with tag "
+                 & (if Codec = AMR_NB then "0x0057" else "0x0058"))
       elsif Codec = WavPack then
          "8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction"
          & " file; checksums" & (if Kind = WavPack_File then "; exact seeking; APE and ID3v1 tags" else "; Matroska"

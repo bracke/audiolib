@@ -50,6 +50,10 @@ package Audiolib.Internal.Codecs is
    --  Forget the history (after a seek or a gap).
    procedure Reset (Item : in out Packet_Decoder) is abstract;
 
+   --  After Reset: how many sample frames of the stream lie before the next packet. Only a decoder that draws random
+   --  numbers at a steady pace has use for it.
+   procedure Pass (Item : in out Packet_Decoder; Frames : Frame_Count) is null;
+
    --  Where the samples of the last packet lie. Only a stream of frames cut anywhere has more to say than nothing.
    function Place (Item : Packet_Decoder) return Output_Place is (others => <>);
 

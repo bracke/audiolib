@@ -2,6 +2,7 @@ with Ada.Unchecked_Deallocation;
 with Audiolib.Formats;
 with Audiolib.Internal.Containers.AC3;
 with Audiolib.Internal.Containers.ADTS;
+with Audiolib.Internal.Containers.AMR;
 with Audiolib.Internal.Containers.CAF.AIFF;
 with Audiolib.Internal.Containers.CAF.AU;
 with Audiolib.Internal.Containers.DTS;
@@ -59,6 +60,8 @@ package body Audiolib.Readers is
             Item.Impl := new Internal.Containers.FLAC.FLAC_Reader;
          when Ogg =>
             Item.Impl := new Internal.Containers.Ogg.Ogg_Reader;
+         when AMR_File =>
+            Item.Impl := new Internal.Containers.AMR.AMR_Reader;
          when ADTS =>
             Item.Impl := new Internal.Containers.ADTS.ADTS_Reader;
          when AC3_Stream =>

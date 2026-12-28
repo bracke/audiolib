@@ -65,6 +65,7 @@ package body Audiolib.Internal.Containers.Packet_Files is
       if Item.Followed < 0 or else Item.Followed + 1 /= Index then
          Item.Core.Reset;
          From := Integer'Max (0, Index - Item.History);
+         Item.Core.Pass (Item.Places (From).First);
       end if;
       Item.Held := -1;
       Item.Followed := -1;

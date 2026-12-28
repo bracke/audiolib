@@ -2,6 +2,7 @@ with Ada.Unchecked_Deallocation;
 with Interfaces;
 with Audiolib.Internal.Codecs.AAC;
 with Audiolib.Internal.Codecs.AC3;
+with Audiolib.Internal.Codecs.AMR;
 with Audiolib.Internal.Codecs.DTS;
 with Audiolib.Internal.Codecs.TTA;
 with Audiolib.Internal.Codecs.Speex;
@@ -57,6 +58,11 @@ package body Audiolib.Decoders is
    function Is_Speex (Identifier : String; Format : Byte_Array) return Boolean is
      (Identifier in "A_MS/ACM" | "WAVEFORMATEX" and then Format'Length >= 16
       and then Format (Format'First .. Format'First + 1) = [16#09#, 16#A1#]);
+
+   --  Whether a WAVEFORMATEX names AMR.
+   function Is_AMR (Identifier : String; Format : Byte_Array) return Boolean is
+     (Identifier in "A_MS/ACM" | "WAVEFORMATEX" and then Format'Length >= 16
+      and then Format (Format'First) in 16#57# | 16#38# | 16#58# and then Format (Format'First + 1) = 0);
 
    procedure From_Container
      (Identifier   : String;
@@ -295,6 +301,26 @@ package body Audiolib.Decoders is
             Result.Layout.Container_Bits := 8 * ((Bits + 7) / 8);
             Result.Layout.Valid_Bits := Result.Layout.Container_Bits;
          end if;
+         return;
+      elsif Identifier in "samr" | "sawb" or else Is_AMR (Identifier, Private_Data) then
+         --  A 3GP track has one channel; its sample entry says two, as TS 26.244 has it.
+         declare
+            Wide  : constant Boolean :=
+              Identifier = "sawb"
+              or else (Identifier /= "samr" and then Private_Data (Private_Data'First) = 16#58#);
+            Count : constant Natural :=
+              (if Identifier in "samr" | "sawb" then 1
+               else Natural (Internal.Reads.U16_LE (Private_Data, 2)));
+         begin
+            Result.Codec := (if Wide then AMR_WB else AMR_NB);
+            Result.Sample_Rate := Internal.Codecs.AMR.Sample_Rate (Wide);
+            if Count not in 1 .. Internal.Codecs.AMR.Max_Channels then
+               D.Add (Diags, D.Amr_Bad_Header, D.Error, "AMR has one to six channels");
+               Status := Malformed;
+               return;
+            end if;
+            Result.Channels := Count;
+         end;
          return;
       elsif Identifier = "speex" or else Is_Speex (Identifier, Private_Data) then
          --  The header of an Ogg stream, wherever the private data holds one, or none.
@@ -629,6 +655,8 @@ package body Audiolib.Decoders is
                Item.Impl := new Internal.Codecs.DTS.DTS_Decoder;
             when TTA =>
                Item.Impl := new Internal.Codecs.TTA.TTA_Decoder;
+            when AMR_NB | AMR_WB =>
+               Item.Impl := new Internal.Codecs.AMR.AMR_Decoder;
             when Speex =>
                Item.Impl := new Internal.Codecs.Speex.Speex_Decoder;
             when WavPack =>

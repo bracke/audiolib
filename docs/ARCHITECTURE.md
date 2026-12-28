@@ -33,7 +33,8 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ Containers            abstract container reader; WAV; native FLAC; Ogg; ADTS; AC-3; DTS; MPEG audio; CAF (AIFF and AU on it);
      │                        MP4; TTA and WavPack (on Packet_Files)
      └─ Codecs                abstract packet decoder; PCM; FLAC; Vorbis; Opus; AAC; AC-3; ALAC;
-                              MPEG audio; ADPCM; DTS; TTA; WavPack; Speex
+                              MPEG audio; ADPCM; DTS; TTA; WavPack; Speex; AMR
+     ├─ AMR_Narrowband, AMR_Wideband (and _Tables), Speech_Arithmetic   the two AMR decoders and their saturating arithmetic
 ```
 
 **Readers.** `Readers.Open` validates the limits, checks the source size against `Max_Input_Bytes`, detects

@@ -26,6 +26,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | au | verified |
 | tta | verified |
 | wavpack | verified |
+| amr | verified |
 
 ### Codecs
 
@@ -45,6 +46,8 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | tta | verified | Matroska A_TTA1: 8 to 24 bits, checksums |
 | packets | wavpack | verified | 8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction file; checksums; Matroska A_WAVPACK4; no one-bit sound (DSD) |
 | packets | speex | verified | narrowband, wideband and ultra-wideband, every bit rate and variable ones, silence, intensity stereo |
+| packets | amr-nb | verified | 8 kHz, 4.75 to 12.2 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; ISO BMFF samr, and WAVEFORMATEX with tag 0x0057 |
+| packets | amr-wb | verified | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; ISO BMFF sawb, and WAVEFORMATEX with tag 0x0058 |
 | wav | pcm | verified | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit; A-law and mu-law |
 | wav | aac | verified | format tags 0x00FF, 0x1600 and their like: AAC-LC, Main, SSR, LTP and HE-AAC in ADTS frames in the data chunk, exact seeking |
 | wav | ac3 | verified | format tag 0x2000: AC-3 frames in the data chunk, exact seeking |
@@ -65,6 +68,8 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | caf | adpcm | verified | ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768 |
 | dts | dts | verified | the DTS core: 8 to 48 kHz, 1 to 5.1 channels, 16-bit and 14-bit words of either byte order; of DTS-ES, DTS 96/24 and DTS-HD the core only; .dtshd files; exact length, seeking with a lead-in of 4096 samples |
 | mp4 | aac | verified | the first sound track's mp4a sample entry (ISO BMFF and QuickTime versions 0 to 2): AAC-LC, Main, SSR, LTP, HE-AAC and HE-AAC v2, 7.35 to 96 kHz, 1 to 8 channels, the first edit with media of the edit list applied, exact seeking; not movie fragments |
+| mp4 | amr-nb | verified | 8 kHz, 4.75 to 12.2 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; samr tracks, one channel |
+| mp4 | amr-wb | verified | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; sawb tracks, one channel |
 | rf64 | pcm | verified | PCM and IEEE float as in WAV, with 64-bit sizes; RF64 and BW64 |
 | rf64 | aac | verified | as in WAV |
 | rf64 | ac3 | verified | as in WAV |
@@ -82,6 +87,8 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | au | pcm | verified | signed 8, 16, 24 and 32-bit integers, float 32 and 64-bit, A-law and mu-law |
 | tta | tta | verified | 8 to 24 bits, exact length and seeking, checksums; APE and ID3v1 tags |
 | wavpack | wavpack | verified | 8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction file; checksums; exact seeking; APE and ID3v1 tags; no one-bit sound (DSD) |
+| amr | amr-nb | verified | 8 kHz, 4.75 to 12.2 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; 1 to 6 channels, exact length and seeking |
+| amr | amr-wb | verified | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; 1 to 6 channels, exact length and seeking |
 
 ### Features
 
@@ -216,6 +223,10 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 - **Speex** (M17): Ogg files (`.spx`) and packets with or without the header; narrow, wide and ultra-wide band at every quality, constant
   and variable rate, detected silence, stereo, several frames in a packet; exact length and seeking. 16 streams of libspeex
   equal its decoder within 4 of 32768, the rounding of its single precision and of its 16-bit output.
+- **AMR** (M18): files (`.amr`, `.awb`) with one to six channels, `samr` and `sawb` tracks of 3GP files, and packets of them and of wave
+  formats; the eight rates of AMR and the nine of AMR-WB, comfort noise, concealment of frames marked as damaged; exact length. The
+  573 narrowband and 231 wideband test sequences of 3GPP that have reference samples were decoded bit for bit while the decoder was
+  written; the tests hold 19 streams against OpenCORE. After a seek speech is within 8 of 32768; comfort noise is random.
 - **ALAC packets** (M9): `alac` and `A_ALAC` with a magic cookie, alone or in the boxes of ISO BMFF and older files;
   16, 20, 24 and 32 bits, 1 to 8 channels, every option of the format. Exactly the encoded samples, for packets
   confirmed by FFmpeg and by Apple's decoder and for files written by FFmpeg.
@@ -233,5 +244,6 @@ Encoding, resampling, device output, embedded pictures, AC-3 at halved sampling
 rates, the extensions of DTS and DTS-HD without a core (DTS Express, some lossless streams), WavPack with one-bit sound (DSD) and its
 correction files, encrypted TTA, and other codecs; Opus forward error correction (LBRR data is
 skipped, as the reference does when FEC is off); FLAC streams whose properties change mid-stream; chained Ogg
-links whose codec, channels or rate change; Theora streams in Ogg (reported and ignored); Speex in WAVE files. See
+links whose codec, channels or rate change; Theora streams in Ogg (reported and ignored); Speex and AMR in WAVE files; the
+extended AMR-WB+ (`sawp`). See
 `docs/ROADMAP.md`.

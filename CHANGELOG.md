@@ -79,6 +79,10 @@
 - M17: Speex in Ogg files and packets (`speex`, and format tag 16#A109# of wave formats): every mode in three bands, variable
   rate, comfort noise, stereo, exact length and seeking; the offline oracle (`make_speex_oracle`, 16 committed cases); fuzzing.
   `Audiolib.Speex` and the diagnostics `speex_*` are new enumeration values.
+- M18: AMR and AMR-WB: `.amr` and `.awb` files of one to six channels, `samr` and `sawb` tracks of 3GP files, and packets (also format
+  tags 16#0057#, 16#0038# and 16#0058# of wave formats); every rate, comfort noise, concealment; the samples of the 3GPP decoders bit for bit;
+  exact length and seeking; the offline oracle (`make_amr_oracle`, 19 committed cases); fuzzing. `Audiolib.AMR_NB`, `AMR_WB`,
+  `AMR_File` and the diagnostics `amr_*` are new enumeration values.
 - M15: HE-AAC and HE-AAC v2: spectral band replication and parametric stereo in ADTS, WAVE and MP4 files and in packets,
   announced in any of the ways of the standard or found in the first block; output at twice the coded rate or at the coded
   one; 1024 and 960-sample frames. `Decoders.Examine` learns from a packet what a configuration leaves unsaid.

@@ -282,3 +282,39 @@ FFmpeg leaves the delay of the decoder in: 80, 223 or 509 samples by band. All f
 | speex_wb_vbr | 1 | 16000 Hz, quality 6, variable rate, silence left out, 1 frame per packet | 1986 | 1528e9dceb21d882dd94b9efc901887ff237d75dcbd00a0e9dcb62df89af3ac7 | 40320 | ea15ead28abc2e00e3d8a4f5691e6c2f384d91258c78ba5a71901de330c41b87 |
 | speex_uwb_3 | 1 | 32000 Hz, quality 3, 1 frame per packet | 982 | 1c65f385caebb2531a126e25e8ee5ac5b98bce86cdce8affd264691e69a91a4f | 33280 | 29adb57ead5c31e1ad923644212ed1af76f21efc23d3659aa3b8aebe0ed2194d |
 | speex_uwb_8_stereo | 2 | 32000 Hz, quality 8, 4 frames per packet | 2199 | db3c18e6d1974257bb1fcc9ce2e382b24d9991c6f1afcb7f49b50bc1aa595f2b | 66560 | 74266e2667c18801042692d617366b08115b12cb9f65c43f3428a97f4c4a5957 |
+
+## AMR oracle (`tests/fixtures/oracle/`)
+
+Made like the Opus oracle with FFmpeg 6.1.1, OpenCORE and VisualOn, run by hand through `make_amr_oracle`, never by the tests. The
+project-owned signal, written as a 32-bit float WAV (in the dtx cases a thousandth of it for three fifths of the time), is encoded with
+
+    ffmpeg -i input.wav -map_metadata -1 -fflags +bitexact -flags:a +bitexact -c:a libopencore_amrnb|libvo_amrwbenc -b:a RATE
+           [-dtx 1] -f amr NAME.amr|NAME.awb
+
+and decoded with
+
+    ffmpeg -c:a libopencore_amrnb|libopencore_amrwb -i NAME.amr|NAME.awb -f s16le -c:a pcm_s16le NAME.s16
+
+All files are MIT-licensed project material. `make_amr_oracle --check` (a check_all lane) and the tests verify these digests.
+
+| Case | Encoding | Stream size | Stream SHA-256 | s16 size | s16 SHA-256 |
+|---|---|---|---|---|---|
+| amr_nb_0 | AMR, 4750 bit/s | 500 | 3c631be42ade6662ef4f1fa47bdd9a6dac35158f10b1639ae16ba5ffed35a31b | 12160 | 007c8cf043ddf1ddec83e280aa8f2410ac6d8e7927f8cf4ed42279e23f4cbe06 |
+| amr_nb_1 | AMR, 5150 bit/s | 538 | e8e51623d097991f829dec5a43e365f57d7acce9383cae62363ad6180d03bc39 | 12160 | 2fc76abe720d04a0cdc3dfa80a1d8e61a085d9fe4d4481b71554d150252d0dd8 |
+| amr_nb_2 | AMR, 5900 bit/s | 614 | 547a4b94364f21085c55a98cd82b75c114f36e65a0c4673e765268a04f67a841 | 12160 | cf4fa25c6a0ee2a5fe25dc04143a0a533650e99843fcd1b83519405f0f535ba9 |
+| amr_nb_3 | AMR, 6700 bit/s | 690 | a75b3aaca69016071db68895618be5e17bde3f24968b253569bb6b21bfec2c41 | 12160 | 0d7206904563fa280e02ee3b7cf3fe2b31137d5e0b5eb6e73f6911e3c3dc2490 |
+| amr_nb_4 | AMR, 7400 bit/s | 766 | 84e489a1ba2441d44e07a3aad12867a01b2c2296ed428f0245fb0bb9d18d17fb | 12160 | 930d8318bb2fe39a4bb1b419c0b42c5e67a5c9fe94926b742c6481f2da80bb35 |
+| amr_nb_5 | AMR, 7950 bit/s | 804 | ae83a034e42217af8c9850600b93b0a50fabede6def22ae93e73ae5cf0c131fe | 12160 | 67e5834c7750ec72baaf899520542e3201cf4e7aac4a759c65838f6ed9c77b4f |
+| amr_nb_6 | AMR, 10200 bit/s | 1032 | 2aa2809692e78693bed21f662e66ff217863e1f3cb65f88c28896bd6bb334e96 | 12160 | d814672453ae95adf27f0fd639b1f4c235893ca99a08212062bc17b9d1aeca15 |
+| amr_nb_7 | AMR, 12200 bit/s | 1222 | e4a5af2c8212863e83067dfafaca0a55ae0508b7428c2d7c3c6adcfc503d1a90 | 12160 | d4d59a8751d10d4941b0634e3a9e6bc0c3504e5c7f3b5f6c56a5237f4fe24b31 |
+| amr_nb_dtx | AMR, 7950 bit/s, silence as comfort noise | 1112 | b620def09bb294fa8916f0e7691205e4c4b5fa864792a9d57b12f98e13fc3403 | 32320 | 8acc70ecd6efa1e4455e7cf18d4065a6d179ef15ff3dd5b2dc45ff8d097dfac1 |
+| amr_wb_0 | AMR-WB, 6600 bit/s | 477 | 84c00d998bc6e31d6bab5ba3de65884b39a8318f354ade855e08dd200a64dae7 | 16640 | 001de8f62e4d55ee36e99b3e55eba64139b72f5f1bb9242212de706c96d8acdf |
+| amr_wb_1 | AMR-WB, 8850 bit/s | 633 | 959b5c8897cb5e24216f8a32eb63de780985250f1abe8cdec4cfeaf0d2c5e696 | 16640 | 53774387a56241e0702397bd2e3acf582cc311ca0fa2b942fc88830a0e448b18 |
+| amr_wb_2 | AMR-WB, 12650 bit/s | 867 | 08e9cbd1e214db8704bddf27a59734260527bf87d0a61ea44507d07e763de559 | 16640 | 57ecd780541f4fa121629debb03b7bfadb6122118267e60693b32e5e2c180b44 |
+| amr_wb_3 | AMR-WB, 14250 bit/s | 971 | dc6b2471fe726fba200b97ea8c3d269e8ed0c66c54c7b050e38e9cad2402b03d | 16640 | 0ebf0948e346d61489e0a34ced8b5427a1c42f6590460966d4f3e3dd1dc73468 |
+| amr_wb_4 | AMR-WB, 15850 bit/s | 1075 | d4331f96c18f74885f49fec5e0cc1d5ebac321e5259d472db9d83e52f05a7ea9 | 16640 | b3b89067ac698f87ccccde08e0f7637541d6695f001b662e3082902dbaade81a |
+| amr_wb_5 | AMR-WB, 18250 bit/s | 1231 | 630b52facb12137ffa8bcc3ce726c4fc8ed922bad68acf1d4569e4d107270d89 | 16640 | 4a307c756c1646f46dab05a351a59fe0bd865a1a0c8b6f7515c19990cb8e4879 |
+| amr_wb_6 | AMR-WB, 19850 bit/s | 1335 | fa538c400fff8975050e47014d0f4b345a67a32a8e38100fb37b6d2db2399cd7 | 16640 | afee8abd51ff66b4a5a10563d6e18eb85cfc2540aabe4bc532e6d6a6edead774 |
+| amr_wb_7 | AMR-WB, 23050 bit/s | 1543 | 871f14108bd48296f48e8d2502498e31968a37affd92bdccbeba9dfbb3bb818d | 16640 | 93ea604ae0a5da4fa9f8882089f6328c47ef7a728d54930d1b10dccbd733cb9c |
+| amr_wb_8 | AMR-WB, 23850 bit/s | 1595 | 5d6c32abe705300638041032dd4d78de24d72296154e1e8c211ca030778350ef | 16640 | b39e2a724e77c8bbc1cb7894a8699c4b4762a687aec2ecfbe1c67c5fa12a4d73 |
+| amr_wb_dtx | AMR-WB, 12650 bit/s, silence as comfort noise | 1777 | c5df3105dd6b28920c70e892ee9aa29910be094e3ff20a84debc3e3cf57e9595 | 64640 | 30419bfb591d72b3f8bfbbd91b07ec36361ddb15b5528c333d0896236b1541bf |

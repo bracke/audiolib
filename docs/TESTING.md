@@ -19,6 +19,7 @@ alr --chdir=tools exec -- ./bin/make_adpcm_oracle --check    # the same for the 
 alr --chdir=tools exec -- ./bin/make_alac_oracle --check     # the same for the ALAC files (FFmpeg)
 alr --chdir=tools exec -- ./bin/make_mpeg_oracle --check     # the same for the MPEG audio oracle (FFmpeg with LAME)
 alr --chdir=tools exec -- ./bin/make_speex_oracle --check    # the same for the Speex oracle (FFmpeg with libspeex)
+alr --chdir=tools exec -- ./bin/make_amr_oracle --check    # the same for the AMR oracle (FFmpeg with OpenCORE and VisualOn)
 examples/bin/inspect_audio --self-test && examples/bin/decode_audio --self-test   # M4-01, from examples/
 ```
 
@@ -72,6 +73,7 @@ pins and verified in every run.
 | MPEG audio test vectors of minimp3 (github.com/lieff/minimp3, commit 43ca0d8b) | CC0-1.0 according to the repository; some derive from the conformance streams of ISO/IEC 11172-4 and 13818-4, so they are not redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/mpeg-vectors` (ignored by git); 66 streams and their 16-bit references, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
 | Offline MPEG audio oracle (the project signal encoded by LAME and FFmpeg's MP2 encoder, decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 7 cases in `tests/fixtures/oracle/` (0.9 MB), committed and pinned in `Audiolib_Fixtures.MPEG_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_mpeg_oracle` |
 | Offline Speex oracle (the project signal encoded and decoded by FFmpeg/libspeex) | MIT inputs | the oracle approach approved for Vorbis and Opus; 16 cases in `tests/fixtures/oracle/` (0.5 MB), committed and pinned in `Audiolib_Fixtures.Speex_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_speex_oracle` |
+| Offline AMR oracle (the project signal encoded by FFmpeg/OpenCORE and VisualOn, decoded by FFmpeg/OpenCORE) | MIT inputs | the oracle approach approved for Vorbis and Opus; 19 cases in `tests/fixtures/oracle/` (0.4 MB), committed and pinned in `Audiolib_Fixtures.AMR_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_amr_oracle` |
 
 ### How MPEG audio is verified
 
@@ -80,6 +82,13 @@ single precision of the decoder that made them (8 units for `l3-si_huff`, whose 
 decoder was written, its output was also compared by hand with FFmpeg 6.1.1 and mpg123: they agree within 3 x 10^-5 of
 full scale, or 3 x 10^-5 of the peak for `l3-si_huff`, except for two vectors with intensity stereo on which those
 decoders disagree with each other (`docs/SPECIFICATION.md`).
+
+### How AMR is verified
+
+The references are samples of OpenCORE, which the tests expect bit for bit, but for narrowband comfort noise, where OpenCORE differs from
+the 3GPP source by one step. That stream was compared with the 3GPP decoder by hand, and so were all test sequences of 3GPP TS 26.074
+and TS 26.174 that have reference samples: 573 narrowband (252063 frames) and 231 wideband ones (121660 frames), linear, A-law and
+mu-law, with discontinuous transmission and changing rates. All of them were equal to the last bit.
 
 ### How Speex is verified
 

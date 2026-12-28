@@ -20,6 +20,7 @@
 | M15 HE-AAC and HE-AAC v2 | complete |
 | M16 TTA, WavPack, AIFF, AU, RF64 and Wave64 | complete |
 | M17 Speex | complete |
+| M18 AMR | complete |
 
 ## Known limits
 

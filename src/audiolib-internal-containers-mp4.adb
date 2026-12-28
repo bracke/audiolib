@@ -1,6 +1,7 @@
 with Ada.Unchecked_Deallocation;
 with Interfaces;
 with Audiolib.Internal.Codecs.AAC;
+with Audiolib.Internal.Codecs.AMR;
 with Audiolib.Internal.Reads;
 
 package body Audiolib.Internal.Containers.MP4 is
@@ -10,6 +11,7 @@ package body Audiolib.Internal.Containers.MP4 is
    use type Byte;
    use type Byte_Offset;
    use type Internal.AAC.Problem;
+   use type Codecs.Decoder_Access;
 
    package A renames Audiolib.Internal.AAC;
    package D renames Audiolib.Diagnostics;
@@ -25,10 +27,12 @@ package body Audiolib.Internal.Containers.MP4 is
    Place_Bytes : constant := 16;
 
    procedure Free is new Ada.Unchecked_Deallocation (Byte_Array, Bytes_Access);
+   procedure Free is new Ada.Unchecked_Deallocation (Codecs.Packet_Decoder'Class, Codecs.Decoder_Access);
 
    overriding procedure Finalize (Item : in out MP4_Reader) is
    begin
       Free (Item.Bytes);
+      Free (Item.Speech);
    end Finalize;
 
    --  The payload of a box in the bytes of the movie box, or none.
@@ -174,6 +178,7 @@ package body Audiolib.Internal.Containers.MP4 is
          Config      : A.Configuration;
          Problem     : A.Problem;
          Largest     : Natural := 0;
+         Speech      : Codec_Id := Unknown_Codec;   --  AMR_NB or AMR_WB when the track is one of them
 
          procedure Damaged (Detail : String) is
          begin
@@ -264,6 +269,31 @@ package body Audiolib.Internal.Containers.MP4 is
             Status := Ok;
          end Read_Descriptors;
 
+         --  Start the decoder of an AMR track. Its first packet tells how many frames each holds.
+         procedure Start_Speech is
+            Wide   : constant Boolean := Speech = AMR_WB;
+            First  : constant Packet_Place := Item.Packets (0);
+            Got    : Natural;
+            Blocks : Natural;
+         begin
+            Item.Speech := new Codecs.AMR.AMR_Decoder;
+            Item.Speech.Configure
+              ((Setup_Length => 0, Codec => Speech, Sample_Rate => 0, Channels => 1, Layout => <>,
+                Setup_Given => False, Data => [1 .. 0 => 0]), Bounds, Info, Diags, Status);
+            Info.Container := Audiolib.MP4_File;
+            if Status /= Ok then
+               return;
+            end if;
+            Read_Exact (Source.all, First.Offset, Item.Bytes (0 .. Byte_Offset (First.Size) - 1), Got, Diags, Status);
+            if Status /= Ok then
+               return;
+            end if;
+            Blocks := Codecs.AMR.Blocks_Of (Item.Bytes (0 .. Byte_Offset (First.Size) - 1), Wide, 1);
+            Item.Block := Natural'Max (1, Blocks) * Codecs.AMR.Frame_Samples (Wide);
+            Item.Channels := 1;
+            Item.History := Codecs.AMR.History;
+         end Start_Speech;
+
          --  The sample entry of the track and its AudioSpecificConfig.
          procedure Read_Entry is
             Sample_Entry : Span;
@@ -288,8 +318,12 @@ package body Audiolib.Internal.Containers.MP4 is
                if Format = "enca" then
                   Fail (D.Generic_Unsupported, Unsupported_Feature, "the sound is encrypted");
                   return;
+               elsif Format in "samr" | "sawb" then
+                  Speech := (if Format = "sawb" then AMR_WB else AMR_NB);
+                  Status := Ok;
+                  return;
                elsif Format /= "mp4a" then
-                  Fail (D.Generic_Unsupported, Unsupported_Codec, "only AAC (mp4a) is read from MP4 files, not "
+                  Fail (D.Generic_Unsupported, Unsupported_Codec, "only AAC and AMR are read from MP4 files, not "
                         & Format);
                   return;
                end if;
@@ -441,7 +475,7 @@ package body Audiolib.Internal.Containers.MP4 is
 
          --  The frames presented: the time-to-sample table's length, and the first edit with media.
          procedure Set_Up_Frames is
-            Rate   : constant Long_Long_Integer := Long_Long_Integer (A.Output_Rate (Config));
+            Rate   : constant Long_Long_Integer := Long_Long_Integer (Info.Sample_Rate);
             Total  : Long_Long_Integer := Long_Long_Integer (Item.Packets.Length) * Long_Long_Integer (Item.Block);
             Times  : Span;
             Edits, List : Span;
@@ -581,6 +615,13 @@ package body Audiolib.Internal.Containers.MP4 is
             return;
          end if;
          Item.Bytes := new Byte_Array (0 .. Byte_Offset (Natural'Max (1, Largest)) - 1);
+         if Speech /= Unknown_Codec then
+            Start_Speech;
+            if Status = Ok then
+               Set_Up_Frames;
+            end if;
+            return;
+         end if;
          --  A layout the configuration leaves to the stream comes from the first packet, and often only the packets
          --  tell of band replication.
          if Item.Packets (0).Size > 0 then
@@ -688,6 +729,15 @@ package body Audiolib.Internal.Containers.MP4 is
       if Status /= Ok then
          return;
       end if;
+      if Item.Speech /= null then
+         Item.Speech.Decode (Item.Bytes (0 .. Byte_Offset (Place.Size) - 1), Item.Voice, Diags, Status);
+         Item.Held := Index;
+         Item.Silent := Status /= Ok;
+         if Status /= Out_Of_Memory then
+            Status := Ok;
+         end if;
+         return;
+      end if;
       if Place.Size > 0 then
          Item.Core.Decode_Block (Item.Bytes (0 .. Byte_Offset (Place.Size) - 1), 0, Next, Problem);
       end if;
@@ -739,7 +789,12 @@ package body Audiolib.Internal.Containers.MP4 is
          if Item.Held /= Index then
             --  Away from the packet before: start the decoder afresh, with the blocks this one needs before it.
             if Item.Held /= Index - 1 then
-               Item.Core.Reset;
+               if Item.Speech = null then
+                  Item.Core.Reset;
+               else
+                  Item.Speech.Reset;
+                  Item.Speech.Pass (Frame_Count (Early - Early mod Item.Alignment) * Frame_Count (Item.Block));
+               end if;
                for K in Early - Early mod Item.Alignment .. Index - 1 loop
                   Decode (Item, K, Ignored, Status);
                   if Status /= Ok then
@@ -755,9 +810,29 @@ package body Audiolib.Internal.Containers.MP4 is
                return;
             end if;
          end if;
-         Into.Prepare (Item.Channels, Count, Descriptions.Float_Samples, 0, Status);
+         if Item.Speech = null then
+            Into.Prepare (Item.Channels, Count, Descriptions.Float_Samples, 0, Status);
+         else
+            Into.Prepare (Item.Channels, Count, Descriptions.Integer_Samples, 16, Status);
+         end if;
          if Status /= Ok then
             D.Add (Diags, D.Out_Of_Memory_Condition, D.Error, "the output buffer");
+            return;
+         end if;
+         if Item.Speech /= null then
+            --  A packet with fewer frames than the first ends in silence.
+            declare
+               Plane : Buffers.Integer_Samples (0 .. Count - 1);
+            begin
+               for K in Plane'Range loop
+                  Plane (K) :=
+                    (if Item.Silent or else Inside + K >= Item.Voice.Frames then 0
+                     else Item.Voice.Integer_Sample (1, Inside + K));
+               end loop;
+               Into.Put (1, 0, Plane);
+            end;
+            Into.Set_Frames (Count);
+            Item.Next := Item.Next + Frame_Count (Count);
             return;
          end if;
          declare

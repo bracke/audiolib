@@ -140,6 +140,10 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `speex_bad_header` | `malformed`, `invalid_argument` | A Speex header that is cut or states a mode, rate, channel count, packet length or number of headers that is not defined; packets with neither a header nor a rate and one or two channels. |
 | `speex_unsupported` | `unsupported_feature` | Another version of the Speex bit stream than 4. |
 | `speex_bad_packet` | `malformed` (that packet) | A Speex packet that names a mode that does not exist, or ends within a frame; it gives no samples. |
+| `amr_bad_header` | `malformed`, `truncated`, `invalid_argument` | An AMR file with another mark, a number of channels that is not defined, or no whole frame; packets with a number of channels outside 1 to 6. |
+| `amr_bad_packet` | `malformed` (that packet) | An AMR packet with a frame of a reserved kind, one that is cut, or more than five seconds; it gives no samples. |
+| `amr_lost_sync` | warning | Bytes that are not AMR frames were skipped; reading goes on at the next four frames in a row. |
+| `amr_truncated_frame` | warning | The file ends within an AMR frame, which is ignored. |
 | `aiff_bad_chunk` | `malformed`, `truncated` | An AIFF file without `COMM` or `SSND`, or a chunk that is too short. |
 | `aiff_chunk_overflow` | warning | An AIFF chunk reaches beyond the file; it is cut there. |
 | `aiff_bad_format` | `malformed` | No channels, a sample size out of range, or a sampling rate that is no positive number. |

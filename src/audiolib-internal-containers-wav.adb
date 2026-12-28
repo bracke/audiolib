@@ -69,6 +69,8 @@ package body Audiolib.Internal.Containers.WAV is
          when 16#674F# | 16#6750# | 16#6751# | 16#676F# | 16#6770# | 16#6771# => Vorbis,
          when 16#F1AC# => FLAC,
          when 16#704F# | 16#7050# => Opus,
+         when 16#0057# | 16#0038# => AMR_NB,
+         when 16#0058# => AMR_WB,
          when 16#A109# => Speex,
          when others => Other_Codec);
 

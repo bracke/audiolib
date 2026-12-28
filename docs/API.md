@@ -77,7 +77,7 @@ also take a first frame, or nothing when the rate and channel count are given; a
 units. `A_DTS`, `dtsc`, `dtsh` and `dtsl` take a first frame, which is best since containers often describe the whole
 DTS-HD stream, or nothing, when the rate and channel count are given; a `ddts` payload is not read. `A_TTA1` takes the rate, the channels and the bits; a packet is one
 frame, the last of which may come out up to seven sample frames too long. `A_WAVPACK4` takes the rate and the channels, with or without the
-CodecPrivate; call `Examine` with one of the first packets, which knows the kind and the bits of the samples. `speex` takes the header packet of an Ogg stream, or a
+CodecPrivate; call `Examine` with one of the first packets, which knows the kind and the bits of the samples. `samr` and `sawb` (AMR) need nothing. `speex` takes the header packet of an Ogg stream, or a
 rate and one or two channels. Configuration bytes win over
 the container's numbers when they disagree
 (`config_mismatch` warning).

@@ -64,6 +64,9 @@ package Audiolib.Decoders is
    --  Speex: speex, and A_MS/ACM or WAVEFORMATEX with format tag A109; Private_Data may hold the header packet of Ogg,
    --  or nothing when Sample_Rate and Channels are given: the rate then tells the bands. Dropping the delay of encoder
    --  and decoder is the container's task.
+   --  AMR: samr and sawb (Private_Data is not used; there is one channel, whatever the container says), and A_MS/ACM or
+   --  WAVEFORMATEX with format tag 0057 (narrowband) or 0058 (wideband) and one to six channels. A packet holds frames
+   --  with the byte that states their kind, as in files; it gives Integer_Samples of 16 bits at 8 or 16 kHz.
    --  Other identifiers of known codecs (A_TRUEHD and more) are
    --  recognised and reported with Unsupported_Codec until the codec is supported.
 

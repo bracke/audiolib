@@ -26,7 +26,7 @@ stays normative; this file records how its open points were read.
 
 - 2026-12-28: the owner asked for the formats left out before, HE-AAC included, and allowed open decoders to be read where a
   format has no freely available specification; nothing is copied. TTA and WavPack (M16) and Speex (M17), left out on
-  2026-12-27, follow from it.
+  2026-12-27, follow from it, as does AMR (M18).
 
 ## WAV (M1)
 
@@ -428,3 +428,24 @@ stays normative; this file records how its open points were read.
 - **Damage**: a packet that names a mode that does not exist, or ends within a frame, gives an error and no samples; the position
   goes on by its length.
 - **Not read**: Speex in WAVE files; the packets of `A_MS/ACM` and WAVEFORMATEX with format tag 16#A109# are decoded.
+
+## AMR (M18, 3GPP TS 26.071 and TS 26.171 series)
+
+- **Exactness**: the standard defines the decoders by their fixed-point arithmetic, so they are done in the same saturating integer
+  operations and give the same samples to the last bit. OpenCORE, whose samples the tests hold, differs from the 3GPP source by one step
+  (8 of 32768) in narrowband comfort noise; the 3GPP source is followed.
+- **Samples** are `Integer_Samples` of 16 bits. The narrow band has 13 significant bits in them.
+- **Files** (RFC 4867 section 5): the length is the number of frames times 20 ms. The padding of the header bytes is passed over when it
+  is the same throughout. After bytes that are not frames, reading goes on at the next four frames in a row (`amr_lost_sync`); the time
+  of what was lost is not known and not filled in.
+- **Channels** have the speakers of RFC 3551 section 4.1.
+- **3GP**: a track has one channel, whatever its sample entry says (TS 26.244 prescribes two there). The first packet tells how many
+  frames each holds; a shorter one ends in silence.
+- **Damaged frames**: a frame marked as damaged (Q = 0) or lost is concealed as TS 26.091 and TS 26.191 describe. A packet that cannot be
+  taken apart gives an error and no samples; in 3GP files, silence of its length.
+- **Seeking** decodes two seconds before the target. The upper band of AMR-WB is noise of a generator that moves on by 320 numbers a
+  frame; a seek winds it on, so that this noise is the same. Comfort noise is random and starts anew: it differs, and the speech right
+  behind it a little, by up to 0.03 of full scale in the tests.
+- **Wave formats**: tag 16#0057# is the narrow and 16#0058# the wide band. FFmpeg writes the unregistered 16#0038# for the narrow band,
+  so that is read as well.
+- **Not read**: AMR in WAVE files, and AMR-WB+ (`sawp`), which is another codec.

@@ -115,6 +115,8 @@ package body Audiolib.Formats is
          return TTA_File;
       elsif Head = "wvpk" then
          return WavPack_File;
+      elsif Head = "#!AM" and then Prefix'Length >= 5 and then Text (Prefix, 0, 5) = "#!AMR" then
+         return AMR_File;
       elsif Head = "caff" then
          return CAF;
       elsif Prefix'Length >= 8 and then Text (Prefix, 4, 4) = "ftyp" then
