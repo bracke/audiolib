@@ -23,7 +23,11 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ Opus                  range decoder, packets, SILK, CELT, the elementary and multistream decoders
      ├─ AAC, AAC_Tables       configurations, ADTS headers, the block decoder and its constants
      ├─ AC3, AC3_Tables       AC-3 and Enhanced AC-3 headers, the frame decoder and its constants
-     ├─ DTS, DTS_Tables, .._Vectors  DTS headers, the core decoder and its constants
+     ├─ DTS, DTS_Tables, .._Vectors  DTS headers, the core decoder with its extensions, and constants
+     ├─ DTS_Assets, .._Speakers  extension substreams; speaker layouts and downmix routing
+     ├─ DTS_Lossless, .._Fixed   lossless sound, and the core in the integer arithmetic it builds on
+     ├─ DTS_Express, .._Tables   DTS Express
+     ├─ DTS_Frames            whole frames: which of these is played, and what stands in for it
      ├─ MPEG_Audio, .._Tables frame headers, the decoder of Layers I to III and its constants
      ├─ ADPCM                 the block layouts and decoders of Microsoft and IMA ADPCM
      ├─ WavPack               WavPack blocks: headers, entropy code, predictors, float and wide integers
@@ -89,7 +93,11 @@ table of packets with their first frames, the packet in use, and seeking to any 
 RF64 and Wave64 are other chunk headers in the WAVE reader.
 
 **DTS.** `Internal.DTS` parses frame headers, brings 14-bit and swapped words into order and decodes the core: side
-information, subband samples, prediction, joined channels, then one synthesis filterbank per channel. `Codecs.DTS` is the
+information, subband samples, prediction, joined channels, then one synthesis filterbank per channel. `DTS_Assets` finds
+the parts of an extension substream, `DTS_Lossless` decodes the lossless ones on top of the core of `DTS_Fixed`, which has the
+integer arithmetic of the specification, and `DTS_Express` the low bit rate ones. `DTS_Frames` joins them: it learns from a frame
+what the stream gives and decodes each frame to that; where a lossless part is missing or damaged, the core stands in, brought to
+the rate and resolution of the stream. `Codecs.DTS` is the
 packet decoder over it and `Containers.DTS` the reader of raw streams and DTS-HD files, which indexes the frames when it opens.
 
 **Opus.** `Internal.Opus.Ranges` is the range decoder of RFC 6716 §4.1 and `Opus.Packets` the TOC, frame

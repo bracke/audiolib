@@ -14,6 +14,7 @@ with Audiolib.Fixture_Codes;
 with Audiolib.Limits;
 with Audiolib_Fixtures.ADPCM;
 with Audiolib_Fixtures.DTS;
+with Audiolib_Fixtures.DTS_Express;
 with Audiolib_Fixtures.ALAC;
 with Audiolib_Fixtures.Catalogue;
 with Audiolib_Fixtures.FLAC;
@@ -24,7 +25,7 @@ with Audiolib_Tool_Support;
 --  Deterministic mutation fuzzing of every catalogue fixture through the reader (read, seek, read) and of
 --  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC, ADPCM, TTA, WavPack, Speex and AMR packets (and most
 --  configurations) through the packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg,
---  .oga, .opus, .aac, .ac3, .eac3, .dts, .mp3, .mp2, .wv, .tta, .spx, .amr and .awb files of DIR and its
+--  .oga, .opus, .aac, .ac3, .eac3, .dts, .dtshd, .mp3, .mp2, .wv, .tta, .spx, .amr and .awb files of DIR and its
 --  subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors; the oracle streams) are seeds too.
 --  A run fails when any input raises an exception or takes longer than the per-input time bound; the failing
 --  input is written to tests/fixtures/generated/ for reproduction.
@@ -134,6 +135,11 @@ procedure Fuzz_Audio is
             end;
       end case;
    end Mutate;
+
+   --  A frame of DTS Express without a checksum, which describes its stream.
+   Express_Frame : constant Byte_Array := Audiolib_Fixtures.DTS_Express.Random_Stream
+     ((Centre => True, Surround => True, Low => True, Checked => False, others => <>), 1, 1,
+      Audiolib.Fixture_Codes.Express_Code'Access);
 
    procedure Save (Name : String; Data : Byte_Array) is
       Dir : constant String := Audiolib_Tool_Support.Root & "/tests/fixtures/generated";
@@ -317,6 +323,19 @@ procedure Fuzz_Audio is
             Dec.Decode (Frame, Buffer, S);
          end;
       end if;
+      --  DTS Express without a checksum: the input in the place of the sound behind the description of the stream.
+      declare
+         Frame : Byte_Array := Express_Frame;
+         Tail  : constant Ada.Streams.Stream_Element_Offset :=
+           Ada.Streams.Stream_Element_Offset'Min (Input'Length, Frame'Length - 50);
+      begin
+         Audiolib.Decoders.From_Container ("A_DTS", Frame, 48_000, 6, 0, Config, Diags, S);
+         Dec.Configure (Config, S, Fuzz_Limits);
+         if S = Audiolib.Ok then
+            Frame (Frame'First + 50 .. Frame'First + 49 + Tail) := Input (Input'First .. Input'First + Tail - 1);
+            Dec.Decode (Frame, Buffer, S);
+         end if;
+      end;
       Audiolib.Decoders.From_Container
         ("A_DTS", Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min (Input'Length, 4_096)
                          - 1), 48_000, 6, 0, Config, Diags, S);
@@ -516,7 +535,8 @@ procedure Fuzz_Audio is
                end if;
             elsif (Extension (Name) = "flac" or else Extension (Name) = "ogg" or else Extension (Name) = "oga"
                    or else Extension (Name) = "opus" or else Extension (Name) = "aac"
-                   or else Extension (Name) = "ac3" or else Extension (Name) = "dts" or else Extension (Name) = "eac3"
+                   or else Extension (Name) = "ac3" or else Extension (Name) = "dts"
+                   or else Extension (Name) = "dtshd" or else Extension (Name) = "eac3"
                    or else Extension (Name) = "mp3" or else Extension (Name) = "mp2"
                    or else Extension (Name) = "wv" or else Extension (Name) = "tta" or else Extension (Name) = "spx"
                    or else Extension (Name) = "amr" or else Extension (Name) = "awb")

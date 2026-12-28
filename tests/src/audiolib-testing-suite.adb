@@ -5,6 +5,7 @@ with Audiolib.Testing.Test_AC3;
 with Audiolib.Testing.Test_MPEG;
 with Audiolib.Testing.Test_ADPCM;
 with Audiolib.Testing.Test_DTS;
+with Audiolib.Testing.Test_DTS_HD;
 with Audiolib.Testing.Test_ALAC;
 with Audiolib.Testing.Test_Lossless;
 with Audiolib.Testing.Test_Speex;
@@ -45,6 +46,7 @@ package body Audiolib.Testing.Suite is
       Add (Result, new Audiolib.Testing.Test_Playback.Test);
       Add (Result, new Audiolib.Testing.Test_ADPCM.Test);
       Add (Result, new Audiolib.Testing.Test_DTS.Test);
+      Add (Result, new Audiolib.Testing.Test_DTS_HD.Test);
       Add (Result, new Audiolib.Testing.Test_Lossless.Test);
       Add (Result, new Audiolib.Testing.Test_Speex.Test);
       Add (Result, new Audiolib.Testing.Test_AMR.Test);

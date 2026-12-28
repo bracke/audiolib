@@ -66,7 +66,18 @@ package Audiolib_Fixtures.DTS is
    --  Count random frames one after another.
    function Random_Stream (Item : Shape; Seed, Count : Positive; Codes : Coder) return Byte_Array;
 
-   --  An extension substream of Bytes bytes (at least 10) that says nothing else.
+   --  What an extension substream holds.
+   --  @enum Express_Sound DTS Express.
+   --  @enum Unknown_Sound A kind of sound that no decoder knows.
+   type Substream_Kind is (Express_Sound, Unknown_Sound);
+
+   --  The bytes of a substream before what it holds.
+   Substream_Header : constant := 18;
+
+   --  An extension substream with one asset, whose channels are not described.
+   function Substream (Data : Byte_Array; Kind : Substream_Kind) return Byte_Array;
+
+   --  An extension substream of Bytes bytes, more than Substream_Header, with sound of an unknown kind.
    function Extension (Bytes : Positive) return Byte_Array;
 
    --  The bytes of a frame that is stored high byte first, stored another way.

@@ -131,13 +131,14 @@ package body Audiolib.Capabilities is
       elsif Kind = Unknown_Container and then Codec = EAC3 then
          "ISO BMFF and QuickTime ec-3 (dec3) and Matroska A_EAC3: Enhanced AC-3 with up to 16 channels"
       elsif Kind = DTS_Stream and then Codec = DTS then
-         "the DTS core: 8 to 48 kHz, 1 to 5.1 channels, 16-bit and 14-bit words of either byte order;"
-         & " of DTS-ES, DTS 96/24 and DTS-HD the core only; .dtshd files;"
-         & " exact length, seeking with a lead-in of 4096 samples"
+         "DTS, DTS-ES, DTS 96/24, DTS-HD High Resolution, DTS-HD Master Audio (lossless) and DTS Express, also without"
+         & " a core: 8 to 192 kHz, 1 to 12 channels (more than 8 with Max_Channels), words of 16 and 14 bits in either"
+         & " byte order; .dtshd files; exact length and seeking"
       elsif Kind = WAV and then Codec = DTS then
-         "format tag 0x2001: DTS frames in the data chunk; the core only"
+         "format tag 0x2001: DTS frames in the data chunk"
       elsif Kind = Unknown_Container and then Codec = DTS then
-         "Matroska A_DTS and ISO BMFF dtsc, dtsh and dtsl: the DTS core with 1 to 5.1 channels, also of DTS-HD streams"
+         "Matroska A_DTS and ISO BMFF dtsc, dtsh, dtsl and dtse: DTS and its extensions, DTS-HD Master Audio (lossless)"
+         & " and DTS Express, 1 to 12 channels"
       elsif Kind = Unknown_Container and then Codec = ALAC then
          "ISO BMFF and QuickTime alac and Matroska A_ALAC (a magic cookie): 16, 20, 24 and 32 bits, 1 to 8 channels,"
          & " lossless"

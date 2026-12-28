@@ -1147,7 +1147,8 @@ package Audiolib_Fixtures.External is
 
    --  The DTS streams of FFmpeg's test collection (FATE): a DTS-ES stream, its reference samples (signed 16-bit
    --  little-endian, seven channels in channel mask order, of which the extension leaves the left, right, centre and
-   --  low frequency channels as in the core), and DTS-HD files of a few frames with every kind of core.
+   --  low frequency channels as in the core), DTS-HD files of a few frames with every kind of extension, those that
+   --  are not lossless with their reference samples (32-bit float, little-endian), and two longer DTS-HD streams.
    DTS_URL : constant String := "https://fate-suite.ffmpeg.org/dts/";
 
    --  The directory below tests/fixtures/external they are fetched into.
@@ -1216,7 +1217,43 @@ package Audiolib_Fixtures.External is
        32_352, "ab29359bd0fbb958ce730496243aa082f4e8cdbd4cf058fe59867db130d755ad"),
       (DTS_Sample,
        new String'("dcadec-suite/xxch_71_24_48_2046.dtshd"),
-       19_320, "aa9055e58c50a055ed730b280b48c29ee447ae46af71f7c1ba71c621c0e742a1")];
+       19_320, "aa9055e58c50a055ed730b280b48c29ee447ae46af71f7c1ba71c621c0e742a1"),
+      (DTS_Sample,
+       new String'("dcadec-suite/core_51_24_48_768_0.f32"),
+       73_728, "30ecc717c6bb85605e5773c3f182ab5749002ab5f62f5e102d6bbd06b4d32433"),
+      (DTS_Sample,
+       new String'("dcadec-suite/core_51_24_48_768_1.f32"),
+       73_728, "3c39203d0ec6aa9b7b171c9fb6842cc3737eba99b6c30e9af8342f07292dee78"),
+      (DTS_Sample,
+       new String'("dcadec-suite/x96_51_24_96_1509.f32"),
+       147_456, "1bd91206d40bb89b23400770d800ff0126ab183848b6edc7f0b15029ea5ef4ac"),
+      (DTS_Sample,
+       new String'("dcadec-suite/x96_xch_61_24_96_3840.f32"),
+       172_032, "9efb8deeaab791e8ea02fd89f1a7129461baa5d5541846258aa1d10ad5253fd3"),
+      (DTS_Sample,
+       new String'("dcadec-suite/x96_xxch_71_24_96_3840.f32"),
+       196_608, "9f27925bd8f119e850325b71c406f41a7a986cb7d669d77af1721a88ded9529b"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xbr_51_24_48_3840.f32"),
+       73_728, "b5ffeb3e9f23833e115cf855a9923d9807123db8b7dd46e34bda4bb9d98b0232"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xbr_xch_61_24_48_3840.f32"),
+       86_016, "77be0daed1ba2ba0555f1841b3b31230fde5229212b7f9285b205f0e727f7233"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xbr_xxch_71_24_48_3840.f32"),
+       98_304, "e9690b6cfc141ea7e2099f6d4037bc36f87b03ba8bb83912ba3c8b6775186648"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xch_61_24_48_768.f32"),
+       86_016, "21a9dd66642f5cff10bc943a9aa49627e7515d7eae7fc045469791a8a6f73574"),
+      (DTS_Sample,
+       new String'("dcadec-suite/xxch_71_24_48_2046.f32"),
+       98_304, "370527a062928e55bfdd3c707c23084f52985e93de56bf31d35888e42b7cded1"),
+      (DTS_Sample,
+       new String'("dtsx_7.1.4_24bit.dts"),
+       17_532, "f3b5ac8a758fbf341805d00878a91507c4c663f9466a1bb56a5a3a93813da517"),
+      (DTS_Sample,
+       new String'("master_audio_7.1_24bit.dts"),
+       6_598_176, "227f1008f9529b2bdf937ce856d2562d0128162ac930e2579ef4b8fd7474ee18")];
 
    --  The MPEG audio test vectors of minimp3 (CC0-1.0) at a pinned commit: streams of Layers I, II and III, among them
    --  ones made from the conformance streams of ISO/IEC 11172-4 and 13818-4. Each stream is followed by its

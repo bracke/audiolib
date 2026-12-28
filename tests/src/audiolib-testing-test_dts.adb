@@ -1,8 +1,4 @@
-with Ada.Containers.Vectors;
-with Ada.Directories;
 with Ada.Numerics.Long_Elementary_Functions;
-with Ada.Streams.Stream_IO;
-with Ada.Unchecked_Conversion;
 with GNAT.SHA256;
 with Interfaces;
 with Audiolib.Buffers;
@@ -13,6 +9,7 @@ with Audiolib.Fixture_Codes;
 with Audiolib.Formats;
 with Audiolib.Limits;
 with Audiolib.Readers;
+with Audiolib.Testing.DTS_Support;
 with Audiolib.Testing.Support;
 with Audiolib_Fixtures.DTS;
 with Audiolib_Fixtures.DTS_Oracle;
@@ -20,6 +17,7 @@ with Audiolib_Fixtures.External;
 
 package body Audiolib.Testing.Test_DTS is
 
+   use Audiolib.Testing.DTS_Support;
    use Audiolib.Testing.Support;
    use Interfaces;
    use type Byte;
@@ -30,8 +28,6 @@ package body Audiolib.Testing.Test_DTS is
    use type Audiolib.Descriptions.Sample_Kind;
    use type Audiolib.Diagnostics.Diagnostic_Code;
 
-   package DG renames Audiolib.Diagnostics;
-   package Desc renames Audiolib.Descriptions;
    package F renames Audiolib_Fixtures.DTS;
    package Oracle renames Audiolib_Fixtures.DTS_Oracle;
    package X renames Audiolib_Fixtures.External;
@@ -41,129 +37,7 @@ package body Audiolib.Testing.Test_DTS is
    --  FFmpeg's decoder rounds its subband samples to 24 bits.
    Oracle_Tolerance : constant Long_Float := 2.0 ** (-14);
 
-   package Float_Vectors is new Ada.Containers.Vectors (Natural, Long_Float);
-   type Channel_Floats is array (1 .. 8) of Float_Vectors.Vector;
-
-   function Count (Item : Float_Vectors.Vector) return Natural is (Natural (Float_Vectors.Length (Item)));
-
-   function Image (V : Long_Float) return String is (Long_Float'Image (V));
-
-   No_Bytes : constant Byte_Array := [1 .. 0 => 0];
-
-   function In_Tests (Path : String) return String is
-     (if Ada.Directories.Exists (Path) then Path else Path (Path'First + 6 .. Path'Last));
-
    function Oracle_Directory return String is (In_Tests (Oracle.Directory));
-
-   function Load (Path : String) return Byte_Array is
-      use Ada.Streams.Stream_IO;
-      File : File_Type;
-   begin
-      Open (File, In_File, Path);
-      declare
-         Result : Byte_Array (1 .. Byte_Offset (Size (File)));
-         Last   : Byte_Offset;
-      begin
-         Read (File, Result, Last);
-         Close (File);
-         return Result (1 .. Last);
-      end;
-   end Load;
-
-   function To_Float is new Ada.Unchecked_Conversion (Unsigned_32, IEEE_Float_32);
-
-   --  Little-endian 32-bit float number Index of Data.
-   function F32 (Data : Byte_Array; Index : Natural) return Long_Float is
-     (declare
-        P : constant Byte_Offset := Data'First + Byte_Offset (4 * Index);
-      begin
-        Long_Float (To_Float (Unsigned_32 (Data (P)) or Shift_Left (Unsigned_32 (Data (P + 1)), 8)
-                              or Shift_Left (Unsigned_32 (Data (P + 2)), 16)
-                              or Shift_Left (Unsigned_32 (Data (P + 3)), 24))));
-
-   procedure Append (B : Audiolib.Buffers.Buffer; To : in out Channel_Floats) is
-   begin
-      for C in 1 .. B.Channels loop
-         for N in 0 .. B.Frames - 1 loop
-            To (C).Append (B.Float_Sample (C, N));
-         end loop;
-      end loop;
-   end Append;
-
-   --  Add the diagnostics of the last operation to To.
-   procedure Collect (List : DG.Diagnostic_List; To : in out DG.Diagnostic_List) is
-   begin
-      for K in 1 .. List.Count loop
-         DG.Add (To, List.Items (K).Code, List.Items (K).Severity, DG.Detail_Text (List.Items (K)));
-      end loop;
-   end Collect;
-
-   --  Read R to its end; Diags gets the diagnostics of every read.
-   procedure Drain (R : in out Audiolib.Readers.Reader; Samples : in out Channel_Floats; Status : out Status_Code;
-                    Diags : in out DG.Diagnostic_List; Step : Positive := 4_096) is
-      B : Audiolib.Buffers.Buffer;
-   begin
-      loop
-         R.Read (B, Step, Status);
-         Collect (R.Diagnostics, Diags);
-         exit when Status /= Ok;
-         Append (B, Samples);
-      end loop;
-   end Drain;
-
-   --  Read Data to its end.
-   procedure Decode (Data : Byte_Array; Samples : out Channel_Floats; Status : out Status_Code;
-                     Diags : out DG.Diagnostic_List; Step : Positive := 4_096) is
-      R : Audiolib.Readers.Reader;
-   begin
-      Samples := [others => Float_Vectors.Empty_Vector];
-      R.Open_Memory (Data, Status);
-      Diags := R.Diagnostics;
-      if Status = Ok then
-         Drain (R, Samples, Status, Diags, Step);
-      end if;
-   end Decode;
-
-   function Same (A, B : Channel_Floats; Channels : Positive; Skip : Natural := 0) return Boolean is
-     (Count (A (1)) + Skip = Count (B (1))
-      and then (for all C in 1 .. Channels =>
-                  (for all N in 0 .. Count (A (C)) - 1 => A (C) (N) = B (C) (N + Skip))));
-
-   --  Configure Dec for packets; Status is that of the failing step.
-   procedure Setup (Dec : in out Audiolib.Decoders.Decoder; Config_Data : Byte_Array; Status : out Status_Code;
-                    Diags : out DG.Diagnostic_List; Id : String := "A_DTS"; Rate, Channels : Natural := 0;
-                    Bounds : Audiolib.Limits.Limits := Audiolib.Limits.Default)
-   is
-      Config : Audiolib.Decoders.Configuration;
-   begin
-      Audiolib.Decoders.From_Container (Id, Config_Data, Rate, Channels, 16, Config, Diags, Status);
-      if Status = Ok then
-         Dec.Configure (Config, Status, Bounds);
-         if Diags.Count = 0 then
-            Diags := Dec.Diagnostics;
-         end if;
-      end if;
-   end Setup;
-
-   --  The channel of the description written K-th in channel mask order (FFmpeg's order), or K.
-   function Mask_Order (Info : Desc.Description; K : Positive) return Positive is
-      Seen : Natural := 0;
-   begin
-      if Info.Positions (1) = Desc.Unassigned then
-         return K;       --  two programmes, and the low frequency channel last
-      end if;
-      for Position in Desc.Speaker_Position range Desc.Front_Left .. Desc.Top_Back_Right loop
-         for C in 1 .. Info.Channels loop
-            if Info.Positions (C) = Position then
-               Seen := Seen + 1;
-               if Seen = K then
-                  return C;
-               end if;
-            end if;
-         end loop;
-      end loop;
-      return K;
-   end Mask_Order;
 
    --  Count random frames, from index 1 on.
    function Stream_Of (Item : F.Shape; Seed, Count : Positive) return Byte_Array is
@@ -188,18 +62,6 @@ package body Audiolib.Testing.Test_DTS is
       return Tag ("RIFF") & LE (4 + 8 + 18 + 8 + Data'Length, 4) & Tag ("WAVE") & Tag ("fmt ") & LE (18, 4) & Format
         & Tag ("data") & LE (Data'Length, 4) & Data;
    end Wave;
-
-   --  A DTS-HD file with Data in its stream chunk.
-   function DTS_HD (Data : Byte_Array; Named : String := "STRMDATA") return Byte_Array is
-      function Tag (Text : String) return Byte_Array is
-        ([for K in 1 .. Byte_Offset (Text'Length) => Character'Pos (Text (Text'First + Natural (K) - 1))]);
-      function Size (Value : Natural) return Byte_Array is
-        ([0, 0, 0, 0, Byte (Value / 2 ** 24), Byte (Value / 2 ** 16 mod 256), Byte (Value / 256 mod 256),
-          Byte (Value mod 256)]);
-   begin
-      return Tag ("DTSHDHDR") & Size (30) & Byte_Array'([1 .. 30 => 1]) & Tag (Named) & Size (Data'Length) & Data
-        & Tag ("BLACKOUT") & Size (500) & Byte_Array'([1 .. 500 => 16#7F#]);
-   end DTS_HD;
 
    Stereo : constant F.Shape := (others => <>);
    Wide   : constant F.Shape :=
@@ -251,7 +113,15 @@ package body Audiolib.Testing.Test_DTS is
       Count : constant array (0 .. 9) of Positive := [1, 2, 2, 2, 2, 3, 3, 4, 4, 5];
       Five_One : constant Position_Array :=
         [Front_Left, Front_Right, Front_Center, Low_Frequency, Side_Left, Side_Right, others => Unassigned];
+      Six_One   : constant Position_Array :=
+        [Front_Left, Front_Right, Front_Center, Low_Frequency, Back_Center, Side_Left, Side_Right,
+         others => Unassigned];
+      Seven_One : constant Position_Array :=
+        [Front_Left, Front_Right, Front_Center, Low_Frequency, Back_Left, Back_Right, Side_Left, Side_Right,
+         others => Unassigned];
       type Rate_Table is array (1 .. 13) of Natural;
+      type Rate_Row is array (Positive range <>) of Positive;
+      type Id_Row is array (Positive range <>) of String (1 .. 16);
       Rates : constant Rate_Table :=
         [8_000, 16_000, 32_000, 0, 0, 11_025, 22_050, 44_100, 0, 0, 12_000, 24_000, 48_000];
    begin
@@ -277,35 +147,26 @@ package body Audiolib.Testing.Test_DTS is
                  "no setup," & Channels'Image & " channels", 44_100, Channels, "dtsc");
       end loop;
       for Channels in 6 .. 8 loop
-         Layout ([0, 0, 16#BB#, 16#80#, 0, 23, 6, 1], Five_One, 6, "a ddts payload," & Channels'Image & " channels",
-                 Given => Channels, Id => "dtsh");
+         Layout ([0, 0, 16#BB#, 16#80#, 0, 23, 6, 1],
+                 (case Channels is when 6 => Five_One, when 7 => Six_One, when others => Seven_One), Channels,
+                 "a ddts payload," & Channels'Image & " channels", Given => Channels, Id => "dtsh");
       end loop;
       Expect ("dtsc", No_Bytes, Invalid_Argument, DG.Config_Bad_Private, "nine channels", 48_000, 9);
       Expect ("dtsc", No_Bytes, Invalid_Argument, DG.Config_Bad_Private, "no channel count", 48_000, 0);
       Expect ("dtsc", No_Bytes, Invalid_Argument, DG.Config_Bad_Private, "96001 Hz without a frame", 96_001, 6);
-      Expect ("dtse", No_Bytes, Unsupported_Feature, DG.Dts_Unsupported, "DTS Express", 48_000, 2);
-      Expect ("A_DTS/EXPRESS", No_Bytes, Unsupported_Feature, DG.Dts_Unsupported, "DTS Express", 48_000, 2);
-      --  The rate of a whole DTS-HD stream stands for that of its core.
-      for K in Positive range 1 .. 6 loop
-         declare
-            Whole : constant array (Positive range 1 .. 6) of Positive :=
-              [64_000, 128_000, 88_200, 176_400, 96_000, 192_000];
-            Core  : constant array (Positive range 1 .. 6) of Positive :=
-              [32_000, 32_000, 44_100, 44_100, 48_000, 48_000];
-            Dec   : Audiolib.Decoders.Decoder;
-            S     : Status_Code;
-            Diags : DG.Diagnostic_List;
-         begin
-            Setup (Dec, No_Bytes, S, Diags, "dtsh", Whole (K), 8);
-            Check (S = Ok and then Dec.Description.Sample_Rate = Core (K) and then Dec.Description.Channels = 6,
-                   "dtsh of" & Whole (K)'Image & " Hz: " & S'Image);
-         end;
+      --  The rate of the container is that of the whole DTS-HD stream.
+      for Rate of Rate_Row'[64_000, 128_000, 88_200, 176_400, 96_000, 192_000] loop
+         Layout (No_Bytes, Seven_One, 8, "dtsh of" & Rate'Image & " Hz", Rate, 8, "dtsh");
+      end loop;
+      for Id of Id_Row'["A_DTS/EXPRESS   ", "dtse            "] loop
+         Layout (No_Bytes, Plain (2), 2, "DTS Express without a setup", 48_000, 2,
+                 Id (1 .. (if Id (1) = 'A' then 13 else 4)));
       end loop;
       --  The frame decides.
       Expect ("A_DTS", Stream_Of (Wide, 1, 1), Ok, DG.Config_Mismatch, "a container of eight channels", 48_000, 8);
       Expect ("A_DTS", Stream_Of (Wide, 1, 1), Ok, DG.Config_Mismatch, "a container of 96 kHz", 96_000, 6);
       --  Invalid and unsupported ones.
-      Expect ("A_DTS", F.Extension (200), Unsupported_Feature, DG.Dts_Unsupported, "a stream without a core");
+      Expect ("A_DTS", F.Extension (200), Unsupported_Feature, DG.Dts_Unsupported, "sound of an unknown kind");
       Expect ("A_DTS", Stream_Of (Stereo, 1, 1) (1 .. 12), Truncated, DG.Dts_Bad_Configuration, "12 bytes");
       declare
          Data : Byte_Array := Stream_Of (Stereo, 1, 1);
@@ -369,26 +230,6 @@ package body Audiolib.Testing.Test_DTS is
             end;
          end loop;
       end;
-      for K in 3 .. X.DTS_Files'Last loop
-         declare
-            Name : String renames X.DTS_Files (K).Name.all;
-            R    : Audiolib.Readers.Reader;
-            Got  : Channel_Floats;
-         begin
-            R.Open_File (Directory & "/" & Name, S);
-            Diags := R.Diagnostics;
-            if Name (Name'Last - 9 .. Name'Last) = "none.dtshd" then
-               Check_Status (S, Unsupported_Feature, Name & " has no core");
-               Check_Diagnostic (Diags, DG.Dts_Unsupported, Name);
-            else
-               Check_Status (S, Ok, Name & " opens");
-               Drain (R, Got, S, Diags);
-               Check (S = End_Of_Stream and then Diags.Count = 0 and then R.Description.Channels = 6
-                      and then R.Description.Sample_Rate = 48_000 and then Count (Got (6)) = 3_072
-                      and then (for some N in 0 .. 3_071 => Got (1) (N) /= 0.0), Name & " decodes");
-            end if;
-         end;
-      end loop;
    end Published_Streams;
 
    ---------------------------------------------------------------------------------------------------------------
@@ -480,7 +321,7 @@ package body Audiolib.Testing.Test_DTS is
                             What & " as " & Stored'Image & " gives "
                             & S'Image & Diags.Count'Image & Count (Got (1))'Image);
                   end loop;
-                  Decode (Plain (1 .. First) & F.Extension (10 + 7 * Seed) & F.Extension (60)
+                  Decode (Plain (1 .. First) & F.Extension (20 + 7 * Seed) & F.Extension (60)
                           & Plain (First + 1 .. Plain'Last) & F.Extension (3_000), Got, S, Diags);
                   Check (S = End_Of_Stream and then Diags.Count = 0 and then Same (Got, Want, Total),
                          What & " with extensions");
@@ -865,7 +706,7 @@ package body Audiolib.Testing.Test_DTS is
       use AUnit.Test_Cases.Registration;
    begin
       Register_Routine (T, Configurations'Access, "M13-01 DTS configurations: rates, layouts, first frames");
-      Register_Routine (T, Published_Streams'Access, "M13-02 DTS-ES and DTS-HD streams decode as their references");
+      Register_Routine (T, Published_Streams'Access, "M13-02 a DTS-ES stream decodes as its reference");
       Register_Routine (T, Oracle_Cases'Access, "M13-03 random DTS frames equal the oracle");
       Register_Routine (T, Every_Tool'Access, "M13-03 every DTS arrangement, frame length, tool and storage decodes");
       Register_Routine (T, Framing'Access, "M13-04 DTS framing: tags, cut frames, lost and false synchronisation");

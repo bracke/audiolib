@@ -83,6 +83,11 @@
   tags 16#0057#, 16#0038# and 16#0058# of wave formats); every rate, comfort noise, concealment; the samples of the 3GPP decoders bit for bit;
   exact length and seeking; the offline oracle (`make_amr_oracle`, 19 committed cases); fuzzing. `Audiolib.AMR_NB`, `AMR_WB`,
   `AMR_File` and the diagnostics `amr_*` are new enumeration values.
+- M19: DTS-HD: the extensions of the core (DTS-ES, DTS 96/24, High Resolution), lossless sound (Master Audio) with 16 or 24
+  bits up to 192 kHz and 12 channels, DTS Express, and streams without a core, in raw streams, `.dtshd` files, WAVE files and
+  packets (now also `dtse`). Streams that played as their core now give all their channels, their full rate and, when lossless,
+  integer samples. `.dtshd` files start without the delay of their encoder. 21 published files, 10 random DTS Express
+  streams (`make_dts_oracle`) and fuzzing.
 - M15: HE-AAC and HE-AAC v2: spectral band replication and parametric stereo in ADTS, WAVE and MP4 files and in packets,
   announced in any of the ways of the standard or found in the first block; output at twice the coded rate or at the coded
   one; 1024 and 960-sample frames. `Decoders.Examine` learns from a packet what a configuration leaves unsaid.

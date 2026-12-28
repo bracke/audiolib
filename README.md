@@ -41,8 +41,8 @@ packet-level decoder interface, and neither crate depends on the other.
   `ac-3`, `ec-3` and Matroska `A_AC3`, `A_EAC3` packets: 32 to 48 kHz, up to 5.1 (AC-3) and 7.1 channels and
   more (Enhanced AC-3), exact seeking. No patent licence comes with these decoders either.
 - **DTS** (ETSI TS 102 114): the core, 8 to 48 kHz and up to 5.1 channels, in raw streams (`.dts`), DTS-HD files
-  (`.dtshd`) and as Matroska `A_DTS` and ISO BMFF `dtsc`, `dtsh` and `dtsl` packets, exact seeking. Of DTS-ES, DTS 96/24
-  and DTS-HD streams only the core is decoded. No patent licence comes with it.
+  (`.dtshd`) and as Matroska `A_DTS` and ISO BMFF `dtsc`, `dtsh`, `dtsl` and `dtse` packets, exact seeking. DTS-ES, DTS
+  96/24, DTS-HD High Resolution, DTS-HD Master Audio (bit-exact) and DTS Express play in full. No patent licence comes with it.
 - **MP3, MP2 and MP1** (MPEG-1 and MPEG-2 audio Layers I to III, MPEG-2.5 Layer III) in raw streams (`.mp3`, `.mp2`)
   and as Matroska `A_MPEG/L1` to `A_MPEG/L3` and QuickTime `.mp3` packets: 8 to 48 kHz, constant, variable and free
   bit rates, ID3 and APE tags skipped, the encoder's delay removed, exact length and seeking.

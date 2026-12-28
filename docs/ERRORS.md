@@ -113,8 +113,8 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `ac3_lost_sync` | warning | Bytes that are not AC-3 frames were skipped. |
 | `ac3_truncated_frame` | warning | The source ends inside an AC-3 frame, which is ignored. |
 | `dts_bad_configuration` | `malformed`, `truncated` | A first DTS frame that is cut off or uses a reserved value, a raw stream without one complete frame (`truncated`), or a DTS-HD file without the chunk `STRMDATA`. |
-| `dts_unsupported` | `unsupported_feature` | A stream that uses what is left out: another version, a user-defined channel arrangement, DTS-HD without a core, or channels or a rate that change to what the description does not hold. |
-| `dts_bad_frame` | `malformed`, `truncated` (that packet); warning in raw streams | A damaged DTS frame, with the reason in the text. A packet gives no samples; a raw stream delivers silence of the frame's length. |
+| `dts_unsupported` | `unsupported_feature` | A stream that uses what is left out: another version, a user-defined channel arrangement, sound of a kind that the specification does not define, several programmes without a core, or channels or a rate that change to what the description does not hold. |
+| `dts_bad_frame` | `malformed`, `truncated` (that packet); warning in raw streams | A damaged DTS frame, with the reason in the text. A packet gives no samples; a raw stream delivers silence of the frame's length. As a warning also a frame that plays in part, as when the core stands in for damaged lossless sound. |
 | `dts_lost_sync` | warning | Bytes that are not DTS frames were skipped. |
 | `dts_truncated_frame` | warning | The source ends inside a DTS frame, which is ignored. |
 | `alac_bad_configuration` | `malformed` | A magic cookie shorter than 24 bytes, or one whose frame length, entropy parameter, channel count or sampling rate is 0. |

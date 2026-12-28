@@ -2,6 +2,7 @@ with Audiolib.Diagnostics;
 with Audiolib.Internal.AAC;
 with Audiolib.Internal.AC3;
 with Audiolib.Internal.DTS;
+with Audiolib.Internal.DTS_Frames;
 with Audiolib.Internal.FLAC;
 with Audiolib.Internal.MPEG_Audio;
 
@@ -87,7 +88,8 @@ package body Audiolib.Formats is
       Result : Internal.DTS.Problem;
    begin
       Internal.DTS.Parse_Header (Prefix, Prefix'First, Header, Result);
-      return Result in Internal.DTS.No_Problem | Internal.DTS.Unsupported_Problem;
+      return Result in Internal.DTS.No_Problem | Internal.DTS.Unsupported_Problem
+        or else Internal.DTS_Frames.Is_Substream (Prefix, Prefix'First);
    end DTS_Header;
 
    function Detect (Prefix : Byte_Array) return Container_Kind is

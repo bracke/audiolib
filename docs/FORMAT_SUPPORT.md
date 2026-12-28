@@ -42,7 +42,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | alac | verified | ISO BMFF and QuickTime alac and Matroska A_ALAC (a magic cookie): 16, 20, 24 and 32 bits, 1 to 8 channels, lossless |
 | packets | mpeg-audio | verified | Matroska A_MPEG/L1, A_MPEG/L2 and A_MPEG/L3 and QuickTime .mp3: whole MPEG audio frames |
 | packets | adpcm | verified | QuickTime ima4 (IMA ADPCM), and Microsoft and IMA ADPCM with a WAVEFORMATEX: Matroska A_MS/ACM and the like |
-| packets | dts | verified | Matroska A_DTS and ISO BMFF dtsc, dtsh and dtsl: the DTS core with 1 to 5.1 channels, also of DTS-HD streams |
+| packets | dts | verified | Matroska A_DTS and ISO BMFF dtsc, dtsh, dtsl and dtse: DTS and its extensions, DTS-HD Master Audio (lossless) and DTS Express, 1 to 12 channels |
 | packets | tta | verified | Matroska A_TTA1: 8 to 24 bits, checksums |
 | packets | wavpack | verified | 8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction file; checksums; Matroska A_WAVPACK4; no one-bit sound (DSD) |
 | packets | speex | verified | narrowband, wideband and ultra-wideband, every bit rate and variable ones, silence, intensity stereo |
@@ -53,7 +53,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | wav | ac3 | verified | format tag 0x2000: AC-3 frames in the data chunk, exact seeking |
 | wav | mpeg-audio | verified | format tags 0x0050 and 0x0055: MPEG audio frames in the data chunk, exact seeking |
 | wav | adpcm | verified | format tags 0x0002 (Microsoft, 1 and 2 channels) and 0x0011 (IMA): 4-bit codes, the length of the fact chunk, exact seeking |
-| wav | dts | verified | format tag 0x2001: DTS frames in the data chunk; the core only |
+| wav | dts | verified | format tag 0x2001: DTS frames in the data chunk |
 | flac | flac | verified | RFC 9639 streamable and non-subset streams: 4 to 32 bits, 1 to 8 channels, fixed and variable blocks, CRC and MD5 checked, seek tables, Vorbis comments, streams without metadata |
 | ogg | flac | verified | the Ogg FLAC mapping 1.0: one FLAC frame per packet, CRC and MD5 checked, exact seeking |
 | ogg | vorbis | verified | Vorbis I in Ogg (RFC 3533): every floor, residue, mapping and codebook type, 1 to 8 channels, page CRC checked, granule trimming, multiplexed and chained streams, exact seeking |
@@ -66,7 +66,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | caf | pcm | verified | linear PCM of either byte order: signed 1 to 32-bit integers, float 32 and 64-bit; A-law and mu-law |
 | caf | alac | verified | ALAC with its packet table: 16, 20, 24 and 32 bits, 1 to 8 channels, exact length and seeking |
 | caf | adpcm | verified | ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768 |
-| dts | dts | verified | the DTS core: 8 to 48 kHz, 1 to 5.1 channels, 16-bit and 14-bit words of either byte order; of DTS-ES, DTS 96/24 and DTS-HD the core only; .dtshd files; exact length, seeking with a lead-in of 4096 samples |
+| dts | dts | verified | DTS, DTS-ES, DTS 96/24, DTS-HD High Resolution, DTS-HD Master Audio (lossless) and DTS Express, also without a core: 8 to 192 kHz, 1 to 12 channels (more than 8 with Max_Channels), words of 16 and 14 bits in either byte order; .dtshd files; exact length and seeking |
 | mp4 | aac | verified | the first sound track's mp4a sample entry (ISO BMFF and QuickTime versions 0 to 2): AAC-LC, Main, SSR, LTP, HE-AAC and HE-AAC v2, 7.35 to 96 kHz, 1 to 8 channels, the first edit with media of the edit list applied, exact seeking; not movie fragments |
 | mp4 | amr-nb | verified | 8 kHz, 4.75 to 12.2 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; samr tracks, one channel |
 | mp4 | amr-wb | verified | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; sawb tracks, one channel |
@@ -210,8 +210,18 @@ it differs, so this page cannot claim more than the library reports. `verified` 
   frequency channel; 8 to 48 kHz; every code book, block codes, transients, prediction, vector quantised and joined
   subbands, sums and differences, both filters; 16-bit and 14-bit words of either byte order. Raw streams and `.dtshd` files with
   exact length and seeking; WAVE files with format tag 16#2001#; packets of `A_DTS`, `dtsc`, `dtsh`, `dtsl` and of a WAVEFORMATEX.
-  The extensions of DTS-ES, DTS 96/24 and DTS-HD are passed over, so that these play as their core. Verified against FFmpeg
+  The extensions are described under DTS-HD. Verified against FFmpeg
   on random frames (within 2^-14) and against published streams.
+- **DTS-HD** (M19, ETSI TS 102 114): the channel extensions XCh and XXCh, the frequency extension X96 and the resolution
+  extension XBR; lossless sound (XLL) of 16 and 24 bits, 44.1 to 192 kHz, with and without a core; DTS Express (LBR) of 8 to
+  48 kHz with a centre channel, a front and a surround pair and a low frequency channel. Ten published files with extensions
+  equal their references within 5 x 10^-7, eleven lossless ones, of 6 to 12 channels, FFmpeg's output bit for bit. Ten random
+  DTS Express streams equal a decoder built from FFmpeg's with the window of the specification within 10^-6 of their peak
+  (2 x 10^-3 in the low frequency channel, whose filter FFmpeg has in single precision); no published stream of DTS Express
+  with audible sound was found. Seeks give the samples of the linear decode, but for the noise of DTS Express. With
+  more channels than `Max_Channels` the height channels stay mixed into the others, or the core alone is played.
+  Not supported: several programmes in a substream, a core inside a substream, sound for other listeners in further
+  substreams, DTS Express with other speakers or a band limit of 2/3, 1/3 or 1/8, and the objects of DTS:X.
 - **RF64, BW64 and Wave64** (M16): WAVE files with 64-bit sizes; everything that WAVE files hold.
 - **AIFF, AIFF-C and AU** (M16): signed integers of 1 to 32 bits (AU: 8, 16, 24 and 32), float 32 and 64-bit, A-law and mu-law; in
   AIFF-C also little-endian (`sowt`), unsigned (`raw `) and `ima4`. Exact seeking; the text chunks `NAME`, `AUTH`, `(c) ` and `ANNO` and the
@@ -241,7 +251,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 ## Not supported
 
 Encoding, resampling, device output, embedded pictures, AC-3 at halved sampling
-rates, the extensions of DTS and DTS-HD without a core (DTS Express, some lossless streams), WavPack with one-bit sound (DSD) and its
+rates, WavPack with one-bit sound (DSD) and its
 correction files, encrypted TTA, and other codecs; Opus forward error correction (LBRR data is
 skipped, as the reference does when FEC is off); FLAC streams whose properties change mid-stream; chained Ogg
 links whose codec, channels or rate change; Theora streams in Ogg (reported and ignored); Speex and AMR in WAVE files; the

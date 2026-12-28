@@ -368,13 +368,15 @@ package body Audiolib.Decoders is
             Result.Setup := Byte_Holders.To_Holder (Private_Data);
          end;
          return;
-      elsif Identifier in "A_DTS" | "A_DTS/LOSSLESS" | "dtsc" | "dtsh" | "dtsl" then
+      elsif Identifier in "A_DTS" | "A_DTS/LOSSLESS" | "A_DTS/EXPRESS" | "dtsc" | "dtsh" | "dtsl" | "dtse" then
          --  The first frame, or else a ddts payload (ETSI TS 102 114 annex E) or nothing.
          declare
             Parsed : Internal.Codecs.DTS.Stream_Info;
          begin
             Result.Codec := DTS;
-            Internal.Codecs.DTS.Parse_Setup (Private_Data, Sample_Rate, Channels, Parsed, Diags, Status);
+            Internal.Codecs.DTS.Parse_Setup
+              (Private_Data, Sample_Rate, Channels,
+               (Limits.Default with delta Max_Channels => Limits.Hard_Max_Channels), True, Parsed, Diags, Status);
             if Status /= Ok then
                return;
             end if;
@@ -382,13 +384,6 @@ package body Audiolib.Decoders is
             Result.Channels := Parsed.Layout.Count;
             Result.Setup := Byte_Holders.To_Holder (Private_Data);
          end;
-         return;
-      elsif Identifier in "A_DTS/EXPRESS" | "dtse" then
-         Result.Codec := DTS;
-         Audiolib.Diagnostics.Add
-           (Diags, Audiolib.Diagnostics.Dts_Unsupported, Audiolib.Diagnostics.Error,
-            "DTS Express has no core, which alone is decoded");
-         Status := Unsupported_Feature;
          return;
       elsif Identifier in "mp4a" | "A_AAC" | "A_AAC/MPEG2/LC" | "A_AAC/MPEG4/LC" | "A_AAC/MPEG2/MAIN"
                            | "A_AAC/MPEG4/MAIN" | "A_AAC/MPEG4/LTP" | "A_AAC/MPEG2/SSR" | "A_AAC/MPEG4/SSR"
@@ -545,6 +540,22 @@ package body Audiolib.Decoders is
                  (Kind           => (if Stream.Kind = Descriptions.Float_Samples then Audiolib.PCM_Layouts.IEEE_Float
                                      else Audiolib.PCM_Layouts.Signed_Integer),
                   Container_Bits => Stream.Bits, Valid_Bits => Stream.Bits, others => <>);
+            end if;
+         end;
+         return;
+      elsif Config.Codec = DTS then
+         declare
+            Stream : Internal.Codecs.DTS.Stream_Info;
+            Diags  : Audiolib.Diagnostics.Diagnostic_List;
+            Result : Status_Code;
+         begin
+            Internal.Codecs.DTS.Parse_Setup
+              (Packet, 0, 0, (Limits.Default with delta Max_Channels => Limits.Hard_Max_Channels), False, Stream, Diags,
+               Result);
+            if Result = Ok then
+               Config.Sample_Rate := Stream.Sample_Rate;
+               Config.Channels := Stream.Layout.Count;
+               Config.Setup := Byte_Holders.To_Holder (Packet);
             end if;
          end;
          return;

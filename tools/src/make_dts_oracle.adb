@@ -5,16 +5,20 @@ with Ada.Text_IO;
 with GNAT.SHA256;
 with Project_Tools.Processes;
 with Audiolib.Fixture_Codes;
+with Audiolib_Fixtures.DTS_Express_Oracle;
 with Audiolib_Fixtures.DTS_Oracle;
 with Audiolib_Tool_Support;
 
 --  The DTS offline oracle (docs/TESTING.md). For each case of Audiolib_Fixtures.DTS_Oracle this writes the
 --  generated stream and decodes it with FFmpeg's DTS decoder to 32-bit float samples under tests/fixtures/oracle/,
 --  printing each file's size and SHA-256 for the case table. With --check it only verifies the committed files
---  against the table. It is run by hand when the cases change, never by the tests; FFmpeg is not needed otherwise.
+--  against the table. Of the DTS Express cases it writes the streams only, as FFmpeg's window is not that of the
+--  specification (docs/TESTING.md). It is run by hand when the cases change, never by the tests; FFmpeg is not needed
+--  otherwise.
 procedure Make_DTS_Oracle is
    use Ada.Strings.Unbounded;
    package Processes renames Project_Tools.Processes;
+   package Express renames Audiolib_Fixtures.DTS_Express_Oracle;
    package Oracle renames Audiolib_Fixtures.DTS_Oracle;
    function A (Value : String) return Unbounded_String renames Processes.Argument;
 
@@ -77,6 +81,19 @@ begin
                    Item.Stream_Digest.all);
       Verify_File (Item.Name.all & ".f32", Target & "/" & Item.Name.all & ".f32", Item.PCM_Size,
                    Item.PCM_Digest.all);
+   end loop;
+   for Item of Express.Cases loop
+      declare
+         Name : constant String := Express.Stream_Name (Item);
+      begin
+         if not Check then
+            Audiolib_Tool_Support.Write_Bytes
+              (Target & "/" & Name, Express.Stream (Item, Audiolib.Fixture_Codes.Express_Code'Access));
+         end if;
+         Verify_File (Name, Target & "/" & Name, Express.Stream_Size (Item), Item.Stream_Digest.all);
+         Verify_File (Item.Name.all & ".f32", Target & "/" & Item.Name.all & ".f32", Express.PCM_Size (Item),
+                      Item.PCM_Digest.all);
+      end;
    end loop;
    if Failures > 0 then
       Ada.Text_IO.Put_Line ("make_dts_oracle:" & Failures'Image & " failures");

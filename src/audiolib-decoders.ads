@@ -53,9 +53,10 @@ package Audiolib.Decoders is
    --  MPEG audio: A_MPEG/L1, A_MPEG/L2, A_MPEG/L3 and .mp3 (Private_Data is not used; Sample_Rate and Channels, 1 or 2,
    --  are needed). Every packet is one or more whole frames of any layer, decoded to Float_Samples. A Layer III frame
    --  whose data starts in a packet that was not given is silent.
-   --  DTS: A_DTS, A_DTS/LOSSLESS, dtsc, dtsh and dtsl; Private_Data may be a first frame, or empty when Sample_Rate and
-   --  Channels are given. A rate of a whole DTS-HD stream (96 kHz and more) stands for that of its core.
-   --  A_DTS/EXPRESS and dtse have no core: Unsupported_Feature.
+   --  DTS: A_DTS, A_DTS/LOSSLESS, A_DTS/EXPRESS, dtsc, dtsh, dtsl and dtse; Private_Data should be a first frame, since
+   --  only that tells whether the stream is lossless and which channels it has. It may be empty when Sample_Rate and
+   --  Channels are given, those of the whole stream: the samples are floating-point numbers then, unless Examine learns
+   --  more.
    --  TTA: A_TTA1 (no Private_Data; Sample_Rate, Channels and Bits are needed); a packet is one frame.
    --  Nothing says how long the last one is: it may give up to seven frames too many, which the container's times tell.
    --  WavPack: A_WAVPACK4 (Private_Data is not used; Sample_Rate and Channels are needed). A packet holds the blocks of
@@ -115,7 +116,7 @@ package Audiolib.Decoders is
    --  Learn from one of the first packets what the configuration leaves unsaid: whether AAC comes with spectral band
    --  replication, which mostly doubles the sample rate, and with parametric stereo, which makes two channels of one.
    --  Without this, a decoder plays such a stream at the coded rate, without its upper frequencies. WavPack tells here
-   --  the kind and the bits of its samples.
+   --  the kind and the bits of its samples, and DTS everything, when the packet starts with a frame.
    --  @param Config The configuration; its Sample_Rate, Channels and Setup may change.
    --  @param Packet The packet. A damaged one changes nothing.
    procedure Examine (Config : in out Configuration; Packet : Byte_Array);

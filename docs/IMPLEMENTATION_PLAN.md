@@ -139,14 +139,14 @@ in `docs/SPECIFICATION.md` for owner review.
 | ALAC | Packets of 16, 20, 24 and 32 bits with 1 to 8 channels (M9) |
 | MPEG audio | MPEG-1 and MPEG-2 Layers I, II and III and MPEG-2.5 Layer III, 1 and 2 channels, every bit rate and free format; raw streams with exact length and seeking (M10) |
 | ADPCM | Microsoft ADPCM with 1 and 2 channels and IMA ADPCM (WAVE and `ima4` blocks), 4-bit codes; WAVE and Core Audio files, packets (M12) |
-| DTS | The core of DTS, DTS-ES, DTS 96/24 and DTS-HD streams, 8 to 48 kHz, 1 to 5.1 channels; raw streams and DTS-HD files with exact length and seeking, WAVE files, packets (M13) |
+| DTS | The core, 8 to 48 kHz, 1 to 5.1 channels (M13); DTS-ES, DTS 96/24, DTS-HD High Resolution and Master Audio, up to 192 kHz and 12 channels, and DTS Express (M19); raw streams and DTS-HD files with exact length and seeking, WAVE files, packets |
 | Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC, ADPCM, TTA, WavPack, Speex, AMR and MPEG audio from container codec identifiers and configuration bytes |
 
 ### 3.2 Non-goals
 
 Encoding, editing, resampling (beyond none), mixing beyond a documented down-mix helper, device output,
 network protocols, DRM, playlists, embedded-picture decoding, ReplayGain application, lossy codecs other than
-Vorbis, Opus, AAC, AC-3, DTS, MPEG audio and lossy WavPack, DTS extensions, Opus output at rates other than 48 kHz, Opus packet loss concealment beyond a documented
+Vorbis, Opus, AAC, AC-3, DTS, MPEG audio and lossy WavPack, Opus output at rates other than 48 kHz, Opus packet loss concealment beyond a documented
 reset, Opus Custom.
 
 ## 4. Architecture
@@ -526,6 +526,19 @@ one to six channels; the tracks of 3GP files; packets.
 - M18-04: files of several channels, refused headers, skipped bytes, cut and concealed frames.
 - M18-05: 3GP files give the samples of their frames, with their length and after seeks.
 - M18-06: mutated files, frames and movies never raise.
+
+### M19 — DTS-HD
+
+Tasks: the channel, frequency and resolution extensions of the core; lossless sound with and without a core; DTS Express;
+the choice between them, and the core as a stand-in; raw streams, DTS-HD files, WAVE files and packets.
+
+- M19-01: published files with every extension equal their reference samples; lossless ones bit for bit.
+- M19-02: random DTS Express streams of every sampling rate family and layout equal the offline oracle.
+- M19-03: every seek gives the samples of the linear decode, but for the noise of DTS Express.
+- M19-04: packets of `A_DTS`, `dtsl`, `dtse` and `A_DTS/EXPRESS` decode as the stream, with and without a first frame as setup, and so do the pieces of an AVI
+  file, however they are cut.
+- M19-05: damaged lossless sound falls back to the core, or to silence without one; limits leave out what they exclude; mutated
+  streams and packets never raise.
 
 ## 10. Definition of done
 

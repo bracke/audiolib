@@ -375,8 +375,7 @@ stays normative; this file records how its open points were read.
 - **Subbands above the active ones** whose number is below the first vector quantised one are in the stream; they are read and
   silent, as the loops of clause 5.4.1 say.
 - **Extensions** (XCH, XXCH, X96, XBR, XLL, LBR), in the core frame or behind it, are passed over by their length.
-- **Rates above 48 kHz** that a container states for a DTS-HD stream stand for that of the core: 64 and 128 kHz for 32,
-  88.2 and 176.4 for 44.1, 96 and 192 for 48.
+- **Rates above 48 kHz** and channel counts that a container states are taken as those of the whole stream.
 - **Without a first frame** the layout is the usual one of the channel count, 5.1 for seven and eight channels, whose stream has
   such a core; the first packet corrects the order of the same number of channels with a `config_mismatch` warning.
 - **Synchronisation**: frames have no usable checksum. Away from the place where a frame is expected, one counts only with the
@@ -385,6 +384,25 @@ stays normative; this file records how its open points were read.
   frame to frame; what a wrong start leaves in them fades: in tonal sound to 1 percent of full scale after 4096 samples, and to
   less than 10^-6 after 12288.
 - **Damage**: a frame that cannot be decoded gives no samples as a packet and silence in a file.
+
+## DTS-HD (M19, ETSI TS 102 114)
+
+- **What is played**: the lossless sound of a frame, else the core with its extensions, else DTS Express; always the first
+  asset of the first extension substream.
+- **Description**: a reader looks at up to 32 frames until it finds lossless sound. Lossless streams give integers of 16 or 24
+  bits, all others float samples. A packet decoder knows the first frame only, or the container's rate and channel count.
+- **Stand-in**: where a lossless stream has no usable lossless part, the core plays with straight lines between its samples up
+  to the stream's rate; its surround channels are the side ones of a larger layout. A warning says so.
+- **Limits**: a stream of more channels than `Max_Channels` is decoded without its height channels, which then stay mixed into
+  the others, or as its core; one beyond `Max_Sample_Rate` as its core.
+- **Pieces of a stream** (AVI) are joined into frames with all their substreams, at the rate and in the numbers of the
+  stream. Substreams count as frames of their own only in a stream without a core. `Examine` learns the stream from a
+  piece that starts with a frame.
+- **DTS-HD files**: the chunk `AUPR-HDR` gives the delay of the encoder, which is left out at the start, and the length.
+- **DTS Express**: the specification lists the window of the filter bank for 128 lines; for 64 and 32 it is calculated from the
+  same formula, since only then do the squares of its halves add up to one. The value of the low frequency channel is limited to
+  1.3 as the specification says. An embedded stereo downmix is played instead of the full layout. The noise in empty bands
+  starts anew after a seek.
 
 ## TTA, WavPack, AIFF, AU, RF64 and Wave64 (M16)
 

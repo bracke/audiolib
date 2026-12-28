@@ -1,12 +1,12 @@
-with Audiolib.Internal.Codecs.AC3;
 with Audiolib.Internal.Codecs.DTS;
 with Audiolib.Internal.DTS;
+with Audiolib.Internal.DTS_Frames;
 
 --  DTS frames without a container (.dts files), and DTS-HD files (.dtshd), whose chunk STRMDATA holds them.
 --
---  A frame states no position, so Open walks over every frame header once. That gives the exact length and an
---  index of bounded size; seeking starts at an indexed frame and decodes the frames before the target that its
---  filters and predictors remember. Extension substreams belong to the frame before them and are passed over.
+--  A frame is a core with the extension substreams behind it, or substreams alone. It states no position, so Open
+--  walks over every frame header once. That gives the exact length and an index of bounded size; seeking starts at an
+--  indexed frame and decodes the frames before the target that its filters and predictors remember.
 package Audiolib.Internal.Containers.DTS is
 
    use type Byte_Offset;
@@ -42,10 +42,11 @@ private
 
    Cache_Bytes : constant := 65_536;
 
-   --  A frame: Bytes hold its core, Length includes its extension substreams.
+   type Bytes_Access is access Byte_Array;
+
+   --  A frame: Length includes its extension substreams.
    type Unit_Info is record
       Offset : Byte_Count := 0;
-      Bytes  : Natural := 0;
       Length : Byte_Count := 0;
       Frames : Natural := 0;
    end record;
@@ -63,11 +64,17 @@ private
       Finish      : Byte_Count := Byte_Count'Last;   --  the first byte that is not part of the stream
       Stream      : Internal.Codecs.DTS.Stream_Info;
       First       : Internal.DTS.Frame_Header;
-      Core        : Internal.DTS.Decoder;
+      Has_Core    : Boolean := True;               --  whether the stream's frames have one; First describes it
+      Frames      : Internal.DTS_Frames.Decoder;
+      Longest     : Natural := 0;                  --  the most bytes that a frame may have
+      Bytes       : Bytes_Access;                  --  the frame that is decoded
       Index       : Index_Table;
       Entries     : Natural := 0;
       Step        : Positive := 1;
-      Total       : Frame_Count := 0;
+      Total       : Frame_Count := 0;              --  the frames given out
+      Skip        : Frame_Count := 0;              --  the frames of the encoder's delay before these
+      Length      : Frame_Count := 0;              --  the frames of the sound that was encoded, or 0
+      Length_Rate : Natural := 0;                  --  the sampling rate of both
       Failed      : Status_Code := Ok;
       --  Bytes Cache_Start .. Cache_Start + Cached - 1 of the source.
       Cache       : Byte_Array (0 .. Cache_Bytes - 1);
@@ -78,8 +85,9 @@ private
       Held        : Natural := 0;
       Taken       : Natural := 0;
       Silent      : Boolean := False;
-      Routes      : Internal.Codecs.AC3.Routing := [others => 0];
       Delivered   : Frame_Count := 0;
    end record;
+
+   overriding procedure Finalize (Item : in out DTS_Reader);
 
 end Audiolib.Internal.Containers.DTS;

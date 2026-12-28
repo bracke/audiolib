@@ -67,8 +67,9 @@ pins and verified in every run.
 | Offline AAC oracle (the project signal encoded and decoded by FFmpeg's own AAC codec) | MIT inputs | the oracle approach approved for Vorbis and Opus; 4 cases in `tests/fixtures/oracle/` (1.8 MB), and blocks of the output for 4 streams of 960-sample frames and 17 of HE-AAC (0.8 MB); committed and pinned in `Audiolib_Fixtures.AAC_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_aac_oracle` (FFmpeg 9.1 for the HE-AAC blocks) |
 | AC-3 and Enhanced AC-3 streams of FFmpeg's test suite with their reference samples (fate-suite.ffmpeg.org) | excerpts of commercial material without a licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/ac3-samples` (ignored by git); 9 streams and their 9 references, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
 | Offline AC-3 oracle (random frames of the project's generator decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 13 cases in `tests/fixtures/oracle/`, committed and pinned in `Audiolib_Fixtures.AC3_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_ac3_oracle` |
-| DTS and DTS-HD streams of FFmpeg's test suite (fate-suite.ffmpeg.org/dts) | no licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/dts-samples` (ignored by git); a DTS-ES stream with its reference and 19 DTS-HD files, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
+| DTS and DTS-HD streams of FFmpeg's test suite (fate-suite.ffmpeg.org/dts) | no licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/dts-samples` (ignored by git); a DTS-ES stream with its reference, 21 DTS-HD files and the references of ten of them, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
 | Offline DTS oracle (random frames of the project's generator decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 14 cases in `tests/fixtures/oracle/` (0.4 MB), committed and pinned in `Audiolib_Fixtures.DTS_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_dts_oracle` |
+| Offline DTS Express oracle (random frames of the project's generator decoded by a changed build of FFmpeg) | MIT inputs | 10 cases in `tests/fixtures/oracle/` (0.8 MB), committed and pinned in `Audiolib_Fixtures.DTS_Express_Oracle` and `tests/fixtures/MANIFEST.md`; what was changed is told below |
 | WavPack and TTA files of FFmpeg's test suite (fate-suite.ffmpeg.org/wavpack and /lossless-audio) | no licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/lossless-samples` (ignored by git); 29 files, pinned by size and SHA-256 in `Audiolib_Fixtures.External`; `Audiolib_Fixtures.Lossless.Samples` has the SHA-256 of what `ffmpeg -i FILE -map 0:a:0 -f s32le -` (`f32le` for float files) writes. Left out: the 14 MB `cue_sheet.wv` (compared once, equal) |
 | MPEG audio test vectors of minimp3 (github.com/lieff/minimp3, commit 43ca0d8b) | CC0-1.0 according to the repository; some derive from the conformance streams of ISO/IEC 11172-4 and 13818-4, so they are not redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/mpeg-vectors` (ignored by git); 66 streams and their 16-bit references, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
 | Offline MPEG audio oracle (the project signal encoded by LAME and FFmpeg's MP2 encoder, decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 7 cases in `tests/fixtures/oracle/` (0.9 MB), committed and pinned in `Audiolib_Fixtures.MPEG_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_mpeg_oracle` |
@@ -135,6 +136,14 @@ Enhanced coupling is not in these comparisons: FFmpeg does not decode it, and no
 it. Above 3.4 kHz (at 48 kHz) everything it can say can also be said with standard coupling. The generator therefore
 writes such frames in both ways, and their samples must be identical. Below that frequency, the tests check that the
 coupled part of the samples follows the amplitude, and that every range and band structure decodes.
+
+### What the DTS Express comparison shows
+
+The random frames of `Audiolib_Fixtures.DTS_Express` use every tool; the codes come from the library's own tables, which
+the comparison therefore checks as well. FFmpeg differs from the specification in the window of its filter bank (by about
+-43 dB) and in the limit of the low frequency channel (3.0 instead of 1.3). The committed samples come from FFmpeg's
+decoder built with the window and the limit of the specification and with the recursion of the low frequency filter in double
+precision. That program is not part of the project; `make_dts_oracle` writes the streams and checks both kinds of file.
 
 ### What the DTS comparisons show
 

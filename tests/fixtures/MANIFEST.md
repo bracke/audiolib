@@ -211,6 +211,28 @@ tests also check that the generator still writes the same streams.
 | dts_short_high | 2 | arrangement 2, 4 frames, seed 13 | 2860 | ca012f0c2aa6c5b064c942057b3cfe012b2ac0f17619c4c2d226c138ae5a4c12 | 16384 | 4e93dea60fb4f2bf932374ce854bac3a23ba275c6de7327971f1bd8cde7a0d66 |
 | dts_short_low | 2 | arrangement 2, 4 frames, seed 14 | 5160 | 02a9a1659faba8ccde0f253a464a797ba9aa6d6a1fdc87cca47ca252dfde06dc | 16384 | 600a1a820570dfe38f2522d8c315494acac71b9189b1e6cbfb9c7e33fc9017c5 |
 
+## DTS Express oracle (`tests/fixtures/oracle/`)
+
+Random frames of `Audiolib_Fixtures.DTS_Express`, written by `make_dts_oracle`, and their samples from a build of FFmpeg's
+decoder with the window and the limit of the specification (docs/TESTING.md):
+
+    ffmpeg -cpuflags 0 -f dts -i NAME.dts -f f32le NAME.f32
+
+All files are MIT-licensed project material. `make_dts_oracle --check` and the tests verify these digests.
+
+| Case | Channels | Content | `.dts` size | `.dts` SHA-256 | `.f32` size | `.f32` SHA-256 |
+|---|---|---|---|---|---|---|
+| express_mono_48000 | 1 | 2 frames, seed 1 | 4096 | a4960859ac90450e467ec982be9421139c4f293d024e285a98a62c144654a928 | 32768 | ecb689145fc433da694a824f79e3f56d663e72c3c60e0646e3c37e63c5dd954d |
+| express_low_48000 | 3 | 2 frames, seed 2 | 4096 | c5c4def23cd7132d2ff9155c128d9b081d38c90e11a2250d93e18baabeb0585d | 98304 | 0785421c19b02ffa8957a557983002d9e7c05fdcfa3d74693bf44b60b7bae5b0 |
+| express_51_48000 | 6 | 2 frames, seed 3 | 4096 | 6dc1b004a0513791f7753b585316ae30a0e3fb96919beb023de7f311094dc1a2 | 196608 | 1b1b04693b3cf4ba135cdac81b3f456a8498f7146cd7b5dca91f4c248ffcefb1 |
+| express_30_44100 | 3 | 2 frames, seed 4 | 4096 | ad96052223f922a0f2f2aaa8ee944551af776d6c9f6d1bfe0572f30b43e18f8b | 98304 | f9e2a7a0e3211037715c7d679ff05afddbae3862e08c6ccf770f20bd60effd9a |
+| express_stereo_22050 | 2 | 3 frames, seed 5 | 6144 | a63e881bddfdd0da4b2d99e627646119bf2e3b3116d2d9d6bc9f1fb9790a010a | 49152 | 4692cd7fe2c56512f770204de52c6e6ebef008b1922a249840579433a6c86c23 |
+| express_mono_8000 | 1 | 4 frames, seed 6 | 8192 | b946f904571a6206d85228d3f31169075c055a8ef54671ac84672eabf9a7808c | 16384 | 5d4da986de547bcbde6e50eb98f2c1afd2a4ec95b4c8a6280d0229e7bc202e42 |
+| express_downmix_32000 | 2 | 2 frames, seed 7 | 4096 | e6d16e34b3a5de8da125898d3ff095f7e00f2d67c90f41a743ca0c980f67f395 | 65536 | 3a3127e1b648cd40e23ca0f5381ae386398a6cf375cafaf6e3309f3c43e9c2e9 |
+| express_30_24000 | 3 | 3 frames, seed 8 | 6144 | e12fdac5f0549a8adb487cad68f57e1a1c9bf3444f23cd84c2bfb3c0a35eff38 | 73728 | b91708e37ad5c2781c92585b91caab88327ba0755240293cc90a0247c2fa5f70 |
+| express_40_12000 | 4 | 3 frames, seed 9 | 6144 | dfac97ce2c0ba17c9a632d0c92ea9f95691632eda3a3fd4d1421b8e93c1d1d44 | 49152 | f736c9e27a16227397a8c4743c34838d27f468a141ebaaae7eba574c4b7a37b8 |
+| express_quarter_48000 | 2 | 2 frames, seed 10 | 4096 | 9049d913497dc501c860747990ba5587001362c7eaabea189c1757ac1ed8798d | 65536 | 435c4048fe79ce6a06c23c43cbb465b8a72f58de2d352c8dcb1ed0945fee452e |
+
 ## ALAC files (`tests/fixtures/oracle/`)
 
 The signal of `Audiolib_Fixtures.ALAC` as FFmpeg 6.1.1's `alac` encoder writes it into Core Audio files. `make_alac_oracle`,

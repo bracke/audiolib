@@ -351,16 +351,48 @@ package body Audiolib_Fixtures.DTS is
      (if Count = 1 then Random_Frame (Item, Seed, Codes)
       else Random_Frame (Item, Seed, Codes) & Random_Stream (Item, Seed + 1, Count - 1, Codes));
 
-   function Extension (Bytes : Positive) return Byte_Array is
-      --  The synchronisation word, eight user bits, index 0, narrow sizes: a header of 10 bytes and the size.
-      Size   : constant Natural := (Bytes - 1) * 2 ** 5;
-      Result : Byte_Array (1 .. Offset (Bytes)) := [others => 16#55#];
+   function Substream (Data : Byte_Array; Kind : Substream_Kind) return Byte_Array is
+      Header : Byte_Array (0 .. Substream_Header - 1) := [others => 0];
+      Place  : Natural := 0;
+      Check  : Unsigned_16 := 16#FFFF#;
+
+      procedure Put (Value : Natural; Width : Positive) is
+      begin
+         for K in reverse 0 .. Width - 1 loop
+            if Value / 2 ** K mod 2 = 1 then
+               Header (Offset (Place / 8)) :=
+                 Header (Offset (Place / 8)) + Ada.Streams.Stream_Element (2 ** (7 - Place mod 8));
+            end if;
+            Place := Place + 1;
+         end loop;
+      end Put;
    begin
-      Result (1 .. 10) := [16#64#, 16#58#, 16#20#, 16#25#, 0, 1, 16#20#, 0, 0, 0];
-      Result (7) := Result (7) + Ada.Streams.Stream_Element (Size / 2 ** 16);
-      Result (8) := Ada.Streams.Stream_Element (Size / 2 ** 8 mod 256);
-      Result (9) := Ada.Streams.Stream_Element (Size mod 256);
-      return Result;
-   end Extension;
+      Put (16#6458#, 16);
+      Put (16#2025#, 16);
+      Put (0, 8);                                     --  user bits
+      Put (0, 2);                                     --  the first substream
+      Put (0, 1);                                     --  short sizes
+      Put (Substream_Header - 1, 8);
+      Put (Substream_Header + Data'Length - 1, 16);
+      Put (0, 1);                                     --  no static fields
+      Put (Data'Length - 1, 16);
+      Put (6, 9);                                     --  the length of the descriptor, and its asset
+      Put (0, 3);
+      Put (0, 2);                                     --  no dynamic range and dialogue levels
+      Put ((case Kind is when Express_Sound => 2, when Unknown_Sound => 3), 2);
+      Put (Data'Length - 1, 14);
+      for B of Header (5 .. Substream_Header - 3) loop
+         Check := Check xor Shift_Left (Unsigned_16 (B), 8);
+         for Bit in 1 .. 8 loop
+            Check := (if (Check and 16#8000#) /= 0 then Shift_Left (Check, 1) xor 16#1021# else Shift_Left (Check, 1));
+         end loop;
+      end loop;
+      Header (Substream_Header - 2) := Ada.Streams.Stream_Element (Check / 256);
+      Header (Substream_Header - 1) := Ada.Streams.Stream_Element (Check mod 256);
+      return Header & Data;
+   end Substream;
+
+   function Extension (Bytes : Positive) return Byte_Array is
+     (Substream (Byte_Array'(1 .. Offset (Bytes - Substream_Header) => 16#55#), Unknown_Sound));
 
 end Audiolib_Fixtures.DTS;

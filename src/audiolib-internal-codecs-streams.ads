@@ -50,6 +50,9 @@ private
       Form        : Framing := MPEG_Frames;
       Sample_Rate : Natural := 0;
       Channels    : Natural := 0;
+      Kind        : Descriptions.Sample_Kind := Descriptions.Float_Samples;
+      Bits        : Natural := 0;
+      Cored       : Boolean := False;         --  DTS frames start with a core: substreams alone are none
       Settle_For  : Natural := 1;             --  frames without their full history after a start
       Settling    : Natural := 0;             --  how many of them are still to come
       Synced      : Boolean := False;         --  the next frame is expected right where the last one ended

@@ -109,7 +109,7 @@ is
    --  @enum ALAC Apple Lossless.
    --  @enum MPEG_Audio MPEG-1 and MPEG-2 audio, Layers I, II (MP2) and III (MP3).
    --  @enum ADPCM Microsoft and IMA ADPCM with 4-bit codes.
-   --  @enum DTS DTS Coherent Acoustics (ETSI TS 102 114): the core, also of DTS-HD streams.
+   --  @enum DTS DTS Coherent Acoustics (ETSI TS 102 114) with DTS-HD, lossless, and DTS Express.
    --  @enum TTA TTA (True Audio), lossless.
    --  @enum WavPack WavPack: lossless, and lossy without its correction file.
    --  @enum Speex Speex: speech at 8, 16 and 32 kHz.

@@ -21,6 +21,7 @@
 | M16 TTA, WavPack, AIFF, AU, RF64 and Wave64 | complete |
 | M17 Speex | complete |
 | M18 AMR | complete |
+| M19 DTS-HD: extensions, lossless sound and DTS Express | complete |
 
 ## Known limits
 
@@ -37,8 +38,9 @@
   specification does not describe) is refused; no encoder or stream is known to the project that uses it.
 - Enhanced coupling in Enhanced AC-3 is decoded, but no encoder or stream is known to the project that uses it: it is
   tested with generated frames only (`docs/TESTING.md`).
-- DTS: of DTS-ES, DTS 96/24 and DTS-HD streams only the core is decoded: at most 5.1 channels and 48 kHz, not lossless.
-  DTS-HD without a core (DTS Express, some lossless streams) and channel arrangements beyond 3/2 are refused. WAVE files that
+- DTS-HD: several programmes in a substream, a core inside a substream, further substreams, the objects of DTS:X (its channels
+  play), and DTS Express with other speakers than 5.1 has or with a band limit of 2/3, 1/3 or 1/8 are refused or left out. No
+  published DTS Express stream with audible sound was found to test with. WAVE files that
   hold DTS under the format tag of PCM (as DTS audio CDs do) are read as PCM, which is noise.
 - A DTS stream that keeps its predictors from frame to frame returns after a seek to the samples of the linear decode only
   within about 10^-6 of full scale.
