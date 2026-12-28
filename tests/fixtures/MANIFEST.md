@@ -248,3 +248,37 @@ FFmpeg leaves out the delay and padding that LAME states. All files are MIT-lice
 | mp3_stereo_8000 | 2 | Layer III, 8000 Hz, 24 kbit/s | 4104 | bbb6ebf9648c8d8b2b93e4add7ba82b34bdee59e850ee7281e3c88908421e175 | 72008 | 812018f034068614e46c052bfde4a633588f3adca86ea55152f49b79d92ced59 |
 | mp2_stereo_48000 | 2 | Layer II, 48000 Hz, 192 kbit/s | 10368 | 6666a3aa14fc4ab4c1fccd151eb051cd4a2e5a4819ce370afdc93257b99a69ee | 165888 | a2f43168f7304d4778d40f5a0849993be1fbe4f0348357bf04b0ccc143f84f4c |
 | mp2_mono_24000 | 1 | Layer II, 24000 Hz, 64 kbit/s | 6144 | 3f7f36159a020f965e730d77e54f85a038aed359056224648f33063b2c1f383c | 73728 | 1efafcb00f0abaca2f407c427c54cebae82909f0f58f6d44b8eded637b695dcd |
+
+## Speex oracle (`tests/fixtures/oracle/`)
+
+Made like the Opus oracle with FFmpeg 6.1.1 and libspeex, run by hand through `make_speex_oracle`, never by the tests. The
+project-owned signal, written as a 32-bit float WAV, is encoded with
+
+    ffmpeg -i input.wav -map_metadata -1 -fflags +bitexact -flags:a +bitexact -c:a libspeex -cbr_quality|-q:a QUALITY
+           -frames_per_packet N [-vad 1 -dtx 1] -f ogg NAME.spx
+
+and decoded with
+
+    ffmpeg -c:a libspeex -i NAME.spx -f s16le -c:a pcm_s16le NAME.s16
+
+FFmpeg leaves the delay of the decoder in: 80, 223 or 509 samples by band. All files are MIT-licensed project material.
+`make_speex_oracle --check` (a check_all lane) and the tests verify these digests.
+
+| Case | Channels | Encoding | Stream size | Stream SHA-256 | s16 size | s16 SHA-256 |
+|---|---|---|---|---|---|---|
+| speex_nb_0 | 1 | 8000 Hz, quality 0, 1 frame per packet | 468 | a14f5bb4b99658a2020a85391e80ac4672f7462f71fc76b1687087dd55f648a7 | 12160 | f454fe15d38094ef762fc04f84ac84775c6114e67b6778eacd552fbb5c6eb25d |
+| speex_nb_1 | 1 | 8000 Hz, quality 1, 1 frame per packet | 620 | fca37fc29cd2a7a0cc36227b1036feadd1c7ed084d7656f3fb2250a4c3ecae1a | 12160 | ef5fb690477bee233bd145964da3b56422065df9210cc623e75b5fb3f7ec80c0 |
+| speex_nb_2 | 1 | 8000 Hz, quality 2, 1 frame per packet | 810 | 811da66e93b5784fc80e65ef9d446a9bb69892bf18fdd48e9a10cb1ba229383e | 12160 | 5fda433bc709cf3299aff8dad548fc0ae45075fd354a7e38ac48a2246537201d |
+| speex_nb_4 | 1 | 8000 Hz, quality 4, 1 frame per packet | 1000 | 61d67a8ac238abbf23360cbfdb80cef56e82234310d37214a8e9bff59da95061 | 12160 | 17f91ac9cb7710a4d758fdef444c502cc287bbbdeebfc387a12bfa0771990fd3 |
+| speex_nb_6 | 1 | 8000 Hz, quality 6, 1 frame per packet | 1304 | ee555896f3474fe6ad70016cb11535f1c7a3dc417b1c68b0894c417388fa0acb | 12160 | 5ee71dd27a1e13008019978cf058069fc1df2f85a930f072ba83503616630763 |
+| speex_nb_8 | 1 | 8000 Hz, quality 8, 2 frames per packet | 1646 | 4644c07f09655d8302f5a1fe81e959ddc2234d2e93625d6565fc05a3628d976a | 12160 | ee94be1f39a0258609ed8deb63c0ef36adc59a8225128913bcc03bf868f7be94 |
+| speex_nb_9 | 1 | 8000 Hz, quality 9, 1 frame per packet | 1988 | 7d778da475d8422f8904d513dabe71d3e4deb99118358c5ce215ccc8932f7977 | 12160 | a0ddb5f0c0e1168e67ae9bd8e77eee5fecb565c6b00645e9f80063882ee86601 |
+| speex_nb_10 | 1 | 8000 Hz, quality 10, 1 frame per packet | 2596 | e5f57a9086731439352ee6eec24cdfa3e6298b6e260278025f0c36f44e6dcbfc | 12160 | e1ef63e287f9e33cc4c8db28f54467663a864df8dc5d869bafb6b376a7b01089 |
+| speex_nb_vbr | 1 | 8000 Hz, quality 5, variable rate, silence left out, 1 frame per packet | 2051 | 312ccd51f5571c1e809e7c9d6f54fbd853638c240777a2634c28438440a9fd1c | 32320 | edc2bbcb917851909c2ceeade88e49f5902ec18f6dd19ad0d0db0d09a0ec7781 |
+| speex_wb_1 | 1 | 16000 Hz, quality 1, 1 frame per packet | 810 | dd4dc91a506c60004fa444af7fcc6871a59bb18e37063d653c904c6c1f5732b1 | 24320 | 42a4aa10414bcd0655e62bf901077ca0c18e3fef733c5a9dbeec010714d6a87e |
+| speex_wb_4 | 1 | 16000 Hz, quality 4, 1 frame per packet | 1456 | fc376b64fb0d5647d813c31a72e423509d15c5c5c3cf341e331f5f8564041485 | 24320 | 2bed062c3f296909ba63eb0684c22f55c533a08a9f52eed6414aad79f88b65c6 |
+| speex_wb_7_stereo | 2 | 16000 Hz, quality 7, 3 frames per packet | 2559 | 41b43884a8e84239209854d9b6a44d64f80832945aea3735fe837b6bba8d5715 | 48640 | 61d754d29c8d95e593d54b88f6d109be5f2aa6b02efc76d52cef134245962a3b |
+| speex_wb_10 | 1 | 16000 Hz, quality 10, 1 frame per packet | 4268 | d5f781d5156fe2528db6637778602c7e634df1ff4c68781a35d7670ddc2eebf5 | 24320 | bd88c63c109cc12f985c0d569c25448e143f1397cd6079088a6d22e6e2db97d9 |
+| speex_wb_vbr | 1 | 16000 Hz, quality 6, variable rate, silence left out, 1 frame per packet | 1986 | 1528e9dceb21d882dd94b9efc901887ff237d75dcbd00a0e9dcb62df89af3ac7 | 40320 | ea15ead28abc2e00e3d8a4f5691e6c2f384d91258c78ba5a71901de330c41b87 |
+| speex_uwb_3 | 1 | 32000 Hz, quality 3, 1 frame per packet | 982 | 1c65f385caebb2531a126e25e8ee5ac5b98bce86cdce8affd264691e69a91a4f | 33280 | 29adb57ead5c31e1ad923644212ed1af76f21efc23d3659aa3b8aebe0ed2194d |
+| speex_uwb_8_stereo | 2 | 32000 Hz, quality 8, 4 frames per packet | 2199 | db3c18e6d1974257bb1fcc9ce2e382b24d9991c6f1afcb7f49b50bc1aa595f2b | 66560 | 74266e2667c18801042692d617366b08115b12cb9f65c43f3428a97f4c4a5957 |

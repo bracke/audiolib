@@ -125,6 +125,9 @@ is
    --  @enum Wavpack_Unsupported WavPack with one-bit sound (DSD).
    --  @enum Wavpack_Lost_Sync Bytes between WavPack blocks were skipped.
    --  @enum Wavpack_Truncated A WavPack file ends early, or states another length than its blocks have (warning).
+   --  @enum Speex_Bad_Header A Speex header that is cut or states a mode, rate or channel count that is not defined.
+   --  @enum Speex_Unsupported Another version of the Speex bit stream.
+   --  @enum Speex_Bad_Packet A damaged Speex packet; it gives no samples.
    --  @enum Aiff_Bad_Chunk Not an AIFF file, or a missing, short or misplaced chunk.
    --  @enum Aiff_Chunk_Overflow A chunk extends beyond the file; the samples are cut there (warning).
    --  @enum Aiff_Bad_Format An AIFF rate, channel count or sample size that is not usable.
@@ -188,6 +191,8 @@ is
       --  TTA and WavPack.
       Tta_Bad_Header, Tta_Unsupported, Tta_Bad_Frame,
       Wavpack_Bad_Block, Wavpack_Unsupported, Wavpack_Lost_Sync, Wavpack_Truncated,
+      --  Speex.
+      Speex_Bad_Header, Speex_Unsupported, Speex_Bad_Packet,
       --  AIFF and AU files.
       Aiff_Bad_Chunk, Aiff_Chunk_Overflow, Aiff_Bad_Format, Aiff_Unsupported_Format, Aiff_Rate_Rounded,
       Au_Bad_Header, Au_Unsupported_Format, Au_Truncated,

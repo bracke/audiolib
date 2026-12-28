@@ -22,10 +22,10 @@ with Audiolib_Fixtures.Vorbis;
 with Audiolib_Tool_Support;
 
 --  Deterministic mutation fuzzing of every catalogue fixture through the reader (read, seek, read) and of
---  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC, ADPCM, TTA and WavPack packets (and most configurations) through
---  the packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg, .oga, .opus, .aac, .ac3,
---  .eac3, .dts, .mp3, .mp2, .wv and .tta files of DIR and its subdirectories up to 512 KiB (the FLAC testbench, fetched
---  by fetch_vectors; the oracle streams) are seeds too.
+--  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC, ADPCM, TTA, WavPack and Speex packets (and most configurations)
+--  through the packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg, .oga, .opus,
+--  .aac, .ac3, .eac3, .dts, .mp3, .mp2, .wv, .tta and .spx files of DIR and its subdirectories up to 512 KiB (the
+--  FLAC testbench, fetched by fetch_vectors; the oracle streams) are seeds too.
 --  A run fails when any input raises an exception or takes longer than the per-input time bound; the failing
 --  input is written to tests/fixtures/generated/ for reproduction.
 --
@@ -160,6 +160,9 @@ procedure Fuzz_Audio is
    Opus_Surround : constant Byte_Array :=
      [16#4F#, 16#70#, 16#75#, 16#73#, 16#48#, 16#65#, 16#61#, 16#64#, 1, 6, 16#38#, 1, 16#80#, 16#BB#, 0, 0,
       0, 0, 1, 4, 2, 0, 4, 1, 2, 3, 5];
+
+   --  The mark at the start of a Speex header.
+   Speex_Mark : constant Byte_Array := [16#53#, 16#70#, 16#65#, 16#65#, 16#78#, 16#20#, 16#20#, 16#20#];
 
    --  A WavPack packet of the public samples, when they are there: its head makes the input reach the entropy code.
    WavPack_Sample : constant String :=
@@ -317,6 +320,25 @@ procedure Fuzz_Audio is
       Audiolib.Decoders.From_Container
         ("A_DTS", Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min (Input'Length, 4_096)
                          - 1), 48_000, 6, 0, Config, Diags, S);
+      if S = Audiolib.Ok then
+         Dec.Configure (Config, S, Fuzz_Limits);
+      end if;
+      --  Speex packets of one and two channels in every mode, and the input as a header.
+      for Shift in 0 .. 5 loop
+         Audiolib.Decoders.From_Container
+           ("speex", [1 .. 0 => 0], 8_000 * 2 ** (Shift / 2), 1 + Shift mod 2, 0, Config, Diags, S);
+         Dec.Configure (Config, S, Fuzz_Limits);
+         if S = Audiolib.Ok then
+            for Mode in Byte range 0 .. 8 loop
+               Dec.Decode ([Mode * 8 or (Input (Input'First) and 7)]
+                           & Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                                      (Input'Length, 1_000) - 1), Buffer, S);
+            end loop;
+         end if;
+      end loop;
+      Audiolib.Decoders.From_Container
+        ("speex", Speex_Mark & Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                                        (Input'Length, 100) - 1), 0, 0, 0, Config, Diags, S);
       if S = Audiolib.Ok then
          Dec.Configure (Config, S, Fuzz_Limits);
       end if;
@@ -481,7 +503,7 @@ procedure Fuzz_Audio is
                    or else Extension (Name) = "opus" or else Extension (Name) = "aac"
                    or else Extension (Name) = "ac3" or else Extension (Name) = "dts" or else Extension (Name) = "eac3"
                    or else Extension (Name) = "mp3" or else Extension (Name) = "mp2"
-                   or else Extension (Name) = "wv" or else Extension (Name) = "tta")
+                   or else Extension (Name) = "wv" or else Extension (Name) = "tta" or else Extension (Name) = "spx")
               and then Size (Item) <= 512 * 1_024
             then
                Fuzz_Seed (Name, Audiolib_Tool_Support.Read_Bytes (Path));

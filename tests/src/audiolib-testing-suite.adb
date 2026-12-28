@@ -7,6 +7,7 @@ with Audiolib.Testing.Test_ADPCM;
 with Audiolib.Testing.Test_DTS;
 with Audiolib.Testing.Test_ALAC;
 with Audiolib.Testing.Test_Lossless;
+with Audiolib.Testing.Test_Speex;
 with Audiolib.Testing.Test_CAF;
 with Audiolib.Testing.Test_MP4;
 with Audiolib.Testing.Test_FLAC;
@@ -44,6 +45,7 @@ package body Audiolib.Testing.Suite is
       Add (Result, new Audiolib.Testing.Test_ADPCM.Test);
       Add (Result, new Audiolib.Testing.Test_DTS.Test);
       Add (Result, new Audiolib.Testing.Test_Lossless.Test);
+      Add (Result, new Audiolib.Testing.Test_Speex.Test);
       return Result;
    end All_Tests;
 

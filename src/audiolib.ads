@@ -111,13 +111,13 @@ is
    --  @enum DTS DTS Coherent Acoustics (ETSI TS 102 114): the core, also of DTS-HD streams.
    --  @enum TTA TTA (True Audio), lossless.
    --  @enum WavPack WavPack: lossless, and lossy without its correction file.
-   --  @enum Speex Speex: recognised, not supported.
+   --  @enum Speex Speex: speech at 8, 16 and 32 kHz.
    --  @enum Other_Codec Another identified format (such as a compressed WAVE format tag).
    type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, AC3, EAC3, ALAC, MPEG_Audio, ADPCM, DTS, TTA,
                      WavPack, Speex, Other_Codec);
 
    --  The codecs audiolib decodes.
-   subtype Supported_Codec is Codec_Id range PCM .. WavPack;
+   subtype Supported_Codec is Codec_Id range PCM .. Speex;
 
    --  The lower-case name of a container.
    --  @param Kind The container.

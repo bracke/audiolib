@@ -286,7 +286,7 @@ package body Audiolib.Testing.Test_Ogg is
       A     : constant Pages := V.Ogg_Pages (Spec, 16#A#);
       F     : constant Pages := OG.Ogg_FLAC (F_Spec, 16#F#, 1_000);
       Plain : constant Outcome := Run (OG.Join (A));
-      Speex : OG.Writer;
+      Theora : OG.Writer;
    begin
       declare
          Got : constant Outcome := Run (OG.Join (OG.Multiplex (A, F)));
@@ -302,23 +302,23 @@ package body Audiolib.Testing.Test_Ogg is
          Check (Got.Last = End_Of_Stream and then Frames (Got) = F_Spec.Frames and then Equal_To_FLAC (Got, F_Spec),
                 "the multiplexed FLAC decodes exactly");
       end;
-      Speex.Start (16#5EE#, 4_096);
-      Speex.Packet (Byte_Array'([16#53#, 16#70#, 16#65#, 16#65#, 16#78#, 16#20#, 16#20#, 16#20#]) &
+      Theora.Start (16#5EE#, 4_096);
+      Theora.Packet (Byte_Array'([16#80#, 16#74#, 16#68#, 16#65#, 16#6F#, 16#72#, 16#61#, 3]) &
                       Byte_Array'(1 .. 72 => 0), 0, Flush => True);
-      Speex.Packet (Byte_Array'(1 .. 30 => 1), 100);
-      Speex.Finish;
+      Theora.Packet (Byte_Array'(1 .. 30 => 1), 100);
+      Theora.Finish;
       declare
-         Got : constant Outcome := Run (OG.Join (OG.Multiplex (Speex.Pages, A)));
+         Got : constant Outcome := Run (OG.Join (OG.Multiplex (Theora.Pages, A)));
       begin
-         Check (Got.Info.Codec = Vorbis and then Has (Got, DG.Ogg_Stream_Ignored), "Speex first: ignored");
+         Check (Got.Info.Codec = Vorbis and then Has (Got, DG.Ogg_Stream_Ignored), "Theora first: ignored");
          Check (Got.Last = End_Of_Stream and then Same (Got, Plain) and then Frames (Got) = Frames (Plain),
-                "Vorbis after Speex decodes as alone");
+                "Vorbis after Theora decodes as alone");
       end;
       declare
-         Got : constant Outcome := Run (OG.Join (Speex.Pages));
+         Got : constant Outcome := Run (OG.Join (Theora.Pages));
       begin
-         Check_Status (Got.Opened, Unsupported_Codec, "only Speex");
-         Check (Has (Got, DG.Ogg_No_Audio_Stream), "only Speex is reported");
+         Check_Status (Got.Opened, Unsupported_Codec, "only Theora");
+         Check (Has (Got, DG.Ogg_No_Audio_Stream), "only Theora is reported");
       end;
    end Multiplexed;
 

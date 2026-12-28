@@ -76,6 +76,9 @@
   and ID3 version 1 tags at the end of TTA and WavPack files. `Audiolib.Container_Kind`, `Codec_Id` and the diagnostics have
   new enumeration values, and `Decoders.Examine` reads WavPack packets. `Sources.File_Source` opens files unshared, so
   that several readers can read one file.
+- M17: Speex in Ogg files and packets (`speex`, and format tag 16#A109# of wave formats): every mode in three bands, variable
+  rate, comfort noise, stereo, exact length and seeking; the offline oracle (`make_speex_oracle`, 16 committed cases); fuzzing.
+  `Audiolib.Speex` and the diagnostics `speex_*` are new enumeration values.
 - M15: HE-AAC and HE-AAC v2: spectral band replication and parametric stereo in ADTS, WAVE and MP4 files and in packets,
   announced in any of the ways of the standard or found in the first block; output at twice the coded rate or at the coded
   one; 1024 and 960-sample frames. `Decoders.Examine` learns from a packet what a configuration leaves unsaid.

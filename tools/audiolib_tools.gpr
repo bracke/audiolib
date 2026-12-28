@@ -9,7 +9,7 @@ project Audiolib_Tools is
                  "make_vorbis_oracle.adb", "make_opus_oracle.adb",
                  "make_aac_oracle.adb", "make_ac3_oracle.adb",
                  "make_dts_oracle.adb",
-                 "make_alac_oracle.adb", "make_mpeg_oracle.adb",
+                 "make_alac_oracle.adb", "make_mpeg_oracle.adb", "make_speex_oracle.adb",
                  "make_adpcm_oracle.adb");
    for Object_Dir use "obj";
    for Exec_Dir use "bin";

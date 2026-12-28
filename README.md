@@ -17,6 +17,7 @@ packet-level decoder interface, and neither crate depends on the other.
 - **WavPack** (`.wv`) and **TTA** (`.tta`) files and Matroska `A_WAVPACK4` and `A_TTA1` packets: 8 to 32-bit integers (TTA to 24)
   and, in WavPack, 32-bit float; checksums, exact seeking, tags; WavPack is verified bit for bit on public files. One-bit
   sound (DSD) and correction files are not supported.
+- **Speex** in Ogg (`.spx`) and as packets: 8, 16 and 32 kHz bands, every quality, variable rate, silence, stereo; exact seeking.
 - **PCM packets** from Matroska, ISO BMFF/QuickTime and WAVEFORMATEX codec identifiers.
 - **FLAC** (RFC 9639): every coding tool, 4 to 32 bits, 1 to 8 channels, CRC and MD5 checks, seek tables and
   exact seeking, Vorbis comments, streams without metadata; verified against the IETF CELLAR testbench.

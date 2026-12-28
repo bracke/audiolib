@@ -35,6 +35,8 @@ obtained and what it governs.
 | FFmpeg `libavcodec/wavpack.c`, `wavpack.h`, `tta.c`, `ttadata.c`, `ttadsp.c` (LGPL), read, not committed (owner decision 2026-12-28) | FFmpeg 9.1 development, 2026-12 | github.com | the TTA format, which has no complete published description, and the entropy code and predictors of WavPack, which its format document leaves to its source | Used (M16) |
 | Audio Interchange File Format AIFF-C | draft, 1991-08-26 | Apple | chunks and compression types | Used (M16) |
 | EBU Tech 3306, RF64: an extended file format for audio | 2009 | tech.ebu.ch | the `ds64` chunk; BW64 (ITU-R BS.2088) has the same | Used (M16) |
+| The Speex Codec Manual | 1.2 beta 3, 2007-12-08 | speex.org | the header, the modes and the structure of the decoder | Used (M17) |
+| libspeex (BSD licence), read, not committed (owner decision 2026-12-28) | commit `09b569d1` | gitlab.xiph.org | what the manual leaves out: the code books, the order of the bits, the filters of the bands and comfort noise. The code books are tables of numbers of the format | Used (M17) |
 | minimp3: a decoder of MPEG-1, MPEG-2 and MPEG-2.5 audio (read in place of ISO/IEC 11172-3 and 13818-3, not committed; CC0 1.0) | commit 43ca0d8b20ff6a03c69de11f355364fc290c0cb7 | github.com/lieff/minimp3 | frame headers, Layers I, II and III, the code tables, band widths and synthesis window of the standard, the `Xing` and LAME headers | Used (M10) |
 | ISO/IEC 14496-26, Audio conformance: bitstreams and reference waveforms | 2010 | ISO publicly available standards; each file pinned in `Audiolib_Fixtures.External` | the expected output of AAC-LC decoding | Used (M6: tests) |
 

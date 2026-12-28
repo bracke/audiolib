@@ -44,6 +44,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | dts | verified | Matroska A_DTS and ISO BMFF dtsc, dtsh and dtsl: the DTS core with 1 to 5.1 channels, also of DTS-HD streams |
 | packets | tta | verified | Matroska A_TTA1: 8 to 24 bits, checksums |
 | packets | wavpack | verified | 8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction file; checksums; Matroska A_WAVPACK4; no one-bit sound (DSD) |
+| packets | speex | verified | narrowband, wideband and ultra-wideband, every bit rate and variable ones, silence, intensity stereo |
 | wav | pcm | verified | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit; A-law and mu-law |
 | wav | aac | verified | format tags 0x00FF, 0x1600 and their like: AAC-LC, Main, SSR, LTP and HE-AAC in ADTS frames in the data chunk, exact seeking |
 | wav | ac3 | verified | format tag 0x2000: AC-3 frames in the data chunk, exact seeking |
@@ -54,6 +55,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | ogg | flac | verified | the Ogg FLAC mapping 1.0: one FLAC frame per packet, CRC and MD5 checked, exact seeking |
 | ogg | vorbis | verified | Vorbis I in Ogg (RFC 3533): every floor, residue, mapping and codebook type, 1 to 8 channels, page CRC checked, granule trimming, multiplexed and chained streams, exact seeking |
 | ogg | opus | verified | Opus (RFC 6716, RFC 8251) in Ogg (RFC 7845): SILK, CELT and hybrid, mapping families 0, 1 and 255, 1 to 8 channels by default (at most 255), pre-skip, output gain and end trimming, exact seeking with 80 ms pre-roll |
+| ogg | speex | verified | narrowband, wideband and ultra-wideband, every bit rate and variable ones, silence, intensity stereo; exact length and seeking, comments |
 | adts | aac | verified | AAC-LC, Main, SSR, LTP, HE-AAC and HE-AAC v2 in ADTS frames: 7.35 to 96 kHz, 1 to 8 channels, one to four blocks per frame, exact seeking; checksums are not checked |
 | ac3 | ac3 | verified | AC-3 (bsid 0 to 8) frames: 32, 44.1 and 48 kHz, 1 to 5.1 channels, every coding tool, the dynamic range words applied, frame checksums checked, exact seeking |
 | ac3 | eac3 | verified | Enhanced AC-3 (bsid 11 to 16) frames: 32, 44.1 and 48 kHz, up to 16 channels from independent substream 0 and two dependent substreams, the adaptive hybrid transform, spectral extension and enhanced coupling; exact seeking |
@@ -211,6 +213,9 @@ it differs, so this page cannot claim more than the library reports. `verified` 
   encoder confirmed by FFmpeg.
 - **WavPack** (M16): files (`.wv`) and packets of `A_WAVPACK4`; 8, 12, 16, 20, 24 and 32-bit integers and 32-bit float, mono to 7.1, every
   mode, lossless and lossy; checksums; exact length and seeking. 27 public files give FFmpeg's samples bit for bit.
+- **Speex** (M17): Ogg files (`.spx`) and packets with or without the header; narrow, wide and ultra-wide band at every quality, constant
+  and variable rate, detected silence, stereo, several frames in a packet; exact length and seeking. 16 streams of libspeex
+  equal its decoder within 4 of 32768, the rounding of its single precision and of its 16-bit output.
 - **ALAC packets** (M9): `alac` and `A_ALAC` with a magic cookie, alone or in the boxes of ISO BMFF and older files;
   16, 20, 24 and 32 bits, 1 to 8 channels, every option of the format. Exactly the encoded samples, for packets
   confirmed by FFmpeg and by Apple's decoder and for files written by FFmpeg.
@@ -228,5 +233,5 @@ Encoding, resampling, device output, embedded pictures, AC-3 at halved sampling
 rates, the extensions of DTS and DTS-HD without a core (DTS Express, some lossless streams), WavPack with one-bit sound (DSD) and its
 correction files, encrypted TTA, and other codecs; Opus forward error correction (LBRR data is
 skipped, as the reference does when FEC is off); FLAC streams whose properties change mid-stream; chained Ogg
-links whose codec, channels or rate change; Speex and Theora streams in Ogg (reported and ignored). See
+links whose codec, channels or rate change; Theora streams in Ogg (reported and ignored); Speex in WAVE files. See
 `docs/ROADMAP.md`.

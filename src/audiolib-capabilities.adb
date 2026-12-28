@@ -15,11 +15,11 @@ package body Audiolib.Capabilities is
                when PCM            => Verified,
                when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
                when AAC | AC3 | MPEG_Audio | ADPCM | DTS => Verified,
-               when Vorbis | Opus | EAC3 | ALAC | TTA | WavPack =>
+               when Vorbis | Opus | EAC3 | ALAC | TTA | WavPack | Speex =>
                  (if Kind = Unknown_Container then Verified else Unsupported),
                when others         => Unsupported),
          when FLAC_Stream => (if Codec = FLAC then Verified else Unsupported),
-         when Ogg         => (if Codec in FLAC | Vorbis | Opus then Verified else Unsupported),
+         when Ogg         => (if Codec in FLAC | Vorbis | Opus | Speex then Verified else Unsupported),
          when ADTS        => (if Codec = AAC then Verified else Unsupported),
          when AC3_Stream  => (if Codec in AC3 | EAC3 then Verified else Unsupported),
          when DTS_Stream  => (if Codec = DTS then Verified else Unsupported),
@@ -53,6 +53,9 @@ package body Audiolib.Capabilities is
       elsif Codec = TTA then
          (if Kind = TTA_File then "8 to 24 bits, exact length and seeking, checksums; APE and ID3v1 tags"
           else "Matroska A_TTA1: 8 to 24 bits, checksums")
+      elsif Codec = Speex then
+         "narrowband, wideband and ultra-wideband, every bit rate and variable ones, silence, intensity stereo"
+         & (if Kind = Ogg then "; exact length and seeking, comments" else "")
       elsif Codec = WavPack then
          "8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction"
          & " file; checksums" & (if Kind = WavPack_File then "; exact seeking; APE and ID3v1 tags" else "; Matroska"

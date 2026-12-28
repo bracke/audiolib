@@ -89,13 +89,15 @@ private
    --  @field Serials The serial numbers of its logical streams.
    --  @field Serial_Count Their number.
    --  @field Serial The decoded stream's serial number.
-   --  @field Codec Vorbis or FLAC.
+   --  @field Codec Vorbis, Opus, FLAC or Speex.
    --  @field Setup The decoder configuration (Xiph-laced Vorbis headers, or FLAC metadata blocks).
    --  @field Channels The channel count.
    --  @field Rate The sample rate.
    --  @field Bits The FLAC bit depth (0 for Vorbis).
    --  @field Block_1 The Vorbis long block size.
-   --  @field Max_Block The FLAC maximum block size.
+   --  @field Max_Block The FLAC maximum block size, or the samples of a Speex packet.
+   --  @field Pre_Skip The samples to drop at the start: what Opus states, or the delay of the Speex decoder.
+   --  @field Encoder_Delay What a Speex encoder puts in front of the sound.
    --  @field Origin The granule of the first decoded sample (Vorbis; negative when samples are discarded) or
    --  the first frame's sample number (FLAC).
    --  @field Start_Granule The granule of the first presented sample: Origin, at least 0.
@@ -120,6 +122,7 @@ private
       Bits          : Natural := 0;
       Block_1       : Natural := 0;
       Pre_Skip      : Natural := 0;
+      Encoder_Delay : Natural := 0;
       Max_Block     : Natural := 0;
       Origin        : Integer_64 := 0;
       Start_Granule : Integer_64 := 0;

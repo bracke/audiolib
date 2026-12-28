@@ -87,7 +87,7 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `ogg_missing_page` | warning | A gap in the page sequence numbers of the decoded stream: the packet across the gap is dropped and Vorbis restarts its overlap. |
 | `ogg_bad_packet` | `malformed`, `truncated`, `over_limit`, warning | A header packet out of place, the link ending inside its headers, a packet over `Max_Packet_Bytes` (skipped), audio sharing the last header page (warning). |
 | `ogg_no_audio_stream` | `unsupported_codec` | No logical stream of the link begins with a Vorbis identification header, an OpusHead or an Ogg FLAC first packet. |
-| `ogg_stream_ignored` | information, warning | Another logical stream of the link (Speex, Theora, a second audio stream) is not decoded; pages of an undeclared serial number are skipped (warning). |
+| `ogg_stream_ignored` | information, warning | Another logical stream of the link (Theora, a second audio stream) is not decoded; pages of an undeclared serial number are skipped (warning). |
 | `ogg_link_change` | `unsupported_feature` | A chained link whose codec, channel count or sample rate differs from the first link; the reader stops at the end of the earlier link. |
 | `ogg_bad_granule` | warning, `malformed` | A granule position inconsistent with the decoded samples (the last granule before the first sample: an empty link). For Opus (RFC 7845 section 4) `malformed`: the first audio page's granule is less than its packets' duration (and the page does not end the stream), or the end-of-stream granule is less than the pre-skip. |
 | `vorbis_bad_header` | `malformed` | A Vorbis header of the wrong type, order or signature, without its framing bit, cut short, or with a nonzero time domain transform. |
@@ -137,6 +137,9 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `wavpack_unsupported` | `unsupported_feature` | One-bit sound (DSD). |
 | `wavpack_lost_sync` | warning | Bytes that are not WavPack blocks were skipped. |
 | `wavpack_truncated` | warning | A WavPack file that ends early, or states another length than its blocks have. |
+| `speex_bad_header` | `malformed`, `invalid_argument` | A Speex header that is cut or states a mode, rate, channel count, packet length or number of headers that is not defined; packets with neither a header nor a rate and one or two channels. |
+| `speex_unsupported` | `unsupported_feature` | Another version of the Speex bit stream than 4. |
+| `speex_bad_packet` | `malformed` (that packet) | A Speex packet that names a mode that does not exist, or ends within a frame; it gives no samples. |
 | `aiff_bad_chunk` | `malformed`, `truncated` | An AIFF file without `COMM` or `SSND`, or a chunk that is too short. |
 | `aiff_chunk_overflow` | warning | An AIFF chunk reaches beyond the file; it is cut there. |
 | `aiff_bad_format` | `malformed` | No channels, a sample size out of range, or a sampling rate that is no positive number. |

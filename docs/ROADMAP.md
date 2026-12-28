@@ -19,6 +19,7 @@
 | M14 AAC in MP4 files (`.m4a`) | complete |
 | M15 HE-AAC and HE-AAC v2 | complete |
 | M16 TTA, WavPack, AIFF, AU, RF64 and Wave64 | complete |
+| M17 Speex | complete |
 
 ## Known limits
 

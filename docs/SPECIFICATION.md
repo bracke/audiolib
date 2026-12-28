@@ -25,8 +25,8 @@ stays normative; this file records how its open points were read.
   subbands (its clauses D.10.1 and D.10.2); the owner allowed them to be taken from FFmpeg (`docs/STANDARDS.md`).
 
 - 2026-12-28: the owner asked for the formats left out before, HE-AAC included, and allowed open decoders to be read where a
-  format has no freely available specification; nothing is copied. TTA and WavPack, left out on 2026-12-27, follow from it
-  (M16).
+  format has no freely available specification; nothing is copied. TTA and WavPack (M16) and Speex (M17), left out on
+  2026-12-27, follow from it.
 
 ## WAV (M1)
 
@@ -98,9 +98,9 @@ stays normative; this file records how its open points were read.
   decoded stream drops the packet across it (`ogg_missing_page`). After any such loss Vorbis restarts its
   overlap, so the next packet primes the decoder again, as after a seek.
 - **Links and streams**: each link is a group of beginning-of-stream pages and their streams. The first
-  logical stream that begins with a Vorbis identification header, an OpusHead or an Ogg FLAC first packet is
-  decoded; the others (Speex, Theora, a second audio stream) are reported (`ogg_stream_ignored`). At most 32
-  streams per link and 4096 links are accepted (`over_limit`). A link without Vorbis, Opus or FLAC is
+  logical stream that begins with a Vorbis identification header, an OpusHead, a Speex header or an Ogg FLAC first packet is
+  decoded; the others (Theora, a second audio stream) are reported (`ogg_stream_ignored`). At most 32
+  streams per link and 4096 links are accepted (`over_limit`). A link without Vorbis, Opus, Speex or FLAC is
   `unsupported_codec` (`ogg_no_audio_stream`).
 - **Chained links** of the same codec, channel count and sample rate play as one stream; a link that
   differs stops the reader at the end of the earlier link with `unsupported_feature` (`ogg_link_change`),
@@ -409,3 +409,22 @@ stays normative; this file records how its open points were read.
   include their header, and an alignment of 8. Both hold everything WAVE files do.
 - **Files are opened unshared** (`shared=no`): GNAT's shared files have one position in common, so that two readers of a file
   would read each other's places.
+
+## Speex (M17)
+
+- **What is decoded**: bit stream version 4 in narrow, wide and ultra-wide band at every bit rate, variable rate, detected silence
+  and its comfort noise, intensity stereo, and in-band requests, which are passed over. Samples are not clipped.
+- **Exactness**: libspeex takes the cosines of its spectral pairs from a polynomial and measures the loudness of comfort noise over
+  samples that its buffer still blanks. Both are part of what encoders expect, so they are done the same way. The enhancement
+  filter is on, as in libspeex.
+- **Length in Ogg**: a granule counts what the encoder was given. The decoder returns that later by the delay of its filters (40,
+  80 or 160 samples; with the encoder's 80, 223 or 509), which is left out at the start. When the encoder did not code the last of
+  the sound, the filters are run on with silence for up to that delay.
+- **Seeking** decodes half a second and two packets before the target. Comfort noise is random and starts anew, so that it differs
+  after a seek, by less than 0.005 of full scale in the tests.
+- **Packets**: the header may stand anywhere in the private data. Without one the band follows the rate, as every encoder
+  picks it (up to 12.5 kHz narrow, up to 25 kHz wide), and a packet is decoded to its end. The delay of the filters is not taken
+  off packets; `Decoders.Latency` tells it.
+- **Damage**: a packet that names a mode that does not exist, or ends within a frame, gives an error and no samples; the position
+  goes on by its length.
+- **Not read**: Speex in WAVE files; the packets of `A_MS/ACM` and WAVEFORMATEX with format tag 16#A109# are decoded.

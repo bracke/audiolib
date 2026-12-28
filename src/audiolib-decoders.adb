@@ -4,6 +4,8 @@ with Audiolib.Internal.Codecs.AAC;
 with Audiolib.Internal.Codecs.AC3;
 with Audiolib.Internal.Codecs.DTS;
 with Audiolib.Internal.Codecs.TTA;
+with Audiolib.Internal.Codecs.Speex;
+with Audiolib.Internal.Speex;
 with Audiolib.Internal.Codecs.WavPack;
 with Audiolib.Internal.WavPack;
 with Audiolib.Internal.Codecs.ADPCM;
@@ -50,6 +52,11 @@ package body Audiolib.Decoders is
 
    --  The container width of a bit depth: whole bytes.
    function Container_Of (Bits : Positive) return Positive is ((Bits + 7) / 8 * 8);
+
+   --  Whether a WAVEFORMATEX names Speex.
+   function Is_Speex (Identifier : String; Format : Byte_Array) return Boolean is
+     (Identifier in "A_MS/ACM" | "WAVEFORMATEX" and then Format'Length >= 16
+      and then Format (Format'First .. Format'First + 1) = [16#09#, 16#A1#]);
 
    procedure From_Container
      (Identifier   : String;
@@ -289,6 +296,36 @@ package body Audiolib.Decoders is
             Result.Layout.Valid_Bits := Result.Layout.Container_Bits;
          end if;
          return;
+      elsif Identifier = "speex" or else Is_Speex (Identifier, Private_Data) then
+         --  The header of an Ogg stream, wherever the private data holds one, or none.
+         declare
+            Stream : Internal.Codecs.Speex.Stream_Info;
+            From   : Byte_Offset := Private_Data'First;
+         begin
+            Result.Codec := Speex;
+            Result.Sample_Rate := Sample_Rate;
+            Result.Channels := Channel_Count (Natural'Min (Channels, 2));
+            while From <= Private_Data'Last
+              and then not Internal.Codecs.Speex.Is_Header (Private_Data (From .. Private_Data'Last))
+            loop
+               From := From + 1;
+            end loop;
+            if From <= Private_Data'Last then
+               Internal.Codecs.Speex.Parse_Header
+                 (Private_Data (From .. Private_Data'Last), Limits.Default, Stream, Diags, Status);
+               if Status /= Ok then
+                  return;
+               end if;
+               Result.Sample_Rate := Stream.Sample_Rate;
+               Result.Channels := Stream.Channels;
+               Result.Setup := Byte_Holders.To_Holder (Private_Data (From .. Private_Data'Last));
+            elsif Sample_Rate = 0 or else Channels not in 1 .. 2 then
+               D.Add (Diags, D.Speex_Bad_Header, D.Error,
+                      "Speex needs a header, or a sample rate and one or two channels");
+               Status := Invalid_Argument;
+            end if;
+         end;
+         return;
       elsif Identifier in "A_AC3" | "A_EAC3" | "ac-3" | "ec-3" then
          --  The dac3 or dec3 payload (ETSI TS 102 366 annex F), or nothing or the first frame.
          declare
@@ -526,6 +563,22 @@ package body Audiolib.Decoders is
       Parsed  : Internal.AAC.Configuration;
       Problem : Internal.AAC.Problem;
    begin
+      if Config.Codec = Speex then
+         declare
+            Stream : Internal.Codecs.Speex.Stream_Info;
+            Diags  : Audiolib.Diagnostics.Diagnostic_List;
+            Status : Status_Code;
+         begin
+            Stream.Mode := Internal.Codecs.Speex.Mode_Of (Config.Sample_Rate);
+            if not Config.Setup.Is_Empty then
+               Internal.Codecs.Speex.Parse_Header (Config.Setup.Element, Limits.Default, Stream, Diags, Status);
+               if Status /= Ok then
+                  return 0;
+               end if;
+            end if;
+            return Internal.Speex.Decoder_Delay (Stream.Mode);
+         end;
+      end if;
       if Config.Codec /= AAC or else Config.Setup.Is_Empty then
          return 0;
       end if;
@@ -576,6 +629,8 @@ package body Audiolib.Decoders is
                Item.Impl := new Internal.Codecs.DTS.DTS_Decoder;
             when TTA =>
                Item.Impl := new Internal.Codecs.TTA.TTA_Decoder;
+            when Speex =>
+               Item.Impl := new Internal.Codecs.Speex.Speex_Decoder;
             when WavPack =>
                Item.Impl := new Internal.Codecs.WavPack.WavPack_Decoder;
             when ADPCM =>

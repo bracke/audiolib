@@ -76,7 +76,7 @@ The requirements here are normative unless labelled an example, a target or a de
   Only the first sound track is read, with its `mp4a` sample entry; movie fragments are not. audiolib still does not
   depend on videolib.
 - Owner decision 2026-12-28: the audio formats left out before are implemented too, HE-AAC first (M15), then TTA,
-  WavPack and the remaining uncompressed files (M16), as the audio part of videolib's M32.
+  WavPack and the remaining uncompressed files (M16) and Speex (M17), as the audio part of videolib's M32.
 
 ## 2. Standards and test material
 
@@ -128,6 +128,7 @@ in `docs/SPECIFICATION.md` for owner review.
 | WAV | RIFF `WAVE` with `fmt `, `data`, `fact`, `LIST`/`INFO`; formats PCM (1), IEEE float (3), A-law (6), mu-law (7) and extensible (16#FFFE#) with these subformats; unsigned 8-bit, signed 16, 24 and 32-bit, float 32 and 64-bit; 1 to 8 channels by default limit; odd chunk padding; the compressed formats of M10, M12 and M13; RF64, BW64 and Sony Wave64 files with the same (M16) |
 | AIFF and AU | AIFF and AIFF-C with integers of 1 to 32 bits of either byte order, float 32 and 64-bit, A-law, mu-law and `ima4`; AU with 8 to 32-bit integers, float and the two laws; exact seeking (M16) |
 | TTA and WavPack | TTA with 8 to 24 bits; WavPack with 8 to 32-bit integers and 32-bit float, any channel count within the limits, lossless and lossy; files with exact length and seeking and tags, packets of Matroska (M16) |
+| Speex | Ogg files and packets; narrow, wide and ultra-wide band, every bit rate, variable rate, detected silence, stereo; exact length and seeking (M17) |
 | PCM packets | Signed and unsigned, little and big endian, 8 to 32 bits, float 32 and 64 bits, A-law and mu-law |
 | FLAC | Native streams (`fLaC`) and Ogg FLAC; every metadata block type parsed or skipped within limits; all subframe types, orders, partitions, wasted bits and stereo decorrelations; bit depths 4 to 32; CRC-8, CRC-16 and the STREAMINFO MD5 verified; seek table and bisection seeking |
 | Vorbis | Ogg Vorbis I; all codebook lookup types, floor 0 and floor 1, residue 0, 1 and 2, every mapping and mode; chained streams are reported, the first logical Vorbis stream is decoded; granule-exact seeking with pre-skip and end trimming |
@@ -138,7 +139,7 @@ in `docs/SPECIFICATION.md` for owner review.
 | MPEG audio | MPEG-1 and MPEG-2 Layers I, II and III and MPEG-2.5 Layer III, 1 and 2 channels, every bit rate and free format; raw streams with exact length and seeking (M10) |
 | ADPCM | Microsoft ADPCM with 1 and 2 channels and IMA ADPCM (WAVE and `ima4` blocks), 4-bit codes; WAVE and Core Audio files, packets (M12) |
 | DTS | The core of DTS, DTS-ES, DTS 96/24 and DTS-HD streams, 8 to 48 kHz, 1 to 5.1 channels; raw streams and DTS-HD files with exact length and seeking, WAVE files, packets (M13) |
-| Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC, ADPCM, TTA, WavPack and MPEG audio from container codec identifiers and configuration bytes |
+| Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC, ADPCM, TTA, WavPack, Speex and MPEG audio from container codec identifiers and configuration bytes |
 
 ### 3.2 Non-goals
 
@@ -230,7 +231,7 @@ stereo.
 ### 8.1 Tools
 
 `check_all` (the gate), `generate_fixtures`, `check_fixtures`, `check_support`, `fetch_vectors`,
-`fuzz_audio`, `make_vorbis_oracle`, `make_opus_oracle`, `make_aac_oracle`, `make_ac3_oracle`, `make_dts_oracle`, `make_alac_oracle`, `make_mpeg_oracle`. `fetch_vectors` also fetches the Opus test vectors. Every gate lane is
+`fuzz_audio`, `make_vorbis_oracle`, `make_opus_oracle`, `make_aac_oracle`, `make_ac3_oracle`, `make_dts_oracle`, `make_alac_oracle`, `make_mpeg_oracle`, `make_speex_oracle`. `fetch_vectors` also fetches the Opus test vectors. Every gate lane is
 named by the acceptance IDs it evidences.
 
 ### 8.2 Offline oracle
@@ -500,6 +501,17 @@ Acceptance:
   use what is left out are refused.
 - M16-04: damage, limits and tags have their documented effect.
 - M16-05: mutated files and blocks never raise.
+
+### M17 — Speex
+
+Tasks: the frames of every mode in the three bands, comfort noise and stereo; Ogg files with exact length and seeking; packets
+with and without a header.
+
+- M17-01: streams of libspeex in every mode, rate, band and packing equal its decoder within its precision.
+- M17-02: every seek gives the samples of a linear decode, but for comfort noise.
+- M17-03: packets give the samples of the file, with the header, inside a wave format, and with a rate alone.
+- M17-04: headers that are not valid are refused with their status; a damaged packet costs its own samples.
+- M17-05: mutated headers and packets never raise.
 
 ## 10. Definition of done
 

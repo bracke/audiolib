@@ -27,12 +27,13 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ MPEG_Audio, .._Tables frame headers, the decoder of Layers I to III and its constants
      ├─ ADPCM                 the block layouts and decoders of Microsoft and IMA ADPCM
      ├─ WavPack               WavPack blocks: headers, entropy code, predictors, float and wide integers
+     ├─ Speex, Speex_Tables   the frame decoder of the three bands, stereo, and its code books
      ├─ End_Tags              APE and ID3 version 1 tags at the end of a file
      ├─ Stretch               time-stretching for Playback's speeds (WSOLA)
      ├─ Containers            abstract container reader; WAV; native FLAC; Ogg; ADTS; AC-3; DTS; MPEG audio; CAF (AIFF and AU on it);
      │                        MP4; TTA and WavPack (on Packet_Files)
      └─ Codecs                abstract packet decoder; PCM; FLAC; Vorbis; Opus; AAC; AC-3; ALAC;
-                              MPEG audio; ADPCM; DTS; TTA; WavPack
+                              MPEG audio; ADPCM; DTS; TTA; WavPack; Speex
 ```
 
 **Readers.** `Readers.Open` validates the limits, checks the source size against `Max_Input_Bytes`, detects

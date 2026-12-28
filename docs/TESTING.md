@@ -18,6 +18,7 @@ alr --chdir=tools exec -- ./bin/make_dts_oracle --check      # the same for the 
 alr --chdir=tools exec -- ./bin/make_adpcm_oracle --check    # the same for the ADPCM blocks (computed, not files)
 alr --chdir=tools exec -- ./bin/make_alac_oracle --check     # the same for the ALAC files (FFmpeg)
 alr --chdir=tools exec -- ./bin/make_mpeg_oracle --check     # the same for the MPEG audio oracle (FFmpeg with LAME)
+alr --chdir=tools exec -- ./bin/make_speex_oracle --check    # the same for the Speex oracle (FFmpeg with libspeex)
 examples/bin/inspect_audio --self-test && examples/bin/decode_audio --self-test   # M4-01, from examples/
 ```
 
@@ -70,6 +71,7 @@ pins and verified in every run.
 | WavPack and TTA files of FFmpeg's test suite (fate-suite.ffmpeg.org/wavpack and /lossless-audio) | no licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/lossless-samples` (ignored by git); 29 files, pinned by size and SHA-256 in `Audiolib_Fixtures.External`; `Audiolib_Fixtures.Lossless.Samples` has the SHA-256 of what `ffmpeg -i FILE -map 0:a:0 -f s32le -` (`f32le` for float files) writes. Left out: the 14 MB `cue_sheet.wv` (compared once, equal) |
 | MPEG audio test vectors of minimp3 (github.com/lieff/minimp3, commit 43ca0d8b) | CC0-1.0 according to the repository; some derive from the conformance streams of ISO/IEC 11172-4 and 13818-4, so they are not redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/mpeg-vectors` (ignored by git); 66 streams and their 16-bit references, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
 | Offline MPEG audio oracle (the project signal encoded by LAME and FFmpeg's MP2 encoder, decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 7 cases in `tests/fixtures/oracle/` (0.9 MB), committed and pinned in `Audiolib_Fixtures.MPEG_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_mpeg_oracle` |
+| Offline Speex oracle (the project signal encoded and decoded by FFmpeg/libspeex) | MIT inputs | the oracle approach approved for Vorbis and Opus; 16 cases in `tests/fixtures/oracle/` (0.5 MB), committed and pinned in `Audiolib_Fixtures.Speex_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_speex_oracle` |
 
 ### How MPEG audio is verified
 
@@ -78,6 +80,12 @@ single precision of the decoder that made them (8 units for `l3-si_huff`, whose 
 decoder was written, its output was also compared by hand with FFmpeg 6.1.1 and mpg123: they agree within 3 x 10^-5 of
 full scale, or 3 x 10^-5 of the peak for `l3-si_huff`, except for two vectors with intensity stereo on which those
 decoders disagree with each other (`docs/SPECIFICATION.md`).
+
+### How Speex is verified
+
+The references are 16-bit samples of libspeex, which works in single precision; the tests allow 4 units of the last bit. While
+the decoder was written, 39 streams were also compared by hand with libspeex built to work in double precision: they agree
+within 0.14 of 32768, comfort noise included.
 
 ### How ADPCM is verified
 

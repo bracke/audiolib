@@ -61,6 +61,9 @@ package Audiolib.Decoders is
    --  WavPack: A_WAVPACK4 (Private_Data is not used; Sample_Rate and Channels are needed). A packet holds the blocks of
    --  one frame, with the short headers of Matroska or with whole ones; Examine tells integers from floating-point
    --  numbers and their bits.
+   --  Speex: speex, and A_MS/ACM or WAVEFORMATEX with format tag A109; Private_Data may hold the header packet of Ogg,
+   --  or nothing when Sample_Rate and Channels are given: the rate then tells the bands. Dropping the delay of encoder
+   --  and decoder is the container's task.
    --  Other identifiers of known codecs (A_TRUEHD and more) are
    --  recognised and reported with Unsupported_Codec until the codec is supported.
 
@@ -115,8 +118,8 @@ package Audiolib.Decoders is
    procedure Examine (Config : in out Configuration; Packet : Byte_Array);
 
    --  How far the decoded sound lags behind the times of its packets: the first so many sample frames after Configure
-   --  belong before the time of the first packet. Containers leave this to the decoder. Only spectral band replication
-   --  (HE-AAC) has such a lag, 962 frames, or 481 at the coded rate.
+   --  belong before the time of the first packet. Containers leave this to the decoder. Spectral band replication
+   --  (HE-AAC) has such a lag, 962 frames, or 481 at the coded rate, and Speex, whose filters take 40, 80 or 160.
    --  @param Config The configuration, after Examine.
    --  @return The sample frames.
    function Latency (Config : Configuration) return Natural;
