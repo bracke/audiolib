@@ -43,7 +43,8 @@ packet-level decoder interface, and neither crate depends on the other.
   channels, exact.
 
 Sound is also played (`Audiolib.Playback`): a `Player` plays a file or bytes in memory on a task of its own,
-with pause, resume, seek and the position heard, and an `Output` takes decoded buffers for a consumer that
+with pause, resume, seek, the position heard, and speed (half to twice, at the sound's own pitch) and volume, and an
+`Output` takes decoded buffers for a consumer that
 decodes by itself (videolib's player) and says how many frames the listener has heard, which is the clock a
 picture follows. Both go to the system's default output through [hostkit](https://github.com/bracke/hostkit)
 (PulseAudio or PipeWire on Linux, waveOut on Windows, Core Audio on macOS); audiolib binds nothing itself.

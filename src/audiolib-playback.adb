@@ -1,5 +1,6 @@
 with Ada.Unchecked_Deallocation;
 with Audiolib.Descriptions;
+with Audiolib.Internal.Stretch;
 with Audiolib.Readers;
 
 package body Audiolib.Playback is
@@ -126,6 +127,9 @@ package body Audiolib.Playback is
       procedure Take (Value : out Order; Frame : out Frame_Count);
       procedure Set (Value : Player_State; Where : Frame_Count; Why : Status_Code);
       procedure Set_Position (Where : Frame_Count);
+      procedure Set_Sound (Speed : Speed_Range; Gain : Long_Float);
+      function Get_Speed return Speed_Range;
+      function Get_Gain return Long_Float;
       function Get_State return Player_State;
       function Get_Position return Frame_Count;
       function Get_Failure return Status_Code;
@@ -135,6 +139,8 @@ package body Audiolib.Playback is
       Current : Player_State := Idle;
       Where_Now : Frame_Count := 0;
       Why_Not : Status_Code := Ok;
+      Pace : Speed_Range := 1.0;
+      Loudness : Long_Float := 1.0;
    end Control;
 
    type Stream_Access is access Byte_Array;
@@ -173,6 +179,16 @@ package body Audiolib.Playback is
          Where_Now := Where;
       end Set_Position;
 
+      procedure Set_Sound (Speed : Speed_Range; Gain : Long_Float) is
+      begin
+         Pace := Speed;
+         Loudness := Gain;
+      end Set_Sound;
+
+      function Get_Speed return Speed_Range is (Pace);
+
+      function Get_Gain return Long_Float is (Loudness);
+
       function Get_State return Player_State is (Current);
 
       function Get_Position return Frame_Count is (Where_Now);
@@ -200,10 +216,18 @@ package body Audiolib.Playback is
       --  The frames heard at the last turn, and for how many turns that has not changed.
       Last_Heard : Frame_Count := 0;
       Still : Natural := 0;
+      --  Speed and volume: the stretcher between the reader and the output, used where either is not 1.
+      Stretch : Internal.Stretch.Stretcher;
+      Pace : Speed_Range := 1.0;
+      Gain : Long_Float := 1.0;
+      Shaped : Buffers.Buffer;
+      Ended_Input : Boolean := False;
 
-      --  How far the listener has got in the stream.
+      --  How far the listener has got in the stream: each frame heard stands for Pace frames of it.
       function Where return Frame_Count is
-        (if Sound.Is_Open then Run_Frame + (Sound.Heard - Run_Heard) else Run_Frame);
+        (if not Sound.Is_Open then Run_Frame
+         elsif Pace = 1.0 then Run_Frame + (Sound.Heard - Run_Heard)
+         else Run_Frame + Frame_Count (Long_Float (Sound.Heard - Run_Heard) * Pace));
 
       procedure Change (Value : Player_State; Why : Status_Code := Ok) is
       begin
@@ -221,7 +245,58 @@ package body Audiolib.Playback is
          Run_Frame := (if Moved = Ok then Frame else Readers.Position (Reader));
          Run_Heard := Sound.Heard;
          All_Read := False;
+         Ended_Input := False;
+         Stretch.Reset;
       end Restart_At;
+
+      --  Write Samples, through the stretcher and the gain where speed or volume is not 1.
+      procedure Put (Samples : Buffers.Buffer) is
+      begin
+         if Pace = 1.0 and then Gain = 1.0 then
+            Sound.Write (Samples, Status);
+            return;
+         end if;
+         if Samples.Frames > 0 then
+            Stretch.Push (Samples);
+         end if;
+         loop
+            Stretch.Pull (Shaped, 4_096);
+            exit when Shaped.Frames = 0;
+            if Gain /= 1.0 then
+               declare
+                  Plane : Buffers.Float_Samples (0 .. Shaped.Frames - 1);
+               begin
+                  for C in 1 .. Shaped.Channels loop
+                     for K in Plane'Range loop
+                        Plane (K) := Buffers.Float_Sample (Shaped, C, K) * Gain;
+                     end loop;
+                     Shaped.Put (C, 0, Plane);
+                  end loop;
+               end;
+            end if;
+            Sound.Write (Shaped, Status);
+            exit when Status /= Ok;
+         end loop;
+      end Put;
+
+      --  Speed or volume changed: the output starts afresh with them where the listener is.
+      procedure Follow_Sound is
+         New_Pace : constant Speed_Range := Link.Get_Speed;
+         New_Gain : constant Long_Float := Link.Get_Gain;
+      begin
+         if New_Pace /= Pace or else New_Gain /= Gain then
+            declare
+               Here : constant Frame_Count := Where;
+            begin
+               Pace := New_Pace;
+               Gain := New_Gain;
+               Stretch.Configure (Rate, Readers.Description (Reader).Channels, Internal.Stretch.Speed_Range (Pace));
+               if Current in Playing | Paused then
+                  Restart_At (Here);
+               end if;
+            end;
+         end if;
+      end Follow_Sound;
 
       --  Keep a twentieth of a second queued, a hundredth at a time: well under what the host holds, so writing
       --  never waits and an order is obeyed at once.
@@ -231,11 +306,22 @@ package body Audiolib.Playback is
          while not All_Read and then Sound.Written - Sound.Heard < Frame_Count (Rate / 20) loop
             Readers.Read (Reader, Samples, Positive'Max (1, Rate / 100), Read_Status);
             if Read_Status = End_Of_Stream then
+               if not (Pace = 1.0 and then Gain = 1.0) and then not Ended_Input then
+                  --  What the stretcher holds.
+                  Ended_Input := True;
+                  Stretch.Finish;
+                  Samples.Clear;
+                  Put (Samples);
+                  if Status /= Ok then
+                     Change (Failed, Status);
+                     return;
+                  end if;
+               end if;
                All_Read := True;
             elsif Read_Status in Ok | Damage_Status then
                --  A damaged stretch plays what was decoded before the damage; reading goes on after it.
                if Samples.Frames > 0 then
-                  Sound.Write (Samples, Status);
+                  Put (Samples);
                   if Status /= Ok then
                      Change (Failed, Status);
                      return;
@@ -305,6 +391,9 @@ package body Audiolib.Playback is
                Status := Unsupported_Feature;
             else
                Sound.Open (Rate, Info.Channels, To_String (Shown), Status);
+               Pace := Link.Get_Speed;
+               Gain := Link.Get_Gain;
+               Stretch.Configure (Rate, Info.Channels, Internal.Stretch.Speed_Range (Pace));
             end if;
          end;
       end if;
@@ -322,6 +411,7 @@ package body Audiolib.Playback is
          loop
             Link.Take (Request, Target);
             exit when Request = Stop_Order;
+            Follow_Sound;
             Obey;
             if Current = Playing then
                Feed;
@@ -396,6 +486,7 @@ package body Audiolib.Playback is
    begin
       Stop (Item);
       Item.Link := new Control;
+      Item.Link.Set_Sound (Item.Pace, Item.Gain);
       Item.Worker := new Runner (Item.Link);
       Item.Worker.Begin_Play (Data, File, Name, Bounds);
       Item.Worker.Opened (Status, Item.Rate);
@@ -446,6 +537,26 @@ package body Audiolib.Playback is
          Item.Link.Give (Seek_Order, Frame);
       end if;
    end Seek;
+
+   procedure Set_Speed (Item : in out Player; Speed : Speed_Range) is
+   begin
+      Item.Pace := Speed;
+      if Item.Link /= null then
+         Item.Link.Set_Sound (Item.Pace, Item.Gain);
+      end if;
+   end Set_Speed;
+
+   procedure Set_Volume (Item : in out Player; Volume : Long_Float) is
+   begin
+      Item.Gain := Volume;
+      if Item.Link /= null then
+         Item.Link.Set_Sound (Item.Pace, Item.Gain);
+      end if;
+   end Set_Volume;
+
+   function Speed (Item : Player) return Speed_Range is (Item.Pace);
+
+   function Volume (Item : Player) return Long_Float is (Item.Gain);
 
    function State (Item : Player) return Player_State is
      (if Item.Link = null then Idle else Item.Link.Get_State);

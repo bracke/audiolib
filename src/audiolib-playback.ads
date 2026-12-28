@@ -147,6 +147,32 @@ package Audiolib.Playback is
    --  @param Frame The frame; past the end means the end.
    procedure Seek (Item : in out Player; Frame : Frame_Count);
 
+   --  The speeds Set_Speed takes: half to twice the stream's own.
+   subtype Speed_Range is Long_Float range 0.5 .. 2.0;
+
+   --  Play faster or slower at the sound's own pitch, now and in later plays. At 1.0 (the default) every sample
+   --  is heard as decoded; at any other speed the sound is time-stretched (overlap-add of 30 ms frames, each moved
+   --  to where it best joins the one before). Position goes on counting the stream's own frames.
+   --  @param Item The player.
+   --  @param Speed The speed.
+   procedure Set_Speed (Item : in out Player; Speed : Speed_Range);
+
+   --  How loud, now and in later plays: 1.0 (the default) as decoded, 0.0 silent.
+   --  @param Item The player.
+   --  @param Volume The gain applied to every sample.
+   procedure Set_Volume (Item : in out Player; Volume : Long_Float)
+     with Pre => Volume in 0.0 .. 1.0;
+
+   --  The speed set.
+   --  @param Item The player.
+   --  @return The speed.
+   function Speed (Item : Player) return Speed_Range;
+
+   --  The volume set.
+   --  @param Item The player.
+   --  @return The gain.
+   function Volume (Item : Player) return Long_Float;
+
    --  Stop and close; Idle afterwards. Idempotent.
    --  @param Item The player.
    procedure Stop (Item : in out Player);
@@ -194,6 +220,8 @@ private
       Link   : Control_Access;
       Worker : Runner_Access;
       Rate   : Natural := 0;
+      Pace   : Speed_Range := 1.0;
+      Gain   : Long_Float := 1.0;
    end record;
 
    --  Stops what the object plays and releases it.

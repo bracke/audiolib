@@ -1,5 +1,8 @@
 with Audiolib.Buffers;
 with Audiolib.Descriptions;
+with Ada.Calendar;
+with Ada.Numerics.Long_Elementary_Functions;
+with Audiolib.Internal.Stretch;
 with Audiolib.Playback;
 with Audiolib.Testing.Support;
 
@@ -9,6 +12,8 @@ package body Audiolib.Testing.Test_Playback is
    use type Byte_Offset;
    use type Byte_Array;
    use type Audiolib.Playback.Player_State;
+
+   type Speed_List is array (Positive range <>) of Long_Float;
 
    --  Plays only silence, so a test run is never heard; on a system without a sound output the playing checks
    --  are left out and opening must say why.
@@ -133,11 +138,140 @@ package body Audiolib.Testing.Test_Playback is
          raise;
    end Player_Plays;
 
+   --  A sine of Frequency at Rate, two channels (the second at half the level), Frames long, in buffers of 1000.
+   procedure Stretched
+     (Speed : Long_Float; Rate : Positive; Frequency : Long_Float; Frames : Positive; Got : out Natural;
+      Crossings : out Natural; Peak : out Long_Float; Exact : out Boolean)
+   is
+      use Ada.Numerics.Long_Elementary_Functions;
+      Item   : Audiolib.Internal.Stretch.Stretcher;
+      Input  : Audiolib.Buffers.Buffer;
+      Output : Audiolib.Buffers.Buffer;
+      Status : Status_Code;
+      Last   : Long_Float := 0.0;
+      Done   : Natural := 0;
+
+      function Wave (F : Natural) return Long_Float is
+        (0.8 * Sin (2.0 * Ada.Numerics.Pi * Frequency * Long_Float (F) / Long_Float (Rate)));
+
+      procedure Take is
+      begin
+         loop
+            Item.Pull (Output, 700);
+            exit when Output.Frames = 0;
+            for K in 0 .. Output.Frames - 1 loop
+               declare
+                  V : constant Long_Float := Audiolib.Buffers.Float_Sample (Output, 1, K);
+               begin
+                  Peak := Long_Float'Max (Peak, abs V);
+                  Exact := Exact and then (Speed /= 1.0 or else (V = Wave (Got)
+                    and then Audiolib.Buffers.Float_Sample (Output, 2, K) = Wave (Got) / 2.0));
+                  --  Rising zero crossings well inside the output, away from its fades.
+                  if Got > Rate / 10 and then Last < 0.0 and then V >= 0.0 then
+                     Crossings := Crossings + 1;
+                  end if;
+                  Last := V;
+                  Got := Got + 1;
+               end;
+            end loop;
+         end loop;
+      end Take;
+   begin
+      Got := 0;
+      Crossings := 0;
+      Peak := 0.0;
+      Exact := True;
+      Item.Configure (Rate, 2, Audiolib.Internal.Stretch.Speed_Range (Speed));
+      while Done < Frames loop
+         declare
+            Count : constant Positive := Positive'Min (1_000, Frames - Done);
+            One, Two : Audiolib.Buffers.Float_Samples (0 .. Count - 1);
+         begin
+            for K in One'Range loop
+               One (K) := Wave (Done + K);
+               Two (K) := One (K) / 2.0;
+            end loop;
+            Input.Prepare (2, Count, Audiolib.Descriptions.Float_Samples, 0, Status);
+            Input.Put (1, 0, One);
+            Input.Put (2, 0, Two);
+            Input.Set_Frames (Count);
+            Item.Push (Input);
+            Done := Done + Count;
+         end;
+         Take;
+      end loop;
+      Item.Finish;
+      Take;
+   end Stretched;
+
+   procedure Speeds (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      Rate : constant := 16_000;
+      Got, Crossings : Natural;
+      Peak : Long_Float;
+      Exact : Boolean;
+   begin
+      Stretched (1.0, Rate, 440.0, 3 * Rate, Got, Crossings, Peak, Exact);
+      Check (Got = 3 * Rate and then Exact, "at speed 1 every sample passes unchanged:" & Got'Image);
+      for Speed of Speed_List'[0.5, 0.75, 1.5, 2.0] loop
+         Stretched (Speed, Rate, 440.0, 3 * Rate, Got, Crossings, Peak, Exact);
+         declare
+            Want : constant Long_Float := 3.0 * Long_Float (Rate) / Speed;
+            Heard : constant Long_Float := Long_Float (Got - Rate / 10) / Long_Float (Rate);
+         begin
+            Check (abs (Long_Float (Got) - Want) < 0.05 * Want,
+                   "at" & Speed'Image & " the length is the input's over the speed:" & Got'Image);
+            --  The pitch stays: 440 rising crossings a second of output.
+            Check (abs (Long_Float (Crossings) / Heard - 440.0) < 440.0 * 0.03,
+                   "at" & Speed'Image & " the pitch stays:" & Long_Float'Image (Long_Float (Crossings) / Heard));
+            Check (Peak <= 0.8 + 1.0E-6, "at" & Speed'Image & " no sample louder than the input's:" & Peak'Image);
+         end;
+      end loop;
+   end Speeds;
+
+   procedure Player_Speed (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      Item : Audiolib.Playback.Player;
+      Status : Status_Code;
+      Started : Ada.Calendar.Time;
+      use type Ada.Calendar.Time;
+   begin
+      Check (Item.Speed = 1.0 and then Item.Volume = 1.0, "speed and volume start at 1");
+      Item.Set_Speed (2.0);
+      Item.Set_Volume (0.5);
+      Check (Item.Speed = 2.0 and then Item.Volume = 0.5, "speed and volume are kept");
+      if not Output_Opens then
+         return;
+      end if;
+      Started := Ada.Calendar.Clock;
+      Item.Play_Memory (Silence (11_025, 0.8), Status, "audiolib_tests");
+      Check_Status (Status, Ok, "a WAV file plays at twice its speed");
+      for Step in 1 .. 500 loop
+         exit when Item.State = Audiolib.Playback.Ended;
+         delay 0.01;
+      end loop;
+      Check (Item.State = Audiolib.Playback.Ended, "it runs to its end");
+      Check (Ada.Calendar.Clock - Started < 0.75, "in about half its time");
+      Check (Item.Position in 8_000 .. 9_500, "its position counts the stream's frames:" & Item.Position'Image);
+      Item.Set_Speed (1.0);
+      Item.Seek (0);
+      Item.Resume;
+      delay 0.1;
+      Check (Item.State = Audiolib.Playback.Playing, "playing again at its own speed");
+      Item.Stop;
+   exception
+      when others =>  --  AQ: audited exception boundary. A player left playing would hold up the test program's end.
+         Item.Stop;
+         raise;
+   end Player_Speed;
+
    overriding procedure Register_Tests (T : in out Test) is
       use AUnit.Test_Cases.Registration;
    begin
       Register_Routine (T, Output_Heard'Access, "P-01 the sound output plays samples and tells how much was heard");
       Register_Routine (T, Player_Plays'Access, "P-02 a player plays a stream, pauses, seeks and ends");
+      Register_Routine (T, Speeds'Access, "P-03 time-stretching keeps the pitch and scales the length by the speed");
+      Register_Routine (T, Player_Speed'Access, "P-04 a player plays at another speed and volume");
    end Register_Tests;
 
    overriding function Name (T : Test) return AUnit.Message_String is

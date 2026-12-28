@@ -26,6 +26,7 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ DTS, DTS_Tables, .._Vectors  DTS headers, the core decoder and its constants
      ├─ MPEG_Audio, .._Tables frame headers, the decoder of Layers I to III and its constants
      ├─ ADPCM                 the block layouts and decoders of Microsoft and IMA ADPCM
+     ├─ Stretch               time-stretching for Playback's speeds (WSOLA)
      ├─ Containers            abstract container reader; WAV; native FLAC; Ogg; ADTS; AC-3; DTS; MPEG audio; CAF; MP4
      └─ Codecs                abstract packet decoder; PCM; FLAC; Vorbis; Opus; AAC; AC-3; ALAC;
                               MPEG audio; ADPCM; DTS
