@@ -32,6 +32,10 @@ is
    procedure Skip (Item : in out Reader; Data : Byte_Array; Count : Natural)
      with Pre => Count <= 32, Inline;
 
+   --  Count one bits up to the next zero bit, which is consumed. Counting stops at Limit ones, after which nothing more
+   --  is consumed.
+   procedure Read_Ones (Item : in out Reader; Data : Byte_Array; Limit : Natural; Value : out Natural);
+
    --  The bits left before the end of the data (0 after an overrun).
    function Bits_Left (Item : Reader; Data : Byte_Array) return Long_Long_Integer;
 

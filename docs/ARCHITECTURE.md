@@ -26,10 +26,13 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ DTS, DTS_Tables, .._Vectors  DTS headers, the core decoder and its constants
      ├─ MPEG_Audio, .._Tables frame headers, the decoder of Layers I to III and its constants
      ├─ ADPCM                 the block layouts and decoders of Microsoft and IMA ADPCM
+     ├─ WavPack               WavPack blocks: headers, entropy code, predictors, float and wide integers
+     ├─ End_Tags              APE and ID3 version 1 tags at the end of a file
      ├─ Stretch               time-stretching for Playback's speeds (WSOLA)
-     ├─ Containers            abstract container reader; WAV; native FLAC; Ogg; ADTS; AC-3; DTS; MPEG audio; CAF; MP4
+     ├─ Containers            abstract container reader; WAV; native FLAC; Ogg; ADTS; AC-3; DTS; MPEG audio; CAF (AIFF and AU on it);
+     │                        MP4; TTA and WavPack (on Packet_Files)
      └─ Codecs                abstract packet decoder; PCM; FLAC; Vorbis; Opus; AAC; AC-3; ALAC;
-                              MPEG audio; ADPCM; DTS
+                              MPEG audio; ADPCM; DTS; TTA; WavPack
 ```
 
 **Readers.** `Readers.Open` validates the limits, checks the source size against `Max_Input_Bytes`, detects
@@ -76,6 +79,12 @@ and runs them after the filterbank of the coded part.
 spectra (exponents, bit allocation, mantissas, coupling, spectral extension), and the transforms run per channel
 once all substreams are known to be right, so a damaged unit changes no output. `Codecs.AC3` is the packet decoder
 over it and `Containers.AC3` the raw stream reader, which indexes the access units when it opens.
+
+**TTA and WavPack.** `Codecs.TTA` and `Codecs.WavPack` decode packets. `Containers.Packet_Files` is the common part of their readers: a
+table of packets with their first frames, the packet in use, and seeking to any frame, since every packet stands alone.
+
+**AIFF, AU, RF64 and Wave64.** The readers of AIFF and AU parse their headers and use the Core Audio reader for the samples;
+RF64 and Wave64 are other chunk headers in the WAVE reader.
 
 **DTS.** `Internal.DTS` parses frame headers, brings 14-bit and swapped words into order and decodes the core: side
 information, subband samples, prediction, joined channels, then one synthesis filterbank per channel. `Codecs.DTS` is the

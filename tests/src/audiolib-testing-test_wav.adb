@@ -263,7 +263,7 @@ package body Audiolib.Testing.Test_WAV is
       begin
          RF (RF'First .. RF'First + 3) := [Character'Pos ('R'), Character'Pos ('F'), Character'Pos ('6'),
                                            Character'Pos ('4')];
-         Expect (RF, Unsupported_Container, DG.Detect_Recognised_Unsupported, "RF64");
+         Expect (RF, Malformed, DG.Wav_Bad_Chunk, "RF64 without its sizes");
       end;
       Expect (Custom_WAV (Good, With_Format => False), Malformed, DG.Wav_Missing_Format, "no fmt chunk");
       Expect (Custom_WAV (Good, With_Data => False), Malformed, DG.Wav_Missing_Data, "no data chunk");

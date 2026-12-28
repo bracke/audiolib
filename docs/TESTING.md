@@ -4,7 +4,7 @@
 alr test                                               # the AUnit suite (tests/)
 alr --chdir=tests exec -- ./bin/audiolib_tests M1-03   # only routines whose name contains M1-03
 alr --chdir=tools build
-alr --chdir=tools exec -- ./bin/fetch_vectors          # the FLAC, Opus, AAC, AC-3, DTS and MPEG audio test files
+alr --chdir=tools exec -- ./bin/fetch_vectors          # the FLAC, Opus, AAC, AC-3, DTS, MPEG audio, WavPack and TTA test files
 alr --chdir=tools exec -- ./bin/check_all              # the gate
 alr --chdir=tools exec -- ./bin/check_all --release    # also fails on pending lanes and runs coverage
 alr --chdir=tools exec -- ./bin/fuzz_audio --iterations 400
@@ -67,6 +67,7 @@ pins and verified in every run.
 | Offline AC-3 oracle (random frames of the project's generator decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 13 cases in `tests/fixtures/oracle/`, committed and pinned in `Audiolib_Fixtures.AC3_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_ac3_oracle` |
 | DTS and DTS-HD streams of FFmpeg's test suite (fate-suite.ffmpeg.org/dts) | no licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/dts-samples` (ignored by git); a DTS-ES stream with its reference and 19 DTS-HD files, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
 | Offline DTS oracle (random frames of the project's generator decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 14 cases in `tests/fixtures/oracle/` (0.4 MB), committed and pinned in `Audiolib_Fixtures.DTS_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_dts_oracle` |
+| WavPack and TTA files of FFmpeg's test suite (fate-suite.ffmpeg.org/wavpack and /lossless-audio) | no licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/lossless-samples` (ignored by git); 29 files, pinned by size and SHA-256 in `Audiolib_Fixtures.External`; `Audiolib_Fixtures.Lossless.Samples` has the SHA-256 of what `ffmpeg -i FILE -map 0:a:0 -f s32le -` (`f32le` for float files) writes. Left out: the 14 MB `cue_sheet.wv` (compared once, equal) |
 | MPEG audio test vectors of minimp3 (github.com/lieff/minimp3, commit 43ca0d8b) | CC0-1.0 according to the repository; some derive from the conformance streams of ISO/IEC 11172-4 and 13818-4, so they are not redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/mpeg-vectors` (ignored by git); 66 streams and their 16-bit references, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
 | Offline MPEG audio oracle (the project signal encoded by LAME and FFmpeg's MP2 encoder, decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 7 cases in `tests/fixtures/oracle/` (0.9 MB), committed and pinned in `Audiolib_Fixtures.MPEG_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_mpeg_oracle` |
 

@@ -41,6 +41,91 @@ package body Audiolib.Internal.Containers.CAF is
       Free (Item.Core);
    end Finalize;
 
+   procedure Restart (Item : in out CAF_Reader'Class; Source : not null Sources.Source_Access) is
+   begin
+      Item.Source := Source;
+      Item.Skipped := 0;
+      Item.Total := 0;
+      Item.Next := 0;
+      Item.Ends.Clear;
+      Item.Held := -1;
+      Item.Packet_Bytes := 0;
+      Free (Item.Core);
+   end Restart;
+
+   procedure Set_Up_Samples
+     (Item   : in out CAF_Reader'Class;
+      Layout : Audiolib.PCM_Layouts.Layout;
+      Size   : Byte_Count;
+      Bounds : Limits.Limits;
+      Info   : in out Descriptions.Description;
+      Diags  : in out Diagnostics.Diagnostic_List;
+      Status : out Status_Code) is
+   begin
+      Info.Codec := Audiolib.PCM;
+      Item.Layout := Layout;
+      Item.Frame_Bytes := Audiolib.PCM_Layouts.Sample_Bytes (Layout) * Positive (Info.Channels);
+      if Item.Frame_Bytes > Bounds.Max_Packet_Bytes then
+         D.Add (Diags, D.Generic_Limit, D.Error, "one frame exceeds Max_Packet_Bytes");
+         Status := Over_Limit;
+         return;
+      end if;
+      Status := Ok;
+      Item.Max_Block := Positive'Min (Bounds.Max_Block_Frames, Bounds.Max_Packet_Bytes / Item.Frame_Bytes);
+      Info.Kind := (if Layout.Kind = Audiolib.PCM_Layouts.IEEE_Float then Descriptions.Float_Samples
+                    else Descriptions.Integer_Samples);
+      Info.Bits_Per_Sample := Audiolib.PCM_Layouts.Decoded_Bits (Layout);
+      Info.Positions := Descriptions.Default_Positions (Info.Channels);
+      Item.Total := Frame_Count (Size / Byte_Count (Item.Frame_Bytes));
+      if Size mod Byte_Count (Item.Frame_Bytes) /= 0 then
+         D.Add (Diags, D.Caf_Partial_Frame, D.Warning, "the audio data ends with a partial frame");
+      end if;
+   end Set_Up_Samples;
+
+   procedure Set_Up_ADPCM
+     (Item   : in out CAF_Reader'Class;
+      Size   : Byte_Count;
+      Bounds : Limits.Limits;
+      Info   : in out Descriptions.Description;
+      Diags  : in out Diagnostics.Diagnostic_List;
+      Status : out Status_Code)
+   is
+      Bytes     : constant Positive := 34 * Positive (Info.Channels);
+      Setup     : constant Codecs.Setup :=
+        (Setup_Length => 0, Codec => Audiolib.ADPCM, Sample_Rate => Info.Sample_Rate, Channels => Info.Channels,
+         Layout => <>, Setup_Given => False, Data => [others => 0]);
+      Described : Descriptions.Description;
+   begin
+      Info.Codec := Audiolib.ADPCM;
+      Item.Core := new Codecs.ADPCM.ADPCM_Decoder;
+      Item.Core.Configure (Setup, Bounds, Described, Diags, Status);
+      if Status /= Ok then
+         return;
+      elsif Size / Byte_Count (Bytes) > Byte_Count (Integer'Last) then
+         D.Add (Diags, D.Generic_Limit, D.Error, "too many packets");
+         Status := Over_Limit;
+         return;
+      end if;
+      Info.Kind := Described.Kind;
+      Info.Bits_Per_Sample := Described.Bits_Per_Sample;
+      Info.Positions := Described.Positions;
+      Item.Packet_Frames := 64;
+      Item.Packet_Bytes := Bytes;
+      Item.Total := Frame_Count (Size / Byte_Count (Bytes)) * 64;
+      if Size mod Byte_Count (Bytes) /= 0 then
+         D.Add (Diags, D.Caf_Partial_Frame, D.Warning, "the audio data ends with a partial packet");
+      end if;
+   end Set_Up_ADPCM;
+
+   procedure Finish_Opening (Item : in out CAF_Reader'Class; Info : in out Descriptions.Description) is
+   begin
+      Item.Channels := Info.Channels;
+      Item.Bits := Info.Bits_Per_Sample;
+      Info.Total_Known := True;
+      Info.Total_Frames := Item.Total;
+      Info.Seekable := True;
+   end Finish_Opening;
+
    --  Decode packet Index into Item.Block.
    procedure Hold
      (Item   : in out CAF_Reader;
@@ -324,20 +409,7 @@ package body Audiolib.Internal.Containers.CAF is
       --  The rest of Set_Up_PCM and Set_Up_Companded, once Item.Layout is known.
       procedure Set_Up_Frames is
       begin
-         Item.Frame_Bytes := Audiolib.PCM_Layouts.Sample_Bytes (Item.Layout) * Natural (Channel_Number);
-         if Item.Frame_Bytes > Bounds.Max_Packet_Bytes then
-            Fail (D.Generic_Limit, Over_Limit, "one frame exceeds Max_Packet_Bytes");
-            return;
-         end if;
-         Item.Max_Block := Positive'Min (Bounds.Max_Block_Frames, Bounds.Max_Packet_Bytes / Item.Frame_Bytes);
-         Info.Kind := (if Item.Layout.Kind = Audiolib.PCM_Layouts.IEEE_Float then Descriptions.Float_Samples
-                       else Descriptions.Integer_Samples);
-         Info.Bits_Per_Sample := Audiolib.PCM_Layouts.Decoded_Bits (Item.Layout);
-         Info.Positions := Descriptions.Default_Positions (Info.Channels);
-         Item.Total := Frame_Count (Data.Size / Byte_Count (Item.Frame_Bytes));
-         if Data.Size mod Byte_Count (Item.Frame_Bytes) /= 0 then
-            D.Add (Diags, D.Caf_Partial_Frame, D.Warning, "the data chunk ends with a partial frame");
-         end if;
+         Set_Up_Samples (Item, Item.Layout, Data.Size, Bounds, Info, Diags, Status);
       end Set_Up_Frames;
 
       --  alaw and ulaw: one byte for each sample.
@@ -403,39 +475,18 @@ package body Audiolib.Internal.Containers.CAF is
       end Find_End;
 
       --  ima4: packets of 64 frames, 34 bytes for each channel.
-      procedure Set_Up_ADPCM is
-         Size      : constant Positive := 34 * Info.Channels;
-         Setup     : constant Codecs.Setup :=
-           (Setup_Length => 0, Codec => Audiolib.ADPCM, Sample_Rate => Info.Sample_Rate, Channels => Info.Channels,
-            Layout => <>, Setup_Given => False, Data => [others => 0]);
-         Described : Descriptions.Description;
+      procedure Set_Up_IMA is
       begin
          Info.Codec := Audiolib.ADPCM;
          if Packet_Frames /= 64 then
             Fail (D.Caf_Bad_Format, Malformed, "ima4 packets that are not of 64 frames");
             return;
-         elsif Packet_Bytes /= Unsigned_32 (Size) then
+         elsif Packet_Bytes /= Unsigned_32 (34 * Info.Channels) then
             --  FFmpeg states 0 or 1. The codec knows no other size.
             D.Add (Diags, D.Caf_Bad_Format, D.Warning, "ima4 packets not of 34 bytes a channel; 34 is used");
          end if;
-         Item.Core := new Codecs.ADPCM.ADPCM_Decoder;
-         Item.Core.Configure (Setup, Bounds, Described, Diags, Status);
-         if Status /= Ok then
-            return;
-         elsif Data.Size / Byte_Count (Size) > Byte_Count (Integer'Last) then
-            Fail (D.Generic_Limit, Over_Limit, "too many packets");
-            return;
-         end if;
-         Info.Kind := Described.Kind;
-         Info.Bits_Per_Sample := Described.Bits_Per_Sample;
-         Info.Positions := Described.Positions;
-         Item.Packet_Frames := Positive (Packet_Frames);
-         Item.Packet_Bytes := Size;
-         Item.Total := Frame_Count (Data.Size / Byte_Count (Size)) * Frame_Count (Packet_Frames);
-         if Data.Size mod Byte_Count (Size) /= 0 then
-            D.Add (Diags, D.Caf_Partial_Frame, D.Warning, "the data chunk ends with a partial packet");
-         end if;
-      end Set_Up_ADPCM;
+         Set_Up_ADPCM (Item, Data.Size, Bounds, Info, Diags, Status);
+      end Set_Up_IMA;
 
       procedure Set_Up_ALAC is
          Described : Descriptions.Description;
@@ -580,14 +631,7 @@ package body Audiolib.Internal.Containers.CAF is
    begin
       Info := (others => <>);
       Info.Container := Audiolib.CAF;
-      Item.Source := Source;
-      Item.Skipped := 0;
-      Item.Total := 0;
-      Item.Next := 0;
-      Item.Ends.Clear;
-      Item.Held := -1;
-      Item.Packet_Bytes := 0;
-      Free (Item.Core);
+      Restart (Item, Source);
       Read_Exact (Source.all, 0, Header, Got, Diags, Status);
       if Status /= Ok then
          return;
@@ -620,7 +664,7 @@ package body Audiolib.Internal.Containers.CAF is
          if Format = "lpcm" then
             Set_Up_PCM;
          elsif Format = "ima4" then
-            Set_Up_ADPCM;
+            Set_Up_IMA;
          else
             Set_Up_Companded;
          end if;
@@ -648,11 +692,7 @@ package body Audiolib.Internal.Containers.CAF is
             Item.Total := Valid;
          end if;
       end if;
-      Item.Channels := Info.Channels;
-      Item.Bits := Info.Bits_Per_Sample;
-      Info.Total_Known := True;
-      Info.Total_Frames := Item.Total;
-      Info.Seekable := True;
+      Finish_Opening (Item, Info);
    exception
       when Storage_Error =>
          D.Add (Diags, D.Out_Of_Memory_Condition, D.Error, "the packet table or the decoder");

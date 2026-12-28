@@ -62,4 +62,33 @@ private
 
    overriding procedure Finalize (Item : in out CAF_Reader);
 
+   --  For the readers of files whose sound is stored the same way.
+
+   --  Forget an earlier file.
+   procedure Restart (Item : in out CAF_Reader'Class; Source : not null Sources.Source_Access);
+
+   --  Set up Size bytes of samples from Data_Start on. Info has the channels and the rate.
+   procedure Set_Up_Samples
+     (Item   : in out CAF_Reader'Class;
+      Layout : Audiolib.PCM_Layouts.Layout;
+      Size   : Byte_Count;
+      Bounds : Limits.Limits;
+      Info   : in out Descriptions.Description;
+      Diags  : in out Diagnostics.Diagnostic_List;
+      Status : out Status_Code)
+     with Pre => Audiolib.PCM_Layouts.Valid (Layout) and then Info.Channels > 0;
+
+   --  Set up Size bytes of ima4 packets from Data_Start on.
+   procedure Set_Up_ADPCM
+     (Item   : in out CAF_Reader'Class;
+      Size   : Byte_Count;
+      Bounds : Limits.Limits;
+      Info   : in out Descriptions.Description;
+      Diags  : in out Diagnostics.Diagnostic_List;
+      Status : out Status_Code)
+     with Pre => Info.Channels > 0;
+
+   --  The last step of opening: take over and state the channels and the length.
+   procedure Finish_Opening (Item : in out CAF_Reader'Class; Info : in out Descriptions.Description);
+
 end Audiolib.Internal.Containers.CAF;

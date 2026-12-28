@@ -75,8 +75,8 @@ The requirements here are normative unless labelled an example, a target or a de
   reader of sound alone (an EPUB's narration) needs no video crate; videolib keeps refusing files without a video track.
   Only the first sound track is read, with its `mp4a` sample entry; movie fragments are not. audiolib still does not
   depend on videolib.
-- Owner decision 2026-12-28: the audio formats left out before are implemented too, HE-AAC first (M15), as the audio part
-  of videolib's M32.
+- Owner decision 2026-12-28: the audio formats left out before are implemented too, HE-AAC first (M15), then TTA,
+  WavPack and the remaining uncompressed files (M16), as the audio part of videolib's M32.
 
 ## 2. Standards and test material
 
@@ -125,7 +125,9 @@ in `docs/SPECIFICATION.md` for owner review.
 
 | Item | Coverage |
 |---|---|
-| WAV | RIFF `WAVE` with `fmt `, `data`, `fact`, `LIST`/`INFO`; formats PCM (1), IEEE float (3), A-law (6), mu-law (7) and extensible (16#FFFE#) with these subformats; unsigned 8-bit, signed 16, 24 and 32-bit, float 32 and 64-bit; 1 to 8 channels by default limit; odd chunk padding; RF64 and compressed formats are recognised and reported unsupported |
+| WAV | RIFF `WAVE` with `fmt `, `data`, `fact`, `LIST`/`INFO`; formats PCM (1), IEEE float (3), A-law (6), mu-law (7) and extensible (16#FFFE#) with these subformats; unsigned 8-bit, signed 16, 24 and 32-bit, float 32 and 64-bit; 1 to 8 channels by default limit; odd chunk padding; the compressed formats of M10, M12 and M13; RF64, BW64 and Sony Wave64 files with the same (M16) |
+| AIFF and AU | AIFF and AIFF-C with integers of 1 to 32 bits of either byte order, float 32 and 64-bit, A-law, mu-law and `ima4`; AU with 8 to 32-bit integers, float and the two laws; exact seeking (M16) |
+| TTA and WavPack | TTA with 8 to 24 bits; WavPack with 8 to 32-bit integers and 32-bit float, any channel count within the limits, lossless and lossy; files with exact length and seeking and tags, packets of Matroska (M16) |
 | PCM packets | Signed and unsigned, little and big endian, 8 to 32 bits, float 32 and 64 bits, A-law and mu-law |
 | FLAC | Native streams (`fLaC`) and Ogg FLAC; every metadata block type parsed or skipped within limits; all subframe types, orders, partitions, wasted bits and stereo decorrelations; bit depths 4 to 32; CRC-8, CRC-16 and the STREAMINFO MD5 verified; seek table and bisection seeking |
 | Vorbis | Ogg Vorbis I; all codebook lookup types, floor 0 and floor 1, residue 0, 1 and 2, every mapping and mode; chained streams are reported, the first logical Vorbis stream is decoded; granule-exact seeking with pre-skip and end trimming |
@@ -136,13 +138,13 @@ in `docs/SPECIFICATION.md` for owner review.
 | MPEG audio | MPEG-1 and MPEG-2 Layers I, II and III and MPEG-2.5 Layer III, 1 and 2 channels, every bit rate and free format; raw streams with exact length and seeking (M10) |
 | ADPCM | Microsoft ADPCM with 1 and 2 channels and IMA ADPCM (WAVE and `ima4` blocks), 4-bit codes; WAVE and Core Audio files, packets (M12) |
 | DTS | The core of DTS, DTS-ES, DTS 96/24 and DTS-HD streams, 8 to 48 kHz, 1 to 5.1 channels; raw streams and DTS-HD files with exact length and seeking, WAVE files, packets (M13) |
-| Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC and MPEG audio from container codec identifiers and configuration bytes |
+| Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC, ADPCM, TTA, WavPack and MPEG audio from container codec identifiers and configuration bytes |
 
 ### 3.2 Non-goals
 
 Encoding, editing, resampling (beyond none), mixing beyond a documented down-mix helper, device output,
 network protocols, DRM, playlists, embedded-picture decoding, ReplayGain application, lossy codecs other than
-Vorbis, Opus, AAC, AC-3, DTS and MPEG audio, DTS extensions, Opus output at rates other than 48 kHz, Opus packet loss concealment beyond a documented
+Vorbis, Opus, AAC, AC-3, DTS, MPEG audio and lossy WavPack, DTS extensions, Opus output at rates other than 48 kHz, Opus packet loss concealment beyond a documented
 reset, Opus Custom.
 
 ## 4. Architecture
@@ -264,7 +266,7 @@ Tasks:
 Acceptance:
 - M1-01: every WAV layout of section 3.1 (8 to 32-bit integer, 32 and 64-bit float, extensible, 1 to 8 channels) decodes to the generated samples exactly.
 - M1-02: reading in blocks of any size and exact seeks to every boundary give the same samples as one read.
-- M1-03: malformed, truncated, unsupported (RF64, compressed format tags) and over-limit WAV inputs fail with their documented status and diagnostic.
+- M1-03: malformed, truncated, unsupported (unknown format tags) and over-limit WAV inputs fail with their documented status and diagnostic.
 - M1-04: packet-level PCM decoding of every Matroska, ISO BMFF and WAVEFORMATEX identifier gives the generated samples.
 - M1-05: interleaving and conversions (16-bit, 32-bit, float 32) are exact or rounded and clamped as specified.
 - M1-06: fuzzing mutated WAV fixtures never raises.
@@ -483,6 +485,21 @@ Acceptance:
 - M15-03: ADTS and MP4 files give the samples of their packets, with exact length; seeks and resets settle on those of the
   linear decode, but for the added noise where its place cannot be kept.
 - M15-04: mutated input never raises and gives finite samples.
+
+### M16 — TTA, WavPack, AIFF, AU, RF64 and Wave64
+
+Tasks: the frames of TTA and the blocks of WavPack in every sample format; their files with exact length, seeking and tags;
+the packets of Matroska; AIFF, AIFF-C and AU; the 64-bit forms of WAVE.
+
+Acceptance:
+
+- M16-01: TTA files and packets of the project's encoder, confirmed by FFmpeg, give the encoded samples, with every seek.
+- M16-02: AIFF, AU, RF64, BW64 and Wave64 files of every sample format give the samples; coded sound in RF64 and Wave64 equals
+  that of the WAVE file.
+- M16-03: the public WavPack and TTA samples equal FFmpeg's decoding bit for bit, as files, as packets and after a seek; those that
+  use what is left out are refused.
+- M16-04: damage, limits and tags have their documented effect.
+- M16-05: mutated files and blocks never raise.
 
 ## 10. Definition of done
 

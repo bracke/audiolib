@@ -50,7 +50,9 @@ package body Audiolib.Sources is
    procedure Open (Item : in out File_Source; Name : String; Status : out Status_Code) is
    begin
       Close (Item);
-      Ada.Streams.Stream_IO.Open (Item.File, Ada.Streams.Stream_IO.In_File, Name);
+      --  Not shared: several readers may have one file open, each with its own place in it.
+      Ada.Streams.Stream_IO.Open
+        (Item.File, Ada.Streams.Stream_IO.In_File, Name, Form => "shared=no,encoding=utf8");
       Item.Length := Byte_Count (Ada.Streams.Stream_IO.Size (Item.File));
       Status := Ok;
    exception

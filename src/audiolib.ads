@@ -83,13 +83,17 @@ is
    --  @enum DTS_Stream DTS frames (a .dts file), or a DTS-HD file (.dtshd).
    --  @enum MP4_File ISO BMFF and QuickTime files (.m4a, .mp4, .mov): their first sound track.
    --  @enum MP3_Stream MPEG audio frames (an .mp3, .mp2 or .mp1 file), or an ID3-tagged file of an unknown kind.
-   --  @enum RF64 RF64 or BW64 (64-bit RIFF): recognised, not supported.
-   --  @enum AIFF AIFF or AIFF-C: recognised, not supported.
+   --  @enum RF64 RF64 and BW64 files: WAV with 64-bit sizes (EBU Tech 3306, ITU-R BS.2088).
+   --  @enum Wave64 Sony Wave64 files (.w64).
+   --  @enum AIFF AIFF and AIFF-C files.
+   --  @enum AU AU files (.au, .snd).
+   --  @enum TTA_File TTA files (.tta).
+   --  @enum WavPack_File WavPack files (.wv).
    type Container_Kind is (Unknown_Container, WAV, FLAC_Stream, Ogg, ADTS, AC3_Stream, MP3_Stream, CAF, DTS_Stream,
-                           MP4_File, RF64, AIFF);
+                           MP4_File, RF64, Wave64, AIFF, AU, TTA_File, WavPack_File);
 
    --  The containers audiolib reads.
-   subtype Supported_Container is Container_Kind range WAV .. MP4_File;
+   subtype Supported_Container is Container_Kind range WAV .. WavPack_File;
 
    --  The codecs audiolib recognises.
    --  @enum Unknown_Codec Not recognised.
@@ -105,13 +109,15 @@ is
    --  @enum MPEG_Audio MPEG-1 and MPEG-2 audio, Layers I, II (MP2) and III (MP3).
    --  @enum ADPCM Microsoft and IMA ADPCM with 4-bit codes.
    --  @enum DTS DTS Coherent Acoustics (ETSI TS 102 114): the core, also of DTS-HD streams.
+   --  @enum TTA TTA (True Audio), lossless.
+   --  @enum WavPack WavPack: lossless, and lossy without its correction file.
    --  @enum Speex Speex: recognised, not supported.
    --  @enum Other_Codec Another identified format (such as a compressed WAVE format tag).
-   type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, AC3, EAC3, ALAC, MPEG_Audio, ADPCM, DTS, Speex,
-                     Other_Codec);
+   type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, AC3, EAC3, ALAC, MPEG_Audio, ADPCM, DTS, TTA,
+                     WavPack, Speex, Other_Codec);
 
    --  The codecs audiolib decodes.
-   subtype Supported_Codec is Codec_Id range PCM .. DTS;
+   subtype Supported_Codec is Codec_Id range PCM .. WavPack;
 
    --  The lower-case name of a container.
    --  @param Kind The container.

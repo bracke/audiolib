@@ -55,9 +55,26 @@ package body Audiolib.Internal.CRC is
       return Result;
    end Make_32;
 
+   function Make_Reflected return Table_32 is
+      Result : Table_32;
+   begin
+      for I in Unsigned_8 loop
+         declare
+            C : Unsigned_32 := Unsigned_32 (I);
+         begin
+            for Bit in 1 .. 8 loop
+               C := (if (C and 1) /= 0 then Shift_Right (C, 1) xor 16#EDB8_8320# else Shift_Right (C, 1));
+            end loop;
+            Result (I) := C;
+         end;
+      end loop;
+      return Result;
+   end Make_Reflected;
+
    T8  : constant Table_8 := Make_8;
    T16 : constant Table_16 := Make_16;
    T32 : constant Table_32 := Make_32;
+   T32_Reflected : constant Table_32 := Make_Reflected;
 
    function CRC_8 (Data : Byte_Array) return Unsigned_8 is
       C : Unsigned_8 := 0;
@@ -85,5 +102,14 @@ package body Audiolib.Internal.CRC is
       end loop;
       return C;
    end CRC_32;
+
+   function CRC_32_Reflected (Data : Byte_Array) return Unsigned_32 is
+      C : Unsigned_32 := 16#FFFF_FFFF#;
+   begin
+      for B of Data loop
+         C := Shift_Right (C, 8) xor T32_Reflected (Unsigned_8 (C and 16#FF#) xor Unsigned_8 (B));
+      end loop;
+      return not C;
+   end CRC_32_Reflected;
 
 end Audiolib.Internal.CRC;

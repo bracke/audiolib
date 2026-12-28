@@ -17,7 +17,11 @@ package body Audiolib is
          when DTS_Stream        => "dts",
          when MP4_File          => "mp4",
          when RF64              => "rf64",
+         when Wave64            => "w64",
          when AIFF              => "aiff",
+         when AU                => "au",
+         when TTA_File          => "tta",
+         when WavPack_File      => "wavpack",
          when MP3_Stream        => "mpeg-audio");
 
    function Codec_Image (Codec : Codec_Id) return String is
@@ -35,6 +39,8 @@ package body Audiolib is
          when MPEG_Audio    => "mpeg-audio",
          when ADPCM         => "adpcm",
          when DTS           => "dts",
+         when TTA           => "tta",
+         when WavPack       => "wavpack",
          when Other_Codec   => "other");
 
 end Audiolib;

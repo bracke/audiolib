@@ -20,8 +20,10 @@ package Audiolib_Fixtures.External is
    --  @enum AC3_Sample An AC-3 or Enhanced AC-3 stream, or its reference samples, of FFmpeg's test collection.
    --  @enum DTS_Sample A DTS or DTS-HD stream, or its reference samples, of FFmpeg's test collection.
    --  @enum MPEG_Vector An MPEG audio stream, or its reference samples, of the test vectors of minimp3.
+   --  @enum Lossless_Sample A WavPack or TTA file of FFmpeg's test collection.
    type Group_Kind is
-     (Subset, Uncommon, Faulty, Opus_Vector, AAC_Conformance, AC3_Sample, DTS_Sample, MPEG_Vector);
+     (Subset, Uncommon, Faulty, Opus_Vector, AAC_Conformance, AC3_Sample, DTS_Sample, MPEG_Vector,
+      Lossless_Sample);
 
    --  One file of a corpus.
    --  @field Group Its group.
@@ -1622,5 +1624,101 @@ package Audiolib_Fixtures.External is
       (MPEG_Vector,
        new String'("l3-nonstandard-sin1k0db_lame_vbrtag.pcm"),
        1_451_520, "ef62d3dc31f44589b539b5563e4206b4218cbdde301c95172e0b8b56ad8e3759")];
+
+   --  Where the WavPack and TTA samples are.
+   Lossless_URL : constant String := "https://fate-suite.ffmpeg.org/";
+
+   --  The directory below tests/fixtures/external they are fetched into.
+   Lossless_Directory : constant String := "lossless-samples";
+
+   --  The WavPack and TTA samples.
+   Lossless_Files : constant Corpus_Files :=
+     [(Lossless_Sample,
+       new String'("lossless-audio/encrypted.tta"),
+       565_123, "3b515ba5706ab2e4936f6ce725749c00925b3e7063cd300c7c5e254cc5299a51"),
+      (Lossless_Sample,
+       new String'("lossless-audio/inside.tta"),
+       1_210_046, "10e0f0e08c702c6dc9af58d07cf24222692628143bf36fa1c4d204dda5d6fa6a"),
+      (Lossless_Sample,
+       new String'("lossless-audio/luckynight-partial.tta"),
+       1_048_576, "07fbbceae1ecc315fe2ec157cabf9160b0abecde58dd208006684d6c7a63ef2c"),
+      (Lossless_Sample,
+       new String'("lossless-audio/luckynight-partial.wv"),
+       1_048_576, "4ee2627d9e217a600a5bd2c79fa0a5f123b8104f8a30f74a3f5bb4fa8c1f1630"),
+      (Lossless_Sample,
+       new String'("wavpack/lossless/12bit-partial.wv"),
+       1_048_576, "8242aa9dab135b308434122af851fb7e3f9a7c2f9c10fd034fb8b1e97caf0e55"),
+      (Lossless_Sample,
+       new String'("wavpack/lossless/16bit-partial.wv"),
+       1_048_576, "4924f2a2bdf9d24627b40b94f391b6f6cedf78be6ee2782543f0717df7229026"),
+      (Lossless_Sample,
+       new String'("wavpack/lossless/24bit-partial.wv"),
+       1_048_576, "455bc50b07fa0e7d71994a4af0ff692418df6069abaa56c6e71ffe2ee0ea771b"),
+      (Lossless_Sample,
+       new String'("wavpack/lossless/32bit_float-partial.wv"),
+       1_048_576, "e4496128c556114cb5e9725f40fac937c69e33eefd292f7e21a873960fe280ce"),
+      (Lossless_Sample,
+       new String'("wavpack/lossless/32bit_int-partial.wv"),
+       1_048_576, "2013fe3f70d6a01ae62a6a73ecea4ec21650f536f9428cee3778256e52ff5bba"),
+      (Lossless_Sample,
+       new String'("wavpack/lossless/8bit-partial.wv"),
+       1_048_576, "84371ea36998021884511d97e2878c3b2a3a86dac2731b46e23c8be7831872a9"),
+      (Lossless_Sample,
+       new String'("wavpack/lossless/dsd.wv"),
+       1_722_250, "90b5037f4654dbed6299ff857c58c6d78cfa3f893f51c3b5d3741cd982c2a2c0"),
+      (Lossless_Sample,
+       new String'("wavpack/lossy/2.0_32-bit_float.wv"),
+       650_834, "b0803acfc4321987d8718e02825185d34b976843c8348ce2bfffad79222d6694"),
+      (Lossless_Sample,
+       new String'("wavpack/lossy/4.0_16-bit.wv"),
+       1_300_032, "63a362a501d4e9a26a1de96dec3d34eb94cbf477977925cc1c53c05208c1dd83"),
+      (Lossless_Sample,
+       new String'("wavpack/lossy/4.0_24-bit.wv"),
+       1_301_206, "4997ffd1f95a934e1c51f444fbabbfc33fbcce4103f37df574fd74b2ee48126a"),
+      (Lossless_Sample,
+       new String'("wavpack/lossy/4.0_32-bit_int.wv"),
+       1_308_608, "3120665c5aea945e0ef00c7924d3db2df6794969273061d814af52dc1b6fc398"),
+      (Lossless_Sample,
+       new String'("wavpack/lossy/4.0_8-bit.wv"),
+       1_225_790, "3a59c5f8f44f3bc0520b923e0efb79f80a9b6c1b913a3d5810657e2c5ed1c67b"),
+      (Lossless_Sample,
+       new String'("wavpack/num_channels/edward_4.0_16bit-partial.wv"),
+       1_048_576, "25982c911c78ad974dc6c3e4dfb76edb52a2e075e090a9961fccdef490b3e3a1"),
+      (Lossless_Sample,
+       new String'("wavpack/num_channels/eva_2.22_6.1_16bit-partial.wv"),
+       1_048_576, "b33dfcd7bce75d7b6ab8abec8b25c6101854d2e3054305fa30c3b4fd4bd6ded2"),
+      (Lossless_Sample,
+       new String'("wavpack/num_channels/mono_16bit_int.wv"),
+       859_438, "b4322ec56021f3f8db77d2640f0e8fdf20136fda3aa4561d1c755595632fcc4f"),
+      (Lossless_Sample,
+       new String'("wavpack/num_channels/mono_float-partial.wv"),
+       1_048_576, "9f8bdc9149e2711425eb950f653cf1842a9f6c8048d422904c34c0d09e42eee0"),
+      (Lossless_Sample,
+       new String'("wavpack/num_channels/panslab_sample_5.1_16bit-partial.wv"),
+       1_048_576, "df93cc6b1106d209ad9fa7da3147f9b85f11a63003a04daf4954fbbb5d273864"),
+      (Lossless_Sample,
+       new String'("wavpack/num_channels/panslab_sample_7.1_16bit-partial.wv"),
+       1_048_576, "43f030caf922e5259371a7a62c2b05ac0513e7ae1544b4e83801d9960b33bd69"),
+      (Lossless_Sample,
+       new String'("wavpack/special/clipping.wv"),
+       671_938, "3cc3652da5ec70b2a75c4c8f36564b8431a75419837de4f76c97e00898ae569f"),
+      (Lossless_Sample,
+       new String'("wavpack/special/false_stereo.wv"),
+       1_342_868, "4b7631bb0bddf2751dec1ab1ca59df37268c8bb0a8ce83f54a9d2c419ff74e65"),
+      (Lossless_Sample,
+       new String'("wavpack/special/zero_lsbs.wv"),
+       2_050_746, "c63135606d9fa93f9e07c22fba556d9acd9ef21e241e592f3449314a1b88013c"),
+      (Lossless_Sample,
+       new String'("wavpack/speed_modes/default-partial.wv"),
+       1_048_576, "cdcd2f7a4b0185c88f563e0784168ff2f4c9fd79066edfe3472eab85aa1a9def"),
+      (Lossless_Sample,
+       new String'("wavpack/speed_modes/fast-partial.wv"),
+       1_048_576, "341150fb32e59a6a45da90abe1c9a9271a55322f87bfd5c84be79b85be89c75f"),
+      (Lossless_Sample,
+       new String'("wavpack/speed_modes/high-partial.wv"),
+       1_048_576, "93f6f66bd13c93c5677aa534683f0fe429980d40aff4714e1155d68e8d7a824d"),
+      (Lossless_Sample,
+       new String'("wavpack/speed_modes/vhigh-partial.wv"),
+       1_048_576, "a6c8a3238f2763986d0b5262c52d97c900b7e206ce696aeb58605daeb76db4f4")];
 
 end Audiolib_Fixtures.External;

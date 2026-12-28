@@ -25,7 +25,8 @@ stays normative; this file records how its open points were read.
   subbands (its clauses D.10.1 and D.10.2); the owner allowed them to be taken from FFmpeg (`docs/STANDARDS.md`).
 
 - 2026-12-28: the owner asked for the formats left out before, HE-AAC included, and allowed open decoders to be read where a
-  format has no freely available specification; nothing is copied.
+  format has no freely available specification; nothing is copied. TTA and WavPack, left out on 2026-12-27, follow from it
+  (M16).
 
 ## WAV (M1)
 
@@ -384,3 +385,27 @@ stays normative; this file records how its open points were read.
   frame to frame; what a wrong start leaves in them fades: in tonal sound to 1 percent of full scale after 4096 samples, and to
   less than 10^-6 after 12288.
 - **Damage**: a frame that cannot be decoded gives no samples as a packet and silence in a file.
+
+## TTA, WavPack, AIFF, AU, RF64 and Wave64 (M16)
+
+- **TTA**: a packet is one frame of `rate * 256 / 245` samples; its checksum must fit. In a file the header says how long the last
+  one is. A packet alone does not: it is decoded to its end, and the bits that fill up its last byte may give up to seven
+  frames more, which the container's times cut off.
+- **TTA and WavPack in damaged files**: a frame that cannot be decoded, or whose checksum is wrong, gives an error once and is
+  passed over; the position goes on by its length.
+- **WavPack** exponents and logarithms come from the formulas that the tables of the format round; every value equals them.
+  Blocks of one frame are joined by the flags of its first and last block. A block may state another number of samples than
+  the file's header; the blocks count.
+- **WavPack lossy** blocks give what they hold: the correction file is not looked for. 32-bit float samples are returned as
+  they are, but numbers that are not finite become 0.
+- **WavPack in Matroska** has no block headers, only the sample count, flags, checksum and, with several blocks, their size.
+  `Decoders.Examine` tells the sample format from the first packet, since a container often states 16 bits for all.
+- **Tags**: an APE tag at the end goes before an ID3 version 1 tag. Items of binary data and links are left out.
+- **AIFF**: `COMM` may follow `SSND`. Sample sizes that are no multiple of 8 stand in the upper bits of their bytes. The sampling
+  rate, an 80-bit number, is rounded to whole hertz with a warning. `sowt` is little-endian at every width. The frames of `ima4` are
+  packets of 64 samples.
+- **AU**: a size of 16#FFFF_FFFF# means up to the end; the bytes between header and samples are a comment.
+- **RF64 and BW64**: sizes of 16#FFFF_FFFF# are taken from the `ds64` chunk, which must come first. **Wave64** chunks have GUIDs, sizes that
+  include their header, and an alignment of 8. Both hold everything WAVE files do.
+- **Files are opened unshared** (`shared=no`): GNAT's shared files have one position in common, so that two readers of a file
+  would read each other's places.

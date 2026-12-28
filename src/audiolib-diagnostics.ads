@@ -118,6 +118,21 @@ is
    --  @enum Adpcm_Unsupported ADPCM codes of other than 4 bits.
    --  @enum Adpcm_Bad_Block An ADPCM block with an invalid header; it is silent (warning).
    --  @enum Adpcm_Partial_Block An ADPCM packet ends inside a block; what is there is decoded.
+   --  @enum Tta_Bad_Header A TTA header or table of frame sizes that is damaged, or states more than the file holds.
+   --  @enum Tta_Unsupported An encrypted TTA stream, or samples of more than 24 bits.
+   --  @enum Tta_Bad_Frame A damaged TTA frame; it gives no samples.
+   --  @enum Wavpack_Bad_Block A damaged WavPack block; it gives no samples.
+   --  @enum Wavpack_Unsupported WavPack with one-bit sound (DSD).
+   --  @enum Wavpack_Lost_Sync Bytes between WavPack blocks were skipped.
+   --  @enum Wavpack_Truncated A WavPack file ends early, or states another length than its blocks have (warning).
+   --  @enum Aiff_Bad_Chunk Not an AIFF file, or a missing, short or misplaced chunk.
+   --  @enum Aiff_Chunk_Overflow A chunk extends beyond the file; the samples are cut there (warning).
+   --  @enum Aiff_Bad_Format An AIFF rate, channel count or sample size that is not usable.
+   --  @enum Aiff_Unsupported_Format An AIFF-C compression that is not supported.
+   --  @enum Aiff_Rate_Rounded An AIFF sample rate that is not a whole number was rounded (warning).
+   --  @enum Au_Bad_Header Not an AU file, or impossible numbers in its header.
+   --  @enum Au_Unsupported_Format An AU encoding that is not supported.
+   --  @enum Au_Truncated An AU file ends before its samples do (warning).
    --  @enum Caf_Bad_Chunk Not a Core Audio file, or a missing, short or misplaced chunk.
    --  @enum Caf_Chunk_Overflow A chunk extends beyond the file; the audio data is cut there (warning).
    --  @enum Caf_Bad_Format A Core Audio description that contradicts itself, or ALAC without its configuration.
@@ -170,6 +185,12 @@ is
       Mpeg_Truncated_Frame,
       --  ADPCM.
       Adpcm_Bad_Configuration, Adpcm_Unsupported, Adpcm_Bad_Block, Adpcm_Partial_Block,
+      --  TTA and WavPack.
+      Tta_Bad_Header, Tta_Unsupported, Tta_Bad_Frame,
+      Wavpack_Bad_Block, Wavpack_Unsupported, Wavpack_Lost_Sync, Wavpack_Truncated,
+      --  AIFF and AU files.
+      Aiff_Bad_Chunk, Aiff_Chunk_Overflow, Aiff_Bad_Format, Aiff_Unsupported_Format, Aiff_Rate_Rounded,
+      Au_Bad_Header, Au_Unsupported_Format, Au_Truncated,
       --  Core Audio files.
       Caf_Bad_Chunk, Caf_Chunk_Overflow, Caf_Bad_Format, Caf_Unsupported_Format, Caf_Bad_Packet_Table,
       Caf_Partial_Frame,

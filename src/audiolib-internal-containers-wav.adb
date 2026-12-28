@@ -268,6 +268,23 @@ package body Audiolib.Internal.Containers.WAV is
       Tag_Full   : Boolean := False;
       Format_Status : Status_Code := Ok;
       Stated     : Frame_Count := 0;  --  the frames of the fact chunk, or 0
+      --  RF64 and BW64 (EBU Tech 3306, ITU-R BS.2088): the sizes that do not fit in 32 bits are in a ds64 chunk.
+      Long       : Boolean := False;
+      Long_Data  : Byte_Count := 0;
+      --  Wave64: chunks are named by 16 bytes, have sizes of 64 bits that count their header, and start at multiples
+      --  of 8.
+      Wide       : Boolean := False;
+      Lead       : Byte_Count := 8;   --  the bytes of a chunk's header
+      Grid       : Byte_Count := 2;
+
+      --  A size of 64 bits, at most a quarter of what Byte_Count holds.
+      function Size_At (Bytes : Byte_Array; At_Byte : Natural) return Byte_Count is
+        (Byte_Count (Interfaces.Unsigned_64'Min (U64_LE (Bytes, At_Byte), 2 ** 61)));
+
+      --  The identifier of a Wave64 chunk that WAV has too, or "?" for others.
+      function Wide_Id (Bytes : Byte_Array) return String is
+        (if U64_LE (Bytes, 4) = 16#D18C_11D3_ACF3# + 16#C000# * 2 ** 48 and then U32_LE (Bytes, 12) = 16#8ADB_8E4F#
+         then Four_CC (Bytes, 0) else "????");
 
       procedure Add_Tag (Name : String; Raw : Byte_Array; Full_Length : Natural) is
          Changed, Cut : Boolean;
@@ -325,16 +342,50 @@ package body Audiolib.Internal.Containers.WAV is
       if Status /= Ok then
          return;
       end if;
-      if Four_CC (Header, 0) in "RF64" | "BW64" then
-         D.Add (Diags, D.Detect_Recognised_Unsupported, D.Error, "RF64 and BW64 are not supported");
-         Status := Unsupported_Container;
-         return;
-      elsif Four_CC (Header, 0) /= "RIFF" or else Four_CC (Header, 8) /= "WAVE" then
+      if Four_CC (Header, 0) = "riff" then
+         declare
+            Whole : Byte_Array (0 .. 39);
+         begin
+            Info.Container := Audiolib.Wave64;
+            Read_Exact (Source.all, 0, Whole, Got, Diags, Status);
+            if Status /= Ok then
+               return;
+            elsif Wide_Id (Whole (24 .. 39)) /= "wave" then
+               D.Add (Diags, D.Wav_Bad_Chunk, D.Error, "not a Wave64 file", 0);
+               Status := Malformed;
+               return;
+            end if;
+            Wide := True;
+            Riff_End := Size_At (Whole, 16);
+            Pos := 40;
+            Lead := 24;
+            Grid := 8;
+         end;
+      elsif Four_CC (Header, 0) in "RF64" | "BW64" and then Four_CC (Header, 8) = "WAVE" then
+         declare
+            Sizes : Byte_Array (0 .. 35);
+         begin
+            Info.Container := Audiolib.RF64;
+            Read_Exact (Source.all, 12, Sizes, Got, Diags, Status);
+            if Status /= Ok then
+               return;
+            elsif Four_CC (Sizes, 0) /= "ds64" or else U32_LE (Sizes, 4) < 28 then
+               D.Add (Diags, D.Wav_Bad_Chunk, D.Error, "no ds64 chunk at the start", 12);
+               Status := Malformed;
+               return;
+            end if;
+            Long := True;
+            Riff_End := (if U32_LE (Header, 4) = 16#FFFF_FFFF# then 8 + Size_At (Sizes, 8)
+                         else 8 + Byte_Count (U32_LE (Header, 4)));
+            Long_Data := Size_At (Sizes, 16);
+         end;
+      elsif Four_CC (Header, 0) = "RIFF" and then Four_CC (Header, 8) = "WAVE" then
+         Riff_End := 8 + Byte_Count (U32_LE (Header, 4));
+      else
          D.Add (Diags, D.Wav_Bad_Chunk, D.Error, "not a RIFF WAVE file", 0);
          Status := Malformed;
          return;
       end if;
-      Riff_End := 8 + Byte_Count (U32_LE (Header, 4));
       if Source.Size_Known and then Riff_End > Source.Size then
          D.Add (Diags, D.Wav_Size_Mismatch, D.Warning, "the RIFF size exceeds the source");
          Riff_End := Source.Size;
@@ -344,7 +395,7 @@ package body Audiolib.Internal.Containers.WAV is
          Status := Over_Limit;
          return;
       end if;
-      while Pos + 8 <= Riff_End loop
+      while Pos + Lead <= Riff_End loop
          Chunks := Chunks + 1;
          if Chunks > Max_Chunks then
             if Have_Fmt and then Have_Data then
@@ -356,7 +407,7 @@ package body Audiolib.Internal.Containers.WAV is
             return;
          end if;
          declare
-            Chunk : Byte_Array (0 .. 7);
+            Chunk : Byte_Array (0 .. Byte_Offset (Lead) - 1);
             Id    : String (1 .. 4);
             Size  : Byte_Count;
          begin
@@ -364,8 +415,23 @@ package body Audiolib.Internal.Containers.WAV is
             if Status /= Ok then
                return;
             end if;
-            Id := Four_CC (Chunk, 0);
-            Size := Byte_Count (U32_LE (Chunk, 4));
+            if Wide then
+               Id := Wide_Id (Chunk);
+               Size := Size_At (Chunk, 16);
+               if Size < Lead then
+                  D.Add (Diags, D.Wav_Bad_Chunk, D.Error, "a Wave64 chunk smaller than its header",
+                         Long_Long_Integer (Pos));
+                  Status := Malformed;
+                  return;
+               end if;
+               Size := Size - Lead;
+            else
+               Id := Four_CC (Chunk, 0);
+               Size := Byte_Count (U32_LE (Chunk, 4));
+               if Long and then Id = "data" and then Size = 16#FFFF_FFFF# then
+                  Size := Long_Data;
+               end if;
+            end if;
             if not Printable (Id) then
                if Have_Fmt and then Have_Data then
                   D.Add (Diags, D.Wav_Bad_Chunk, D.Warning, "an invalid chunk identifier ended the file",
@@ -376,11 +442,11 @@ package body Audiolib.Internal.Containers.WAV is
                Status := Malformed;
                return;
             end if;
-            if Pos + 8 + Size > Riff_End then
+            if Pos + Lead + Size > Riff_End then
                if Id = "data" and then not Have_Data then
                   D.Add (Diags, D.Wav_Chunk_Overflow, D.Warning, "the data chunk was cut at the end of the file",
                          Long_Long_Integer (Pos));
-                  Size := Riff_End - Pos - 8;
+                  Size := Riff_End - Pos - Lead;
                elsif Have_Fmt and then Have_Data then
                   D.Add (Diags, D.Wav_Chunk_Overflow, D.Warning, "chunk " & Id & " extends beyond the file",
                          Long_Long_Integer (Pos));
@@ -400,7 +466,7 @@ package body Audiolib.Internal.Containers.WAV is
                   declare
                      Body_Bytes : Byte_Array (0 .. Byte_Offset (Byte_Count'Min (Size, Max_Format_Bytes)) - 1);
                   begin
-                     Read_Exact (Source.all, Pos + 8, Body_Bytes, Got, Diags, Status);
+                     Read_Exact (Source.all, Pos + Lead, Body_Bytes, Got, Diags, Status);
                      if Status /= Ok then
                         return;
                      end if;
@@ -416,14 +482,14 @@ package body Audiolib.Internal.Containers.WAV is
                   D.Add (Diags, D.Wav_Duplicate_Chunk, D.Warning, "a second data chunk", Long_Long_Integer (Pos));
                else
                   Have_Data := True;
-                  Item.Data_Start := Pos + 8;
+                  Item.Data_Start := Pos + Lead;
                   Data_Size := Size;
                end if;
             elsif Id = "fact" and then Size >= 4 and then Stated = 0 then
                declare
                   Number : Byte_Array (0 .. 3);
                begin
-                  Read_Exact (Source.all, Pos + 8, Number, Got, Diags, Status);
+                  Read_Exact (Source.all, Pos + Lead, Number, Got, Diags, Status);
                   if Status /= Ok then
                      return;
                   end if;
@@ -442,7 +508,8 @@ package body Audiolib.Internal.Containers.WAV is
                   end if;
                end;
             end if;
-            Pos := Pos + 8 + Size + Size mod 2;
+            Pos := Pos + Lead + Size;
+            Pos := Pos + (Grid - Pos mod Grid) mod Grid;
          end;
       end loop;
       if not Have_Fmt then
@@ -473,11 +540,11 @@ package body Audiolib.Internal.Containers.WAV is
             when others              => Item.Framed := new Containers.ADTS.ADTS_Reader;
          end case;
          declare
-            Tags : constant Descriptions.Description := Info;
+            Outer : constant Descriptions.Description := Info;
          begin
             Item.Framed.Open (Item.Data_Part'Unchecked_Access, 0, Bounds, Info, Diags, Status);
-            Info.Container := Audiolib.WAV;
-            Info.Tags := Tags.Tags;
+            Info.Container := Outer.Container;
+            Info.Tags := Outer.Tags;
          end;
          return;
       end if;

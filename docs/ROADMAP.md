@@ -18,10 +18,14 @@
 | M13 DTS (the core) | complete |
 | M14 AAC in MP4 files (`.m4a`) | complete |
 | M15 HE-AAC and HE-AAC v2 | complete |
+| M16 TTA, WavPack, AIFF, AU, RF64 and Wave64 | complete |
 
 ## Known limits
 
-- RF64/BW64 and AIFF are recognised but not decoded (plan §3.1 reports them unsupported).
+- WavPack: one-bit sound (DSD) is refused; correction files (`.wvc`) are not read, so that a hybrid file plays in its lossy
+  quality; samples that are not finite numbers are silent. TTA: encrypted files and more than 24 bits are refused.
+- AIFF-C with other compressions than those of `docs/FORMAT_SUPPORT.md` (MACE, QDesign and others) and AU with G.721 to G.726
+  are refused. An AIFF sampling rate that is no whole number is rounded, with the warning `aiff_rate_rounded`.
 - HE-AAC that neither the configuration nor the first block tells of plays without its upper frequencies, with the warning
   `aac_band_replication`. A stream of one channel plays as two unless its configuration or its first block shows that it
   has no parametric stereo. The noise added by band replication is not always that of a linear decode after a seek.

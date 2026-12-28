@@ -9,8 +9,8 @@ with Audiolib_Fixtures.External;
 with Audiolib_Tool_Support;
 
 --  Fetch the FLAC decoder testbench at its pinned commit, the RFC 8251 Opus test vectors the AAC conformance
---  streams of ISO/IEC 14496-26, the AC-3 samples of FFmpeg's test collection and the MPEG audio vectors of minimp3
---  (docs/TESTING.md).
+--  streams of ISO/IEC 14496-26, the AC-3, DTS, WavPack and TTA samples of FFmpeg's test collection and the MPEG audio
+--  vectors of minimp3 (docs/TESTING.md).
 --
 --     alr --chdir=tools exec -- ./bin/fetch_vectors [--verify]
 --
@@ -112,6 +112,8 @@ procedure Fetch_Vectors is
 
    function MPEG_Address (Name : String) return String is (External.MPEG_URL & Name);
 
+   function Lossless_Address (Name : String) return String is (External.Lossless_URL & Name);
+
    --  Files for one run of curl: Windows limits a command line to 32,767 characters.
    Group : constant := 40;
 
@@ -189,6 +191,8 @@ begin
    Single_Files (External.AC3_Directory, "the AC-3 samples", External.AC3_Files, AC3_Address'Access);
    Single_Files (External.DTS_Directory, "the DTS samples", External.DTS_Files, DTS_Address'Access);
    Single_Files (External.MPEG_Directory, "the MPEG audio vectors", External.MPEG_Files, MPEG_Address'Access);
+   Single_Files
+     (External.Lossless_Directory, "the WavPack and TTA samples", External.Lossless_Files, Lossless_Address'Access);
    if not Ada.Directories.Exists (Target) then
       if Verify then
          Ada.Text_IO.Put_Line ("fetch_vectors: " & Target & " is missing");

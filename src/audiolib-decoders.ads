@@ -56,6 +56,11 @@ package Audiolib.Decoders is
    --  DTS: A_DTS, A_DTS/LOSSLESS, dtsc, dtsh and dtsl; Private_Data may be a first frame, or empty when Sample_Rate and
    --  Channels are given. A rate of a whole DTS-HD stream (96 kHz and more) stands for that of its core.
    --  A_DTS/EXPRESS and dtse have no core: Unsupported_Feature.
+   --  TTA: A_TTA1 (no Private_Data; Sample_Rate, Channels and Bits are needed); a packet is one frame.
+   --  Nothing says how long the last one is: it may give up to seven frames too many, which the container's times tell.
+   --  WavPack: A_WAVPACK4 (Private_Data is not used; Sample_Rate and Channels are needed). A packet holds the blocks of
+   --  one frame, with the short headers of Matroska or with whole ones; Examine tells integers from floating-point
+   --  numbers and their bits.
    --  Other identifiers of known codecs (A_TRUEHD and more) are
    --  recognised and reported with Unsupported_Codec until the codec is supported.
 
@@ -103,7 +108,8 @@ package Audiolib.Decoders is
 
    --  Learn from one of the first packets what the configuration leaves unsaid: whether AAC comes with spectral band
    --  replication, which mostly doubles the sample rate, and with parametric stereo, which makes two channels of one.
-   --  Without this, a decoder plays such a stream at the coded rate, without its upper frequencies.
+   --  Without this, a decoder plays such a stream at the coded rate, without its upper frequencies. WavPack tells here
+   --  the kind and the bits of its samples.
    --  @param Config The configuration; its Sample_Rate, Channels and Setup may change.
    --  @param Packet The packet. A damaged one changes nothing.
    procedure Examine (Config : in out Configuration; Packet : Byte_Array);

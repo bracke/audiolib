@@ -2,13 +2,16 @@ with Ada.Unchecked_Deallocation;
 with Audiolib.Formats;
 with Audiolib.Internal.Containers.AC3;
 with Audiolib.Internal.Containers.ADTS;
-with Audiolib.Internal.Containers.CAF;
+with Audiolib.Internal.Containers.CAF.AIFF;
+with Audiolib.Internal.Containers.CAF.AU;
 with Audiolib.Internal.Containers.DTS;
 with Audiolib.Internal.Containers.FLAC;
 with Audiolib.Internal.Containers.MP4;
 with Audiolib.Internal.Containers.MPEG_Audio;
 with Audiolib.Internal.Containers.Ogg;
+with Audiolib.Internal.Containers.TTA;
 with Audiolib.Internal.Containers.WAV;
+with Audiolib.Internal.Containers.WavPack;
 
 package body Audiolib.Readers is
 
@@ -50,7 +53,7 @@ package body Audiolib.Readers is
       end if;
       Item.Info.Container := Kind;
       case Kind is
-         when WAV =>
+         when WAV | RF64 | Wave64 =>
             Item.Impl := new Internal.Containers.WAV.WAV_Reader;
          when FLAC_Stream =>
             Item.Impl := new Internal.Containers.FLAC.FLAC_Reader;
@@ -72,11 +75,14 @@ package body Audiolib.Readers is
             D.Add (Item.Diags, D.Detect_Need_More, D.Error, "no known container signature");
             Status := Unknown_Format;
             return;
-         when others =>
-            D.Add (Item.Diags, D.Detect_Recognised_Unsupported, D.Error,
-                   Container_Image (Kind) & " is recognised but not supported");
-            Status := Unsupported_Container;
-            return;
+         when AIFF =>
+            Item.Impl := new Internal.Containers.CAF.AIFF.AIFF_Reader;
+         when AU =>
+            Item.Impl := new Internal.Containers.CAF.AU.AU_Reader;
+         when TTA_File =>
+            Item.Impl := new Internal.Containers.TTA.TTA_Reader;
+         when WavPack_File =>
+            Item.Impl := new Internal.Containers.WavPack.WavPack_Reader;
       end case;
       Item.Impl.Open (Source, Start, Bounds, Item.Info, Item.Diags, Status);
       if Status = Ok then

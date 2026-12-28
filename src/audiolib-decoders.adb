@@ -3,6 +3,9 @@ with Interfaces;
 with Audiolib.Internal.Codecs.AAC;
 with Audiolib.Internal.Codecs.AC3;
 with Audiolib.Internal.Codecs.DTS;
+with Audiolib.Internal.Codecs.TTA;
+with Audiolib.Internal.Codecs.WavPack;
+with Audiolib.Internal.WavPack;
 with Audiolib.Internal.Codecs.ADPCM;
 with Audiolib.Internal.Codecs.ALAC;
 with Audiolib.Internal.Codecs.FLAC;
@@ -39,7 +42,7 @@ package body Audiolib.Decoders is
    function Recognised (Identifier : String) return Codec_Id is
      (if Identifier in "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/LC/SBR" then AAC
       elsif Identifier in "A_MPEG/L1" | "A_MPEG/L2" | "A_MPEG/L3" | ".mp3" then MPEG_Audio
-      elsif Identifier in "A_TRUEHD" | "A_WAVPACK4" | "A_TTA1"
+      elsif Identifier in "A_TRUEHD"
                         | "A_QUICKTIME" | "A_REAL/14_4" | "A_REAL/28_8" | "A_REAL/COOK" | "A_REAL/SIPR"
                         | "A_REAL/RALF" | "A_REAL/ATRC" | "A_MLP" | "A_MPC"
       then Other_Codec
@@ -265,6 +268,27 @@ package body Audiolib.Decoders is
             Result.Setup := Byte_Holders.To_Holder (Private_Data);
          end;
          return;
+      elsif Identifier in "A_TTA1" | "A_WAVPACK4" then
+         --  Matroska keeps no header of TTA: the track says what it would. The private data of WavPack is a version
+         --  number; the blocks say how the samples are stored (Examine), and the track may leave that out.
+         Result.Codec := (if Identifier = "A_TTA1" then TTA else WavPack);
+         if Sample_Rate = 0 or else Channels = 0 or else Channels > Natural (Channel_Index'Last)
+           or else (Result.Codec = TTA and then Bits not in 1 .. 24)
+         then
+            D.Add (Diags, D.Config_Mismatch, D.Error,
+                   Codec_Image (Result.Codec) & " needs a sample rate, a channel count and a bit depth it knows");
+            Status := Invalid_Argument;
+            return;
+         end if;
+         Result.Sample_Rate := Sample_Rate;
+         Result.Channels := Channels;
+         if Result.Codec = TTA then
+            Result.Setup := Byte_Holders.To_Holder (Internal.Codecs.TTA.Make_Header (Channels, Bits, Sample_Rate));
+         elsif Bits in 1 .. 32 then
+            Result.Layout.Container_Bits := 8 * ((Bits + 7) / 8);
+            Result.Layout.Valid_Bits := Result.Layout.Container_Bits;
+         end if;
+         return;
       elsif Identifier in "A_AC3" | "A_EAC3" | "ac-3" | "ec-3" then
          --  The dac3 or dec3 payload (ETSI TS 102 366 annex F), or nothing or the first frame.
          declare
@@ -444,7 +468,24 @@ package body Audiolib.Decoders is
       Problem : Internal.AAC.Problem;
       From    : Byte_Offset := Packet'First;
    begin
-      if Config.Codec /= AAC or else Config.Setup.Is_Empty or else Packet'Length = 0 then
+      if Config.Codec = WavPack then
+         declare
+            use type Internal.WavPack.Problem;
+            use type Descriptions.Sample_Kind;
+            Stream  : Internal.WavPack.Stream_Info;
+            Samples : Natural;
+            Result  : Internal.WavPack.Problem;
+         begin
+            Internal.Codecs.WavPack.Examine (Packet, Samples, Stream, Result);
+            if Result = Internal.WavPack.No_Problem then
+               Config.Layout :=
+                 (Kind           => (if Stream.Kind = Descriptions.Float_Samples then Audiolib.PCM_Layouts.IEEE_Float
+                                     else Audiolib.PCM_Layouts.Signed_Integer),
+                  Container_Bits => Stream.Bits, Valid_Bits => Stream.Bits, others => <>);
+            end if;
+         end;
+         return;
+      elsif Config.Codec /= AAC or else Config.Setup.Is_Empty or else Packet'Length = 0 then
          return;
       end if;
       Internal.AAC.Parse_Configuration (Config.Setup.Element, Parsed, Problem);
@@ -533,6 +574,10 @@ package body Audiolib.Decoders is
                Item.Impl := new Internal.Codecs.ALAC.ALAC_Decoder;
             when DTS =>
                Item.Impl := new Internal.Codecs.DTS.DTS_Decoder;
+            when TTA =>
+               Item.Impl := new Internal.Codecs.TTA.TTA_Decoder;
+            when WavPack =>
+               Item.Impl := new Internal.Codecs.WavPack.WavPack_Decoder;
             when ADPCM =>
                Item.Impl := new Internal.Codecs.ADPCM.ADPCM_Decoder;
             when MPEG_Audio =>

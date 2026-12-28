@@ -17,14 +17,15 @@ with Audiolib_Fixtures.DTS;
 with Audiolib_Fixtures.ALAC;
 with Audiolib_Fixtures.Catalogue;
 with Audiolib_Fixtures.FLAC;
+with Audiolib_Fixtures.Lossless;
 with Audiolib_Fixtures.Vorbis;
 with Audiolib_Tool_Support;
 
 --  Deterministic mutation fuzzing of every catalogue fixture through the reader (read, seek, read) and of
---  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC and ADPCM packets (and all but PCM and FLAC configurations) through
---  the packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg, .oga, .opus, .aac, .ac3
---  and .eac3 files of DIR and its subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors; the
---  oracle streams) are seeds too.
+--  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC, ADPCM, TTA and WavPack packets (and most configurations) through
+--  the packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg, .oga, .opus, .aac, .ac3,
+--  .eac3, .dts, .mp3, .mp2, .wv and .tta files of DIR and its subdirectories up to 512 KiB (the FLAC testbench, fetched
+--  by fetch_vectors; the oracle streams) are seeds too.
 --  A run fails when any input raises an exception or takes longer than the per-input time bound; the failing
 --  input is written to tests/fixtures/generated/ for reproduction.
 --
@@ -159,6 +160,14 @@ procedure Fuzz_Audio is
    Opus_Surround : constant Byte_Array :=
      [16#4F#, 16#70#, 16#75#, 16#73#, 16#48#, 16#65#, 16#61#, 16#64#, 1, 6, 16#38#, 1, 16#80#, 16#BB#, 0, 0,
       0, 0, 1, 4, 2, 0, 4, 1, 2, 3, 5];
+
+   --  A WavPack packet of the public samples, when they are there: its head makes the input reach the entropy code.
+   WavPack_Sample : constant String :=
+     Audiolib_Tool_Support.Root & "/tests/fixtures/external/lossless-samples/wavpack/lossless/16bit-partial.wv";
+   WavPack_Packet : constant Byte_Array :=
+     (if Ada.Directories.Exists (WavPack_Sample)
+      then Audiolib_Fixtures.Lossless.Matroska_WavPack (Audiolib_Tool_Support.Read_Bytes (WavPack_Sample), 0)
+      else [1 .. 0 => 0]);
 
    --  Decode Input as packets of every PCM identifier, as a FLAC frame, as Vorbis and Opus audio packets;
    --  and as the Vorbis setup header and the OpusHead of a configuration.
@@ -311,6 +320,38 @@ procedure Fuzz_Audio is
       if S = Audiolib.Ok then
          Dec.Configure (Config, S, Fuzz_Limits);
       end if;
+      --  TTA packets of every sample size; WavPack packets: the input as it is, and in the middle of a real one.
+      for Bytes in 1 .. 3 loop
+         Audiolib.Decoders.From_Container ("A_TTA1", [1 .. 0 => 0], 8_000, Bytes, 8 * Bytes, Config, Diags, S);
+         Dec.Configure (Config, S, Fuzz_Limits);
+         if S = Audiolib.Ok then
+            Dec.Decode (Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                                 (Input'Length, 16_384) - 1), Buffer, S);
+         end if;
+      end loop;
+      Audiolib.Decoders.From_Container ("A_WAVPACK4", [1 .. 0 => 0], 44_100, 2, 16, Config, Diags, S);
+      Dec.Configure (Config, S, Fuzz_Limits);
+      if S = Audiolib.Ok then
+         Dec.Decode (Input, Buffer, S);
+         if WavPack_Packet'Length > 0 then
+            declare
+               Packet : Byte_Array := WavPack_Packet;
+               First  : constant Ada.Streams.Stream_Element_Offset :=
+                 Packet'First + Ada.Streams.Stream_Element_Offset (4 + Below (200));
+               Tail   : constant Ada.Streams.Stream_Element_Offset :=
+                 Ada.Streams.Stream_Element_Offset'Min (Input'Length, Packet'Last - First + 1);
+            begin
+               --  2048 samples, within the limits.
+               Packet (Packet'First .. Packet'First + 3) := [0, 8, 0, 0];
+               Packet (First .. First + Tail - 1) := Input (Input'First .. Input'First + Tail - 1);
+               Audiolib.Decoders.Examine (Config, Packet);
+               Dec.Configure (Config, S, Fuzz_Limits);
+               if S = Audiolib.Ok then
+                  Dec.Decode (Packet, Buffer, S);
+               end if;
+            end;
+         end if;
+      end if;
       --  MPEG audio frames of every layer: the input behind a header.
       for Second of Byte_Array'[16#FB#, 16#FD#, 16#FF#, 16#F3#, 16#F5#, 16#E3#] loop
          for Mode of Byte_Array'[16#00#, 16#70#, 16#C0#] loop
@@ -384,8 +425,8 @@ procedure Fuzz_Audio is
       end;
    end Exercise_Packets;
 
-   --  Fuzz every .flac, .ogg, .oga, .opus, .aac, .ac3, .eac3, .dts, .mp3 and .mp2 file of Folder and its
-   --  subdirectories up to 512 KiB.
+   --  Fuzz every .flac, .ogg, .oga, .opus, .aac, .ac3, .eac3, .dts, .mp3, .mp2, .wv and .tta file of
+   --  Folder and its subdirectories up to 512 KiB.
    procedure Fuzz_Directory (Folder : String);
 
    procedure Fuzz_Seed (Name : String; Original : Byte_Array) is
@@ -439,7 +480,8 @@ procedure Fuzz_Audio is
             elsif (Extension (Name) = "flac" or else Extension (Name) = "ogg" or else Extension (Name) = "oga"
                    or else Extension (Name) = "opus" or else Extension (Name) = "aac"
                    or else Extension (Name) = "ac3" or else Extension (Name) = "dts" or else Extension (Name) = "eac3"
-                   or else Extension (Name) = "mp3" or else Extension (Name) = "mp2")
+                   or else Extension (Name) = "mp3" or else Extension (Name) = "mp2"
+                   or else Extension (Name) = "wv" or else Extension (Name) = "tta")
               and then Size (Item) <= 512 * 1_024
             then
                Fuzz_Seed (Name, Audiolib_Tool_Support.Read_Bytes (Path));
@@ -473,6 +515,18 @@ begin
    for Fixture in 1 .. Audiolib_Fixtures.Catalogue.Count loop
       Fuzz_Seed (Audiolib_Fixtures.Catalogue.Name (Fixture), Audiolib_Fixtures.Catalogue.Build (Fixture));
    end loop;
+   declare
+      package L renames Audiolib_Fixtures.Lossless;
+      Wave : constant Byte_Array := Audiolib_Fixtures.WAV_File (2, 48_000, 500, (others => <>), Tags => True);
+   begin
+      Fuzz_Seed ("tta_16.tta", L.TTA_File ((Frames => 9_000, others => <>)));
+      Fuzz_Seed ("tta_24.tta", L.TTA_File ((Channels => 3, Bits => 24, Rate => 8_000, Frames => 2_000)));
+      Fuzz_Seed ("sowt.aiff", L.AIFF_File ("sowt", 2, 16, 500, Wave (Wave'Last - 1_999 .. Wave'Last)));
+      Fuzz_Seed ("ima4.aiff", L.AIFF_File ("ima4", 1, 16, 50, Wave (Wave'Last - 1_699 .. Wave'Last)));
+      Fuzz_Seed ("float.au", L.AU_File (6, 2, Wave (Wave'Last - 1_999 .. Wave'Last), Note => "note"));
+      Fuzz_Seed ("rf64.wav", L.To_RF64 (Wave));
+      Fuzz_Seed ("wave64.w64", L.To_Wave64 (Wave));
+   end;
    if Ada.Strings.Unbounded.Length (FLAC_Directory) > 0 then
       if not Ada.Directories.Exists (Ada.Strings.Unbounded.To_String (FLAC_Directory)) then
          Ada.Text_IO.Put_Line ("fuzz_audio: " & Ada.Strings.Unbounded.To_String (FLAC_Directory)

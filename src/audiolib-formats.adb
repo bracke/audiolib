@@ -105,6 +105,16 @@ package body Audiolib.Formats is
          return RF64;
       elsif Prefix'Length >= 12 and then Head = "FORM" and then Text (Prefix, 8, 4) in "AIFF" | "AIFC" then
          return AIFF;
+      elsif Prefix'Length >= 12 and then Head = "riff" and then Prefix (Prefix'First + 4) = 16#2E#
+        and then Prefix (Prefix'First + 5) = 16#91#
+      then
+         return Wave64;
+      elsif Prefix'Length >= 8 and then Head = ".snd" and then Prefix (Prefix'First + 4) = 0 then
+         return AU;
+      elsif Head = "TTA1" then
+         return TTA_File;
+      elsif Head = "wvpk" then
+         return WavPack_File;
       elsif Head = "caff" then
          return CAF;
       elsif Prefix'Length >= 8 and then Text (Prefix, 4, 4) = "ftyp" then
@@ -161,6 +171,12 @@ package body Audiolib.Formats is
             end if;
             if Last >= 3 and then Text (Next, 0, 4) = "fLaC" then
                Kind := FLAC_Stream;
+               Start := After;
+            elsif Last >= 3 and then Text (Next, 0, 4) = "TTA1" then
+               Kind := TTA_File;
+               Start := After;
+            elsif Last >= 3 and then Text (Next, 0, 4) = "wvpk" then
+               Kind := WavPack_File;
                Start := After;
             elsif ADTS_Header (Next (0 .. Last)) then
                Kind := ADTS;

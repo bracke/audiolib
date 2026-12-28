@@ -56,6 +56,31 @@ package body Audiolib.Internal.LSB_Bits is
       Value := Bit = 1;
    end Read_Flag;
 
+   procedure Read_Ones (Item : in out Reader; Data : Byte_Array; Limit : Natural; Value : out Natural) is
+      Bits : Unsigned_32;
+      Here : Natural;
+      Most : Natural;
+   begin
+      Value := 0;
+      loop
+         Most := Natural'Min (32, Limit - Value);
+         exit when Most = 0;
+         Peek (Item, Data, Most, Bits);
+         Here := 0;
+         while Here < Most and then (Bits and 1) = 1 loop
+            Here := Here + 1;
+            Bits := Shift_Right (Bits, 1);
+         end loop;
+         Value := Value + Here;
+         if Here < Most then
+            Skip (Item, Data, Here + 1);
+            exit;
+         end if;
+         Skip (Item, Data, Here);
+         exit when Item.Overrun;
+      end loop;
+   end Read_Ones;
+
    function Bits_Left (Item : Reader; Data : Byte_Array) return Long_Long_Integer is
       Remaining : constant Long_Long_Integer :=
         Long_Long_Integer (Item.Count) - 8 * Long_Long_Integer (Item.Beyond)

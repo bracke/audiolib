@@ -20,8 +20,12 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | caf | verified |
 | dts | verified |
 | mp4 | verified |
-| rf64 | unsupported |
-| aiff | unsupported |
+| rf64 | verified |
+| w64 | verified |
+| aiff | verified |
+| au | verified |
+| tta | verified |
+| wavpack | verified |
 
 ### Codecs
 
@@ -38,6 +42,8 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | mpeg-audio | verified | Matroska A_MPEG/L1, A_MPEG/L2 and A_MPEG/L3 and QuickTime .mp3: whole MPEG audio frames |
 | packets | adpcm | verified | QuickTime ima4 (IMA ADPCM), and Microsoft and IMA ADPCM with a WAVEFORMATEX: Matroska A_MS/ACM and the like |
 | packets | dts | verified | Matroska A_DTS and ISO BMFF dtsc, dtsh and dtsl: the DTS core with 1 to 5.1 channels, also of DTS-HD streams |
+| packets | tta | verified | Matroska A_TTA1: 8 to 24 bits, checksums |
+| packets | wavpack | verified | 8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction file; checksums; Matroska A_WAVPACK4; no one-bit sound (DSD) |
 | wav | pcm | verified | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit; A-law and mu-law |
 | wav | aac | verified | format tags 0x00FF, 0x1600 and their like: AAC-LC, Main, SSR, LTP and HE-AAC in ADTS frames in the data chunk, exact seeking |
 | wav | ac3 | verified | format tag 0x2000: AC-3 frames in the data chunk, exact seeking |
@@ -57,6 +63,23 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | caf | adpcm | verified | ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768 |
 | dts | dts | verified | the DTS core: 8 to 48 kHz, 1 to 5.1 channels, 16-bit and 14-bit words of either byte order; of DTS-ES, DTS 96/24 and DTS-HD the core only; .dtshd files; exact length, seeking with a lead-in of 4096 samples |
 | mp4 | aac | verified | the first sound track's mp4a sample entry (ISO BMFF and QuickTime versions 0 to 2): AAC-LC, Main, SSR, LTP, HE-AAC and HE-AAC v2, 7.35 to 96 kHz, 1 to 8 channels, the first edit with media of the edit list applied, exact seeking; not movie fragments |
+| rf64 | pcm | verified | PCM and IEEE float as in WAV, with 64-bit sizes; RF64 and BW64 |
+| rf64 | aac | verified | as in WAV |
+| rf64 | ac3 | verified | as in WAV |
+| rf64 | mpeg-audio | verified | as in WAV |
+| rf64 | adpcm | verified | as in WAV |
+| rf64 | dts | verified | as in WAV |
+| w64 | pcm | verified | PCM and IEEE float as in WAV, with 64-bit sizes |
+| w64 | aac | verified | as in WAV |
+| w64 | ac3 | verified | as in WAV |
+| w64 | mpeg-audio | verified | as in WAV |
+| w64 | adpcm | verified | as in WAV |
+| w64 | dts | verified | as in WAV |
+| aiff | pcm | verified | AIFF and AIFF-C: signed 1 to 32-bit integers of either byte order (NONE, twos, sowt, in24, in32), unsigned (raw), float 32 and 64-bit, A-law and mu-law; text chunks |
+| aiff | adpcm | verified | AIFF-C ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768 |
+| au | pcm | verified | signed 8, 16, 24 and 32-bit integers, float 32 and 64-bit, A-law and mu-law |
+| tta | tta | verified | 8 to 24 bits, exact length and seeking, checksums; APE and ID3v1 tags |
+| wavpack | wavpack | verified | 8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction file; checksums; exact seeking; APE and ID3v1 tags; no one-bit sound (DSD) |
 
 ### Features
 
@@ -75,7 +98,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 - **WAV** (M1): RIFF `WAVE` with `fmt `, `data` and `LIST`/`INFO`; format tags 1 (PCM), 3 (IEEE float), 6 (A-law),
   7 (mu-law) and 16#FFFE# (extensible with these subformats); unsigned 8-bit, signed 16, 24 and 32-bit integers
   (extensible: any valid bit count up to the container size), float 32 and 64-bit; 1 to 8 channels by
-  default (the hard maximum is 255); odd chunk padding; exact seeking. RF64, AIFF and other format tags than
+  default (the hard maximum is 255); odd chunk padding; exact seeking. Other format tags than
   these and those of M10, M12 and M13 are recognised and reported unsupported.
 - **PCM packets** (M1): Matroska `A_PCM/INT/LIT`, `A_PCM/INT/BIG`, `A_PCM/FLOAT/IEEE`, `A_MS/ACM`; ISO BMFF
   and QuickTime `sowt`, `twos`, `raw `, `in24`, `in32`, `fl32`, `fl64` (with `enda`), `lpcm` (interleaved),
@@ -180,6 +203,14 @@ it differs, so this page cannot claim more than the library reports. `verified` 
   exact length and seeking; WAVE files with format tag 16#2001#; packets of `A_DTS`, `dtsc`, `dtsh`, `dtsl` and of a WAVEFORMATEX.
   The extensions of DTS-ES, DTS 96/24 and DTS-HD are passed over, so that these play as their core. Verified against FFmpeg
   on random frames (within 2^-14) and against published streams.
+- **RF64, BW64 and Wave64** (M16): WAVE files with 64-bit sizes; everything that WAVE files hold.
+- **AIFF, AIFF-C and AU** (M16): signed integers of 1 to 32 bits (AU: 8, 16, 24 and 32), float 32 and 64-bit, A-law and mu-law; in
+  AIFF-C also little-endian (`sowt`), unsigned (`raw `) and `ima4`. Exact seeking; the text chunks `NAME`, `AUTH`, `(c) ` and `ANNO` and the
+  comment of AU as tags.
+- **TTA** (M16): files (`.tta`) and packets of `A_TTA1`; 8, 16 and 24 bits; checksums; exact length and seeking. Files of the project's
+  encoder confirmed by FFmpeg.
+- **WavPack** (M16): files (`.wv`) and packets of `A_WAVPACK4`; 8, 12, 16, 20, 24 and 32-bit integers and 32-bit float, mono to 7.1, every
+  mode, lossless and lossy; checksums; exact length and seeking. 27 public files give FFmpeg's samples bit for bit.
 - **ALAC packets** (M9): `alac` and `A_ALAC` with a magic cookie, alone or in the boxes of ISO BMFF and older files;
   16, 20, 24 and 32 bits, 1 to 8 channels, every option of the format. Exactly the encoded samples, for packets
   confirmed by FFmpeg and by Apple's decoder and for files written by FFmpeg.
@@ -194,7 +225,8 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 ## Not supported
 
 Encoding, resampling, device output, embedded pictures, AC-3 at halved sampling
-rates, the extensions of DTS and DTS-HD without a core (DTS Express, some lossless streams), and other codecs; Opus forward error correction (LBRR data is
+rates, the extensions of DTS and DTS-HD without a core (DTS Express, some lossless streams), WavPack with one-bit sound (DSD) and its
+correction files, encrypted TTA, and other codecs; Opus forward error correction (LBRR data is
 skipped, as the reference does when FEC is off); FLAC streams whose properties change mid-stream; chained Ogg
 links whose codec, channels or rate change; Speex and Theora streams in Ogg (reported and ignored). See
 `docs/ROADMAP.md`.

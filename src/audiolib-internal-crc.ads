@@ -13,4 +13,8 @@ package Audiolib.Internal.CRC is
    --  page checksum, continued from Initial.
    function CRC_32 (Data : Byte_Array; Initial : Interfaces.Unsigned_32 := 0) return Interfaces.Unsigned_32;
 
+   --  CRC-32 with the same polynomial, reflected, initial value and final complement 16#FFFF_FFFF#: that of ZIP, PNG
+   --  and TTA.
+   function CRC_32_Reflected (Data : Byte_Array) return Interfaces.Unsigned_32;
+
 end Audiolib.Internal.CRC;

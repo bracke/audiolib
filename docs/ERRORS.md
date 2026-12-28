@@ -15,7 +15,7 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `ok` | Success. |
 | `end_of_stream` | No more frames; stable on repetition. |
 | `unknown_format` | The bytes match no known container. |
-| `unsupported_container` | A recognised container that is not supported (RF64, AIFF). |
+| `unsupported_container` | A recognised container that is not supported (none at present). |
 | `unsupported_codec` | A codec that is not supported (a compressed WAV format tag, a known identifier that is not decoded, an Ogg link without a Vorbis or FLAC stream). |
 | `unsupported_feature` | A supported codec using an unsupported feature (non-interleaved `lpcm`; a FLAC stream whose channels, bit depth or rate change; a Vorbis version other than 0; a chained Ogg link of another format). |
 | `malformed` | The input violates its specification. |
@@ -46,7 +46,7 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `source_short_read` | `truncated` | The source ended before a structure did. |
 | `source_too_large` | `over_limit` | The source is larger than `Max_Input_Bytes`. |
 | `detect_need_more` | `unknown_format` | Too few bytes to recognise a container. |
-| `detect_recognised_unsupported` | `unsupported_container` | The container was recognised (RF64, AIFF) but is not supported. |
+| `detect_recognised_unsupported` | `unsupported_container` | The container was recognised but is not supported (none at present). |
 | `wav_bad_chunk` | `malformed` | A chunk identifier is not printable ASCII, or the RIFF form is not `WAVE`. |
 | `wav_chunk_overflow` | warning, `malformed` | A chunk claims more bytes than the RIFF form or the source holds: the `data` chunk is cut there and chunks after `fmt ` and `data` are dropped (warnings); any other chunk is malformed. |
 | `wav_missing_format` | `malformed` | No `fmt ` chunk. |
@@ -130,6 +130,21 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `adpcm_unsupported` | `unsupported_feature` | ADPCM codes of other than 4 bits. |
 | `adpcm_bad_block` | warning | An ADPCM block whose header names a coefficient pair or a step that does not exist; it is silent. |
 | `adpcm_partial_block` | `malformed`, warning | An ADPCM packet shorter than the header of a block (malformed), or one that ends inside a block, which is decoded as far as it goes (warning). |
+| `tta_bad_header` | `malformed`, `integrity_error`; warning | A TTA header with a field out of range, or whose checksum or that of the frame sizes is wrong; as a warning, a file that ends before its frames do, which is read up to its last whole one. |
+| `tta_unsupported` | `unsupported_feature` | An encrypted TTA file, or one of more than 24 bits. |
+| `tta_bad_frame` | `malformed`, `integrity_error` (that packet) | A TTA frame that is damaged or whose checksum is wrong; it gives no samples. |
+| `wavpack_bad_block` | `malformed`, `integrity_error` (that packet); `malformed`, `truncated` | A damaged WavPack block, with the reason in the text; its frame gives no samples. When opening, a file without one whole block with sound. |
+| `wavpack_unsupported` | `unsupported_feature` | One-bit sound (DSD). |
+| `wavpack_lost_sync` | warning | Bytes that are not WavPack blocks were skipped. |
+| `wavpack_truncated` | warning | A WavPack file that ends early, or states another length than its blocks have. |
+| `aiff_bad_chunk` | `malformed`, `truncated` | An AIFF file without `COMM` or `SSND`, or a chunk that is too short. |
+| `aiff_chunk_overflow` | warning | An AIFF chunk reaches beyond the file; it is cut there. |
+| `aiff_bad_format` | `malformed` | No channels, a sample size out of range, or a sampling rate that is no positive number. |
+| `aiff_unsupported_format` | `unsupported_codec` | An AIFF-C compression that is not decoded. |
+| `aiff_rate_rounded` | warning | The sampling rate is not a whole number of hertz and was rounded. |
+| `au_bad_header` | `malformed` | An AU header that is too short or has no channels or rate. |
+| `au_unsupported_format` | `unsupported_codec`, `unsupported_feature` | An AU encoding that is not decoded, or a source of unknown size. |
+| `au_truncated` | warning | An AU file ends before its samples do. |
 | `caf_bad_chunk` | `malformed` | The file does not start with `caff` and a `desc` chunk, or has no usable `data` chunk. |
 | `caf_chunk_overflow` | warning, `malformed` | A chunk claims more bytes than the file holds: the `data` chunk is cut there and a chunk behind it is dropped (warnings); any other is malformed. |
 | `caf_bad_format` | `malformed` | A `desc` chunk of fewer than 32 bytes, a sample rate below 1 or from 2^31 on, no channels, PCM packets that are not one frame of whole samples (one byte for each channel in A-law and mu-law), more bits than a sample holds, or ALAC without a `kuki` chunk. |

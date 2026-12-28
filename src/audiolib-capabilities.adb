@@ -5,18 +5,17 @@ package body Audiolib.Capabilities is
    function Container_Support (Kind : Container_Kind) return Support_Level is
      (case Kind is
          when WAV | FLAC_Stream | Ogg | ADTS | AC3_Stream | MP3_Stream | CAF | DTS_Stream
-            | MP4_File => Verified,
-         when RF64 | AIFF                 => Unsupported,
+            | MP4_File | RF64 | Wave64 | AIFF | AU | TTA_File | WavPack_File => Verified,
          when Unknown_Container           => Unsupported);
 
    function Binding_Support (Kind : Container_Kind; Codec : Codec_Id) return Support_Level is
      (case Kind is
-         when WAV | Unknown_Container =>
+         when WAV | RF64 | Wave64 | Unknown_Container =>
            (case Codec is
                when PCM            => Verified,
                when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
                when AAC | AC3 | MPEG_Audio | ADPCM | DTS => Verified,
-               when Vorbis | Opus | EAC3 | ALAC =>
+               when Vorbis | Opus | EAC3 | ALAC | TTA | WavPack =>
                  (if Kind = Unknown_Container then Verified else Unsupported),
                when others         => Unsupported),
          when FLAC_Stream => (if Codec = FLAC then Verified else Unsupported),
@@ -27,7 +26,10 @@ package body Audiolib.Capabilities is
          when CAF         => (if Codec in PCM | ADPCM | ALAC then Verified else Unsupported),
          when MP4_File    => (if Codec = AAC then Verified else Unsupported),
          when MP3_Stream  => (if Codec = MPEG_Audio then Verified else Unsupported),
-         when others      => Unsupported);
+         when AU          => (if Codec = PCM then Verified else Unsupported),
+         when AIFF        => (if Codec in PCM | ADPCM then Verified else Unsupported),
+         when TTA_File    => (if Codec = TTA then Verified else Unsupported),
+         when WavPack_File => (if Codec = WavPack then Verified else Unsupported));
 
    function Feature_Support (Item : Feature) return Support_Level is
      (case Item is
@@ -37,6 +39,24 @@ package body Audiolib.Capabilities is
      (if Kind = WAV and then Codec = PCM then
          "PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit;"
          & " A-law and mu-law"
+      elsif Kind in RF64 | Wave64 and then Codec = PCM then
+         "PCM and IEEE float as in WAV, with 64-bit sizes" & (if Kind = RF64 then "; RF64 and BW64" else "")
+      elsif Kind in RF64 | Wave64 then
+         "as in WAV"
+      elsif Kind = AIFF and then Codec = PCM then
+         "AIFF and AIFF-C: signed 1 to 32-bit integers of either byte order (NONE, twos, sowt, in24, in32), unsigned"
+         & " (raw), float 32 and 64-bit, A-law and mu-law; text chunks"
+      elsif Kind = AIFF and then Codec = ADPCM then
+         "AIFF-C ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768"
+      elsif Kind = AU and then Codec = PCM then
+         "signed 8, 16, 24 and 32-bit integers, float 32 and 64-bit, A-law and mu-law"
+      elsif Codec = TTA then
+         (if Kind = TTA_File then "8 to 24 bits, exact length and seeking, checksums; APE and ID3v1 tags"
+          else "Matroska A_TTA1: 8 to 24 bits, checksums")
+      elsif Codec = WavPack then
+         "8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction"
+         & " file; checksums" & (if Kind = WavPack_File then "; exact seeking; APE and ID3v1 tags" else "; Matroska"
+                                 & " A_WAVPACK4") & "; no one-bit sound (DSD)"
       elsif Kind = CAF and then Codec = PCM then
          "linear PCM of either byte order: signed 1 to 32-bit integers, float 32 and 64-bit; A-law and mu-law"
       elsif Kind = CAF and then Codec = ALAC then
