@@ -1,6 +1,7 @@
 with Ada.Containers.Vectors;
 with Ada.Directories;
 with Ada.Streams.Stream_IO;
+with Ada.Strings.Fixed;
 with Interfaces;
 with Audiolib.Buffers;
 with Audiolib.Decoders;
@@ -205,10 +206,11 @@ package body Audiolib.Testing.Test_MP4 is
       end;
    end File_Of;
 
-   --  Decode the packets of a stream as packets: the samples a reader of a file of them must give.
+   --  Decode the packets of a stream as packets: the samples a reader of a file of them must give, behind the first
+   --  Latency, which belong before the first packet.
    procedure Decode_Packets
      (Packets : FA.Packet_Vectors.Vector; Samples : out Channel_Floats; Channels : out Natural;
-      Status : out Status_Code)
+      Latency : out Natural; Status : out Status_Code)
    is
       Dec    : Audiolib.Decoders.Decoder;
       B      : Audiolib.Buffers.Buffer;
@@ -216,14 +218,17 @@ package body Audiolib.Testing.Test_MP4 is
       Diags  : DG.Diagnostic_List;
    begin
       Channels := 0;
+      Latency := 0;
       Audiolib.Decoders.From_Container ("mp4a", Packets (0), 0, 0, 16, Config, Diags, Status);
       if Status = Ok then
+         Audiolib.Decoders.Examine (Config, Packets (1));
          Dec.Configure (Config, Status);
       end if;
       if Status /= Ok then
          return;
       end if;
       Channels := Dec.Description.Channels;
+      Latency := Audiolib.Decoders.Latency (Config);
       for K in 1 .. Packets.Last_Index loop
          Dec.Decode (Packets (K), B, Status);
          exit when Status /= Ok;
@@ -235,10 +240,10 @@ package body Audiolib.Testing.Test_MP4 is
       end loop;
    end Decode_Packets;
 
-   --  Read the open file from the start and after seeks: frames Skip .. Skip + Frames - 1 of Want.
+   --  Read the open file from the start and, if Seeks, after seeks: frames Skip .. Skip + Frames - 1 of Want.
    procedure Compare
      (R : in out Audiolib.Readers.Reader; Want : Channel_Floats; Channels : Positive; What : String;
-      Skip, Frames : Natural)
+      Skip, Frames : Natural; Seeks : Boolean := True)
    is
       B     : Audiolib.Buffers.Buffer;
       S     : Status_Code;
@@ -267,6 +272,7 @@ package body Audiolib.Testing.Test_MP4 is
       end loop;
       Check (S = End_Of_Stream and then Place = Frames, What & ": the length:" & Place'Image & " " & S'Image);
       for Target of Natural_Array'[Frames - 1, 0, Frames / 2, Frames / 3 + 1, Frames] loop
+         exit when not Seeks;
          R.Seek (Frame_Count (Target), S);
          Check (S = Ok and then R.Position = Frame_Count (Target), What & ": a seek to" & Target'Image);
          Place := Target;
@@ -302,10 +308,11 @@ package body Audiolib.Testing.Test_MP4 is
             Path     : constant String := Full_Name (Next);
             Want     : Channel_Floats;
             Channels : Natural;
+            Latency  : Natural;
             S, Opened : Status_Code;
             R        : Audiolib.Readers.Reader;
          begin
-            Decode_Packets (FA.Packets_Of_MP4 (Load (Path)), Want, Channels, S);
+            Decode_Packets (FA.Packets_Of_MP4 (Load (Path)), Want, Channels, Latency, S);
             R.Open_File (Path, Opened);
             if Channels = 0 then
                --  A stream the packet decoder refuses is refused by the reader too.
@@ -313,13 +320,16 @@ package body Audiolib.Testing.Test_MP4 is
                Refused := Refused + 1;
             elsif S = Ok then
                Check_Status (Opened, Ok, Simple_Name (Next) & " opens");
-               Compare (R, Want, Channels, Simple_Name (Next), 0, Natural (Want (1).Length));
+               --  Seeks with band replication are tested in M15-03: the noise it adds need not be the same.
+               Compare (R, Want, Channels, Simple_Name (Next), Latency, Natural (Want (1).Length) - Latency,
+                        Seeks => Ada.Strings.Fixed.Index (Simple_Name (Next), "_sbr_") = 0);
                Compared := Compared + 1;
             end if;
          end;
       end loop;
       End_Search (Found);
-      Check (Compared = 79 and then Refused = 0, "every conformance MP4 file was compared (run fetch_vectors):"
+      Check (Compared = 79 + X.HE_AAC_Files'Length and then Refused = 0,
+             "every conformance MP4 file was compared (run fetch_vectors):"
              & Compared'Image & ", refused" & Refused'Image);
    end Conformance;
 
@@ -328,6 +338,7 @@ package body Audiolib.Testing.Test_MP4 is
       Packets  : constant FA.Packet_Vectors.Vector := Plain;
       Want     : Channel_Floats;
       Channels : Natural;
+      Latency  : Natural;
       S        : Status_Code;
       R        : Audiolib.Readers.Reader;
       All_Frames : constant Natural := 1_024 * Packets.Last_Index;
@@ -339,8 +350,8 @@ package body Audiolib.Testing.Test_MP4 is
          Compare (R, Want, 1, What, Skip, Frames);
       end Try;
    begin
-      Decode_Packets (Packets, Want, Channels, S);
-      Check (S = Ok and then Channels = 1, "al00_44 decodes as packets");
+      Decode_Packets (Packets, Want, Channels, Latency, S);
+      Check (S = Ok and then Channels = 1 and then Latency = 0, "al00_44 decodes as packets");
       Try ((others => <>), "the movie box first");
       Try ((Movie_Last | Wide | Large_Data | Long_Lengths | Video_First => True, Version => 1, others => <>),
            "the movie box last, 64-bit offsets and sizes, a video track first");

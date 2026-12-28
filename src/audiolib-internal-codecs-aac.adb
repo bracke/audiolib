@@ -4,6 +4,7 @@ package body Audiolib.Internal.Codecs.AAC is
 
    package D renames Audiolib.Diagnostics;
    package A renames Audiolib.Internal.AAC;
+   use type A.Presence;
    use type A.Problem;
 
    procedure Report_Configuration
@@ -39,7 +40,7 @@ package body Audiolib.Internal.Codecs.AAC is
    procedure Report_Band_Replication (Diags : in out Diagnostics.Diagnostic_List) is
    begin
       D.Add (Diags, D.Aac_Band_Replication, D.Warning,
-             "the stream is HE-AAC: only its AAC-LC part is decoded, without the upper frequencies");
+             "band replication begins in a stream that did not announce it: the upper frequencies are left out");
    end Report_Band_Replication;
 
    function Plain_Setup (Profile : Internal.AAC.Profile_Kind; Sample_Rate : Positive; Channel_Configuration : Positive)
@@ -70,13 +71,13 @@ package body Audiolib.Internal.Codecs.AAC is
       Info := (others => <>);
       Info.Codec := Audiolib.AAC;
       Status := Over_Limit;
-      if Config.Channels > Bounds.Max_Channels then
+      if A.Output_Channels (Config) > Bounds.Max_Channels then
          D.Add (Diags, D.Generic_Limit, D.Error, "the AAC stream has more channels than Max_Channels");
          return;
-      elsif Config.Sample_Rate > Bounds.Max_Sample_Rate then
+      elsif A.Output_Rate (Config) > Bounds.Max_Sample_Rate then
          D.Add (Diags, D.Generic_Limit, D.Error, "the AAC sample rate exceeds Max_Sample_Rate");
          return;
-      elsif A.Block_Length (Config.Compact) > Bounds.Max_Block_Frames then
+      elsif A.Output_Length (Config) > Bounds.Max_Block_Frames then
          D.Add (Diags, D.Generic_Limit, D.Error, "an AAC block exceeds Max_Block_Frames");
          return;
       elsif A.Memory (Config) > Bounds.Max_Decoder_Memory then
@@ -84,9 +85,9 @@ package body Audiolib.Internal.Codecs.AAC is
          return;
       end if;
       Core.Initialize_For (Config);
-      Info.Sample_Rate := Config.Sample_Rate;
-      Info.Channels := Config.Channels;
-      Info.Positions := Config.Positions;
+      Info.Sample_Rate := A.Output_Rate (Config);
+      Info.Channels := A.Output_Channels (Config);
+      Info.Positions := A.Output_Positions (Config);
       Info.Kind := Descriptions.Float_Samples;
       Info.Bits_Per_Sample := 0;
       Status := Ok;
@@ -114,19 +115,20 @@ package body Audiolib.Internal.Codecs.AAC is
          Report_Configuration (Problem, Diags, Status);
          return;
       end if;
+      A.Adopt_Rate (Parsed, Config.Sample_Rate);
+      if A.Widened (Parsed) and then Config.Channels = 1 and then Parsed.Parametric_Stereo = A.Unknown then
+         --  Examine found that there is no parametric stereo, or the container states so.
+         Parsed.Parametric_Stereo := A.Absent;
+      end if;
       Prepare (Item.Core, Parsed, Bounds, Info, Diags, Status);
       if Status /= Ok then
          return;
       end if;
-      Item.Channels := Parsed.Channels;
-      Item.Sample_Rate := Parsed.Sample_Rate;
-      Item.Max_Packet := Bounds.Max_Packet_Bytes;
-      Item.Told := Parsed.Band_Replication;
-      if Parsed.Band_Replication then
-         Report_Band_Replication (Diags);
-      end if;
-      if (Config.Channels /= 0 and then Config.Channels /= Parsed.Channels)
-        or else (Config.Sample_Rate /= 0 and then Config.Sample_Rate /= Parsed.Sample_Rate)
+      Item.Config := Parsed;
+      Item.Bounds := Bounds;
+      Item.Told := False;
+      if Config.Channels not in 0 | Parsed.Channels | A.Output_Channels (Parsed)
+        or else Config.Sample_Rate not in 0 | Parsed.Sample_Rate | A.Output_Rate (Parsed)
       then
          D.Add (Diags, D.Config_Mismatch, D.Warning,
                 "the AAC configuration disagrees with the container; the AAC configuration is used");
@@ -142,14 +144,14 @@ package body Audiolib.Internal.Codecs.AAC is
    is
       Problem : A.Problem;
       Next    : Byte_Offset;
-      Plane   : Buffers.Float_Samples (0 .. A.Frame_Length - 1);
+      Plane   : Buffers.Float_Samples (0 .. A.Max_Output_Length - 1);
       Length  : Positive;
    begin
       Into.Clear;
       if not Item.Core.Initialized then
          Status := Invalid_State;
          return;
-      elsif Packet'Length > Item.Max_Packet then
+      elsif Packet'Length > Item.Bounds.Max_Packet_Bytes then
          D.Add (Diags, D.Generic_Limit, D.Error, "the packet exceeds Max_Packet_Bytes");
          Status := Over_Limit;
          return;
@@ -167,12 +169,12 @@ package body Audiolib.Internal.Codecs.AAC is
          Report_Band_Replication (Diags);
       end if;
       Length := Item.Core.Block_Length;
-      Into.Prepare (Item.Channels, Length, Descriptions.Float_Samples, 0, Status);
+      Into.Prepare (A.Output_Channels (Item.Config), Length, Descriptions.Float_Samples, 0, Status);
       if Status /= Ok then
          D.Add (Diags, D.Out_Of_Memory_Condition, D.Error, "the output buffer");
          return;
       end if;
-      for C in 1 .. Item.Channels loop
+      for C in 1 .. A.Output_Channels (Item.Config) loop
          for K in 0 .. Length - 1 loop
             Plane (K) := Item.Core.Sample (C, K);
          end loop;
@@ -180,6 +182,21 @@ package body Audiolib.Internal.Codecs.AAC is
       end loop;
       Into.Set_Frames (Length);
    end Decode;
+
+   function Block_Length (Item : AAC_Decoder) return Positive is (A.Output_Length (Item.Config));
+
+   function ADTS_Block_Length (Item : AAC_Decoder; Header : Internal.AAC.ADTS_Header) return Positive is
+      Stream  : A.Configuration;
+      Problem : A.Problem;
+   begin
+      if Item.Config.Band_Replication = A.Unknown then
+         A.Configuration_Of (Header, Stream, Problem);
+         if Problem = A.No_Problem and then 2 * Stream.Sample_Rate = Item.Config.Sample_Rate then
+            return A.Max_Output_Length;
+         end if;
+      end if;
+      return A.Output_Length (Item.Config);
+   end ADTS_Block_Length;
 
    procedure Decode_ADTS
      (Item   : in out AAC_Decoder;
@@ -194,7 +211,8 @@ package body Audiolib.Internal.Codecs.AAC is
       Problem : A.Problem;
       From    : Byte_Offset;
       Next    : Byte_Offset;
-      Plane   : Buffers.Float_Samples (0 .. A.Frame_Length - 1);
+      Plane   : Buffers.Float_Samples (0 .. A.Max_Output_Length - 1);
+      Length  : Positive;
    begin
       Into.Clear;
       A.Parse_ADTS (Frame, Frame'First, Header, Valid);
@@ -206,14 +224,35 @@ package body Audiolib.Internal.Codecs.AAC is
       if Problem /= A.No_Problem then
          Report_Configuration (Problem, Diags, Status);
          return;
-      elsif Stream.Sample_Rate /= Item.Sample_Rate
-        or else (Stream.Layout_Known and then Stream.Channels /= Item.Channels)
+      elsif Item.Config.Band_Replication = A.Unknown and then 2 * Stream.Sample_Rate = Item.Config.Sample_Rate
+        and then Stream.Layout_Known
+      then
+         --  The configuration was made from a container's rate, which is that of band replication.
+         A.Adopt_Rate (Stream, Item.Config.Sample_Rate);
+         if Stream.Channels = 1 and then Item.Config.Channels = 1 then
+            Stream.Parametric_Stereo := A.Absent;
+         end if;
+         if A.Output_Channels (Stream) = Item.Config.Channels then
+            declare
+               Info : Descriptions.Description;
+            begin
+               Prepare (Item.Core, Stream, Item.Bounds, Info, Diags, Status);
+               if Status /= Ok then
+                  return;
+               end if;
+               Item.Config := Stream;
+            end;
+         end if;
+      end if;
+      if Stream.Sample_Rate /= Item.Config.Sample_Rate
+        or else (Stream.Layout_Known and then Stream.Channels /= Item.Config.Channels)
       then
          D.Add (Diags, D.Aac_Unsupported, D.Error, "an ADTS frame has another rate or other channels than its stream");
          Status := Unsupported_Feature;
          return;
       end if;
-      Into.Prepare (Item.Channels, Header.Blocks * A.Frame_Length, Descriptions.Float_Samples, 0, Status);
+      Length := Item.Core.Block_Length;
+      Into.Prepare (A.Output_Channels (Item.Config), Header.Blocks * Length, Descriptions.Float_Samples, 0, Status);
       if Status /= Ok then
          D.Add (Diags, D.Out_Of_Memory_Condition, D.Error, "the output buffer");
          return;
@@ -231,18 +270,18 @@ package body Audiolib.Internal.Codecs.AAC is
          end if;
          --  In a protected frame of several blocks, a checksum follows each.
          From := Next + (if Header.Protected_Frame and then Header.Blocks > 1 then 2 else 0);
-         for C in 1 .. Item.Channels loop
-            for K in Plane'Range loop
+         for C in 1 .. A.Output_Channels (Item.Config) loop
+            for K in 0 .. Length - 1 loop
                Plane (K) := Item.Core.Sample (C, K);
             end loop;
-            Into.Put (C, Block * A.Frame_Length, Plane);
+            Into.Put (C, Block * Length, Plane (0 .. Length - 1));
          end loop;
       end loop;
       if Item.Core.Band_Replication_Seen and then not Item.Told then
          Item.Told := True;
          Report_Band_Replication (Diags);
       end if;
-      Into.Set_Frames (Header.Blocks * A.Frame_Length);
+      Into.Set_Frames (Header.Blocks * Length);
       Status := Ok;
    end Decode_ADTS;
 

@@ -58,6 +58,29 @@ package Audiolib_Fixtures.AAC_Oracle is
    --  Every such stream. The first has a block of short windows among those kept.
    function Compact_Cases return Compact_Array;
 
+   --  A High Efficiency AAC stream of ISO/IEC 14496-26 with blocks of FFmpeg's output, which has the upper frequencies
+   --  and both channels of parametric stereo: Name.he.f32, 32-bit float samples in channel mask order.
+   --  @field Name The base name of the stream.
+   --  @field Channels The channel count of the samples. FFmpeg makes two channels of every one; of a stream announced
+   --  without parametric stereo only the first is kept.
+   --  @field Length The sample frames of one block.
+   --  @field First The first block kept, counted from 0.
+   --  @field Blocks How many are kept.
+   --  @field PCM_Digest The SHA-256 of the samples.
+   type Extended_Case is record
+      Name       : Text;
+      Channels   : Positive;
+      Length     : Positive;
+      First      : Natural;
+      Blocks     : Positive;
+      PCM_Digest : Text;
+   end record;
+
+   type Extended_Array is array (Positive range <>) of Extended_Case;
+
+   --  Every such stream.
+   function Extended_Cases return Extended_Array;
+
    --  The signal of a case as a 32-bit float WAV file.
    function Signal_WAV (Item : Case_Info) return Byte_Array;
 

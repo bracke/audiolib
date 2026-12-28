@@ -7,9 +7,9 @@ is
    --  @summary
    --  Common types of the audio library: bytes, counts, status codes, containers and codecs.
    --  @description
-   --  audiolib reads, inspects, decodes and seeks audio: uncompressed PCM (WAV and packets), FLAC, Vorbis, Opus,
-   --  AAC (LC, Main, SSR and LTP), AC-3, Enhanced AC-3, ALAC, MPEG audio (MP3) and ADPCM. It is read-only, native Ada
-   --  and binds no foreign codec. Every operation reports a Status_Code; a failure carries bounded diagnostics
+   --  audiolib reads, inspects, decodes and seeks audio: uncompressed PCM (WAV and packets), FLAC, Vorbis, Opus, AAC
+   --  (LC, Main, SSR, LTP and HE-AAC), AC-3, Enhanced AC-3, ALAC, MPEG audio (MP3) and ADPCM. It is read-only, native
+   --  Ada and binds no foreign codec. Every operation reports a Status_Code; a failure carries bounded diagnostics
    --  (Audiolib.Diagnostics). Damaged input never raises an exception: an exception is a programming error and is
    --  never turned into apparent success.
 
@@ -97,7 +97,8 @@ is
    --  @enum FLAC Free Lossless Audio Codec.
    --  @enum Vorbis Vorbis I.
    --  @enum Opus Opus (RFC 6716): SILK, CELT and hybrid.
-   --  @enum AAC Advanced Audio Coding (ISO/IEC 14496-3): the Low Complexity, Main and Long Term Prediction profiles.
+   --  @enum AAC Advanced Audio Coding (ISO/IEC 14496-3): the Low Complexity, Main, Scalable Sampling Rate and
+   --  Long Term Prediction profiles, and High Efficiency AAC.
    --  @enum AC3 AC-3, Dolby Digital (ETSI TS 102 366).
    --  @enum EAC3 Enhanced AC-3, Dolby Digital Plus (ETSI TS 102 366 annex E).
    --  @enum ALAC Apple Lossless.

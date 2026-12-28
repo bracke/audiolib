@@ -180,7 +180,7 @@ package body Audiolib.Internal.Codecs.Streams is
                if not Valid then
                   return;
                end if;
-               Found.Samples := Header.Blocks * T.Frame_Length;
+               Found.Samples := Header.Blocks * Codecs.AAC.AAC_Decoder (Item.Inner.all).ADTS_Block_Length (Header);
                Found.Size := Byte_Offset (Header.Frame_Bytes);
                if Found.Size > Left then
                   Here := Cut;
@@ -198,7 +198,7 @@ package body Audiolib.Internal.Codecs.Streams is
             end;
          when AAC_Unknown | Raw_Blocks =>
             Found.Size := Left;
-            Found.Samples := T.Frame_Length;
+            Found.Samples := Codecs.AAC.AAC_Decoder (Item.Inner.all).Block_Length;
             Here := Whole;
             After := Whole;
       end case;

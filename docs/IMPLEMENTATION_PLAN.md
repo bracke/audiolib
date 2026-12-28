@@ -75,6 +75,8 @@ The requirements here are normative unless labelled an example, a target or a de
   reader of sound alone (an EPUB's narration) needs no video crate; videolib keeps refusing files without a video track.
   Only the first sound track is read, with its `mp4a` sample entry; movie fragments are not. audiolib still does not
   depend on videolib.
+- Owner decision 2026-12-28: the audio formats left out before are implemented too, HE-AAC first (M15), as the audio part
+  of videolib's M32.
 
 ## 2. Standards and test material
 
@@ -128,7 +130,7 @@ in `docs/SPECIFICATION.md` for owner review.
 | FLAC | Native streams (`fLaC`) and Ogg FLAC; every metadata block type parsed or skipped within limits; all subframe types, orders, partitions, wasted bits and stereo decorrelations; bit depths 4 to 32; CRC-8, CRC-16 and the STREAMINFO MD5 verified; seek table and bisection seeking |
 | Vorbis | Ogg Vorbis I; all codebook lookup types, floor 0 and floor 1, residue 0, 1 and 2, every mapping and mode; chained streams are reported, the first logical Vorbis stream is decoded; granule-exact seeking with pre-skip and end trimming |
 | Opus | SILK, CELT and hybrid packets of every configuration, code 0 to 3 framing, mono and stereo streams, decoded at 48 kHz; Ogg Opus with channel mapping families 0, 1 and 255 (multistream), pre-skip, output gain, end trimming and exact seeking with pre-roll |
-| AAC | The Low Complexity, Main, Scalable Sampling Rate and Long Term Prediction profiles with blocks of 1024 or 960 samples, 7.35 to 96 kHz, channel configurations 1 to 7 and program configurations; ADTS files with exact length and seeking (M6) |
+| AAC | The Low Complexity, Main, Scalable Sampling Rate and Long Term Prediction profiles with blocks of 1024 or 960 samples, 7.35 to 96 kHz, channel configurations 1 to 7 and program configurations; ADTS files with exact length and seeking (M6); High Efficiency AAC with band replication and parametric stereo (M15) |
 | AC-3 | AC-3 and Enhanced AC-3 at 32, 44.1 and 48 kHz with every coding mode, dependent substreams; raw streams with exact length and seeking (M7) |
 | ALAC | Packets of 16, 20, 24 and 32 bits with 1 to 8 channels (M9) |
 | MPEG audio | MPEG-1 and MPEG-2 Layers I, II and III and MPEG-2.5 Layer III, 1 and 2 channels, every bit rate and free format; raw streams with exact length and seeking (M10) |
@@ -140,7 +142,7 @@ in `docs/SPECIFICATION.md` for owner review.
 
 Encoding, editing, resampling (beyond none), mixing beyond a documented down-mix helper, device output,
 network protocols, DRM, playlists, embedded-picture decoding, ReplayGain application, lossy codecs other than
-Vorbis, Opus, AAC, AC-3, DTS and MPEG audio, HE-AAC, DTS extensions, Opus output at rates other than 48 kHz, Opus packet loss concealment beyond a documented
+Vorbis, Opus, AAC, AC-3, DTS and MPEG audio, DTS extensions, Opus output at rates other than 48 kHz, Opus packet loss concealment beyond a documented
 reset, Opus Custom.
 
 ## 4. Architecture
@@ -467,6 +469,20 @@ Acceptance:
 - M14-02: damaged, cut, fragmented and unsupported files and the limits give their documented status; a damaged packet
   becomes silence of its length.
 - M14-03: mutated and cut files never raise.
+
+### M15 — HE-AAC
+
+Tasks: spectral band replication and parametric stereo, at twice the coded rate or at the coded one, for every element and
+both frame lengths; every way of announcing them, and finding them in the first block; files, packets, seeking.
+
+Acceptance:
+
+- M15-01: configurations of every kind give the rate and channels of the decoded sound; wrong ones their documented status;
+  a packet tells what a configuration leaves unsaid.
+- M15-02: the streams of ISO/IEC 14496-26 equal the offline oracle.
+- M15-03: ADTS and MP4 files give the samples of their packets, with exact length; seeks and resets settle on those of the
+  linear decode, but for the added noise where its place cannot be kept.
+- M15-04: mutated input never raises and gives finite samples.
 
 ## 10. Definition of done
 

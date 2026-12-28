@@ -1028,6 +1028,53 @@ package Audiolib_Fixtures.External is
        new String'("as17_96.wav"),
        1_047_764, "6fe9267e24c7574647afa580fb80e5de51140bcf7b0019b86385e831b756afbf")];
 
+   --  High Efficiency AAC streams of the same standard, in the same directory: band replication at every place in its
+   --  header, smoothing, 5.1, output at the coded rate, the ways of announcing it, 960-sample frames, and parametric
+   --  stereo. ISO publishes no waveforms of them; Audiolib_Fixtures.AAC_Oracle has blocks of FFmpeg's output.
+   HE_AAC_Files : constant Corpus_Files :=
+     [(AAC_Conformance,
+       new String'("al_sbr_e_48_1.mp4"),
+       55_157, "14b02729d657306ebd461485d7ab0c482a0233b42292e4f98d64a01680f508cf"),
+      (AAC_Conformance,
+       new String'("al_sbr_s_44_1.mp4"),
+       59_547, "c5e2cf353e9675707d893114b8fadb3bcd461605a4638ebb564f693c0d02f582"),
+      (AAC_Conformance,
+       new String'("al_sbr_i_44_2.mp4"),
+       115_275, "0573162582494b1dab1328e316b61e284b0f67594eede6aee95e5ef5f17c83a3"),
+      (AAC_Conformance,
+       new String'("al_sbr_ps_03_new.mp4"),
+       28_612, "f46f8140997dbd1cadc481273cd957f2c5467cf8539d61d5e9540da4df65d6f9"),
+      (AAC_Conformance,
+       new String'("al_sbr_ps_06.mp4"),
+       56_598, "42d273c6260d2541d07e297257aa3238ebbcc1cb9eac5cf71bbfba69a6238132"),
+      (AAC_Conformance,
+       new String'("al_sbr_qmf_44_1.mp4"),
+       32_652, "028e1b141f9808e806f9749bfc48a14031c0db8fe99952a0c32242fdba598d7a"),
+      (AAC_Conformance,
+       new String'("al_sbr_cm_48_5.1.mp4"),
+       521_392, "c49bf6c206e015b26f34d109693ac11e2434edebc321462c75b254d27a49ccf5"),
+      (AAC_Conformance,
+       new String'("al_sbr_gh_48_1.mp4"),
+       136_683, "db5d1612fed595ed6e2c11a643cf6cf020d4c15e9ff01c72449ea4cd07f944a8"),
+      (AAC_Conformance,
+       new String'("al_sbr_sr_24_2_fsaac24.mp4"),
+       134_254, "43a589e0cff696562a57b8096270b52acfdbb5c4524f59d44f8501735be5f8cc"),
+      (AAC_Conformance,
+       new String'("al_sbr_sr_16_2_fsaac08.mp4"),
+       76_670, "a0e249d42deb810e1c9ce2fbfa91cc727da45f132c6da2f8830c9f8debec1362"),
+      (AAC_Conformance,
+       new String'("al_sbr_sig_48_2_sig0.mp4"),
+       152_683, "f115fd344f97ea6bc63e5975556a6e54dc46f4e18ae0f83f408c1488049f74f5"),
+      (AAC_Conformance,
+       new String'("al_sbr_sig_48_2_sig1.mp4"),
+       152_685, "0add1a761630e9f4daacddadf9876c921d348fadba6f0ece344d7ef9c2d4e5f5"),
+      (AAC_Conformance,
+       new String'("al_sbr_twi_22_1_fsaac22.mp4"),
+       4_162, "5e69e653b782b56c51d08d2818f93abecac55e48948beaa70fa1b90e96cf91ce"),
+      (AAC_Conformance,
+       new String'("al960_sbr_ps_03.mp4"),
+       27_603, "0445a467d376f0fd81e0ff5101e032956c1ef0e447765a89f1f77f4ce08954c8")];
+
    --  The names of the files of Files that are missing in Directory or differ in size or SHA-256, at most five,
    --  or "" when all match.
    function Mismatches (Directory : String; Files : Corpus_Files) return String;

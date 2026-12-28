@@ -56,9 +56,11 @@ private
       Channels : Natural := 0;
       Block    : Positive := Internal.AAC.Frame_Length;   --  frames of each packet
       History  : Positive := 1;                          --  blocks decoded before the target of a seek
+      Alignment : Positive := 1;                         --  which starts at a multiple of this
       Packets  : Place_Vectors.Vector;
       Bytes    : Bytes_Access;                           --  room for the largest packet
       --  The frames the edit list leaves out at the start, the frames presented and the next of them.
+      Latency  : Natural := 0;                           --  frames that the decoded sound lags behind its blocks
       Skipped  : Frame_Count := 0;
       Total    : Frame_Count := 0;
       Next     : Frame_Count := 0;

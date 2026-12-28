@@ -2,6 +2,7 @@ with Ada.Containers.Vectors;
 with Ada.Directories;
 with Ada.Numerics.Long_Elementary_Functions;
 with Ada.Streams.Stream_IO;
+with Ada.Strings.Fixed;
 with Ada.Unchecked_Conversion;
 with GNAT.SHA256;
 with Interfaces;
@@ -253,7 +254,7 @@ package body Audiolib.Testing.Test_AAC is
               "an explicit rate of 0");
       Expect (ASC (13, 2), Malformed, DG.Aac_Bad_Configuration, "a reserved rate index");
       --  Other profiles and variants.
-      for Object_Type of Positive_Array'[5, 6, 17, 23, 29] loop
+      for Object_Type of Positive_Array'[6, 17, 23] loop
          Expect (ASC (4, 2, Object_Type), Unsupported_Feature, DG.Aac_Unsupported,
                  "audio object type" & Object_Type'Image);
       end loop;
@@ -268,9 +269,6 @@ package body Audiolib.Testing.Test_AAC is
       Expect (ASC (4, 11), Unsupported_Feature, DG.Aac_Unsupported, "channel configuration 11");
       Expect ([16#12#], Malformed, DG.Aac_Bad_Configuration, "one byte");
       Expect (No_Bytes, Malformed, DG.Aac_Bad_Configuration, "no bytes");
-      --  Compatibly signalled band replication: the AAC-LC part, with a warning.
-      Expect (ASC (7, 2, Tail => "000" & F.Bits (16#2B7#, 11) & "00101" & "1" & "0100"), Ok, DG.Aac_Band_Replication,
-              "compatibly signalled HE-AAC");
       --  The container's values yield to the configuration.
       declare
          Dec : Audiolib.Decoders.Decoder;
@@ -300,15 +298,6 @@ package body Audiolib.Testing.Test_AAC is
          begin
             Setup (Dec, No_Bytes, S, Diags, Id.all, 44_100, 2);
             Check (S = Ok and then Dec.Description.Channels = 2, Id.all & " without a configuration");
-         end;
-      end loop;
-      for Id of String_Array'[new String'("A_AAC/MPEG2/LC/SBR"), new String'("A_AAC/MPEG4/LC/SBR")]
-      loop
-         declare
-            Dec : Audiolib.Decoders.Decoder;
-         begin
-            Setup (Dec, ASC (4, 2), S, Diags, Id.all, 44_100, 2);
-            Check_Status (S, Unsupported_Codec, Id.all);
          end;
       end loop;
    end Configurations;
@@ -503,7 +492,7 @@ package body Audiolib.Testing.Test_AAC is
       for Item of AO.Compact_Cases loop
          declare
             PCM      : constant Byte_Array := Load (Oracle_Directory & "/" & Item.Name.all & ".f32");
-            Packets  : constant F.Packet_Vectors.Vector :=
+            Packets  : F.Packet_Vectors.Vector :=
               F.Packets_Of_MP4 (Load (Conformance_Directory & "/" & Item.Name.all & ".mp4"));
             Got      : Channel_Floats;
             Status   : Status_Code;
@@ -512,6 +501,11 @@ package body Audiolib.Testing.Test_AAC is
             Worst    : Long_Float := 0.0;
          begin
             Check (GNAT.SHA256.Digest (PCM) = Item.PCM_Digest.all, Item.Name.all & " oracle digest");
+            --  The coded rate from the name (half of 32, 44.1 or 48 kHz), and that there is no band replication.
+            Packets.Replace_Element
+              (0, ASC ((if Ada.Strings.Fixed.Index (Item.Name.all, "_44") > 0 then 7
+                        elsif Ada.Strings.Fixed.Index (Item.Name.all, "_48") > 0 then 6 else 8), Item.Channels,
+                       Tail => "100" & F.Bits (16#2B7#, 11) & "00101" & "0"));
             Decode_Packets (Packets, Got, Channels, Status, Diags);
             Check_Status (Status, Ok, Item.Name.all & " decodes");
             Check (Channels = Item.Channels and then Count (Got (1)) = Length * (Natural (Packets.Length) - 1),

@@ -27,6 +27,7 @@ package body Audiolib.Decoders is
    use Interfaces;
    use type PCM_Layouts.Encoding;
    use type Internal.Codecs.Decoder_Access;
+   use type Internal.AAC.Presence;
    use type Internal.AAC.Problem;
 
    package D renames Audiolib.Diagnostics;
@@ -304,6 +305,7 @@ package body Audiolib.Decoders is
          return;
       elsif Identifier in "mp4a" | "A_AAC" | "A_AAC/MPEG2/LC" | "A_AAC/MPEG4/LC" | "A_AAC/MPEG2/MAIN"
                            | "A_AAC/MPEG4/MAIN" | "A_AAC/MPEG4/LTP" | "A_AAC/MPEG2/SSR" | "A_AAC/MPEG4/SSR"
+                           | "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/LC/SBR"
       then
          --  An AudioSpecificConfig (ISO/IEC 14496-3 section 1.6.2.1). The older Matroska identifiers name the
          --  profile and may leave it out.
@@ -334,14 +336,22 @@ package body Audiolib.Decoders is
                Internal.Codecs.AAC.Report_Configuration (Problem, Diags, Status);
                return;
             end if;
-            if (Sample_Rate /= 0 and then Sample_Rate /= Config.Sample_Rate)
-              or else (Channels /= 0 and then Channels /= Config.Channels)
+            if Config.Band_Replication = Internal.AAC.Unknown and then Identifier'Length > 4
+              and then Identifier (Identifier'Last - 3 .. Identifier'Last) = "/SBR"
+            then
+               Config.Band_Replication := Internal.AAC.Present;
+            else
+               Internal.AAC.Adopt_Rate (Config, Sample_Rate);
+            end if;
+            Result.Setup := Byte_Holders.To_Holder (Internal.AAC.Announced (Result.Setup.Element, Config));
+            if Sample_Rate not in 0 | Config.Sample_Rate | Internal.AAC.Output_Rate (Config)
+              or else Channels not in 0 | Config.Channels | Internal.AAC.Output_Channels (Config)
             then
                D.Add (Diags, D.Config_Mismatch, D.Warning,
                       "the AAC configuration disagrees with the container; the AAC configuration is used");
             end if;
-            Result.Sample_Rate := Config.Sample_Rate;
-            Result.Channels := Config.Channels;
+            Result.Sample_Rate := Internal.AAC.Output_Rate (Config);
+            Result.Channels := Internal.AAC.Output_Channels (Config);
          end;
          return;
       elsif Identifier = "A_VORBIS" then
@@ -428,6 +438,63 @@ package body Audiolib.Decoders is
          Status := Invalid_Argument;
       end if;
    end From_Container;
+
+   procedure Examine (Config : in out Configuration; Packet : Byte_Array) is
+      Parsed  : Internal.AAC.Configuration;
+      Problem : Internal.AAC.Problem;
+      From    : Byte_Offset := Packet'First;
+   begin
+      if Config.Codec /= AAC or else Config.Setup.Is_Empty or else Packet'Length = 0 then
+         return;
+      end if;
+      Internal.AAC.Parse_Configuration (Config.Setup.Element, Parsed, Problem);
+      if Problem /= Internal.AAC.No_Problem then
+         return;
+      end if;
+      declare
+         Header : Internal.AAC.ADTS_Header;
+         Stream : Internal.AAC.Configuration;
+         Valid  : Boolean;
+      begin
+         Internal.AAC.Parse_ADTS (Packet, From, Header, Valid);
+         if Config.Byte_Stream and then Valid then
+            Internal.AAC.Configuration_Of (Header, Stream, Problem);
+            if Problem /= Internal.AAC.No_Problem or else not Stream.Layout_Known or else Config.Setup_Given
+              or else Stream.Sample_Rate /= Parsed.Sample_Rate
+            then
+               return;
+            end if;
+            From := From + Byte_Offset (Header.Header_Bytes);
+         elsif Config.Byte_Stream and then not Config.Setup_Given then
+            return;
+         end if;
+      end;
+      if not Parsed.Layout_Known or else From > Packet'Last then
+         return;
+      end if;
+      Internal.AAC.Examine (Parsed, Packet, From);
+      Config.Setup.Replace_Element (Internal.AAC.Announced (Config.Setup.Element, Parsed));
+      Config.Sample_Rate := Internal.AAC.Output_Rate (Parsed);
+      Config.Channels := Internal.AAC.Output_Channels (Parsed);
+   exception
+      when Storage_Error =>
+         null;   --  Configure will tell
+   end Examine;
+
+   function Latency (Config : Configuration) return Natural is
+      Parsed  : Internal.AAC.Configuration;
+      Problem : Internal.AAC.Problem;
+   begin
+      if Config.Codec /= AAC or else Config.Setup.Is_Empty then
+         return 0;
+      end if;
+      Internal.AAC.Parse_Configuration (Config.Setup.Element, Parsed, Problem);
+      if Problem /= Internal.AAC.No_Problem then
+         return 0;
+      end if;
+      Internal.AAC.Adopt_Rate (Parsed, Config.Sample_Rate);
+      return Internal.AAC.Latency (Parsed);
+   end Latency;
 
    procedure Configure
      (Item   : in out Decoder;

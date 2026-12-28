@@ -8,8 +8,6 @@ package body Audiolib.Internal.Containers.ADTS is
 
    use type A.Problem;
 
-   Block_Frames : constant := A.Frame_Length;
-
    --  Make the bytes at Offset available: Index is the place of the first in the cache, Available how many of the
    --  Count wanted there are (fewer only at the end of the source).
    procedure Ensure
@@ -196,13 +194,21 @@ package body Audiolib.Internal.Containers.ADTS is
          Codec.Report_Configuration (Problem, Diags, Status);
          return;
       end if;
+      --  Only the blocks tell whether there is band replication.
+      if Available >= Item.First.Frame_Bytes then
+         A.Examine
+           (Config, Item.Cache (0 .. Index + Byte_Offset (Item.First.Frame_Bytes) - 1),
+            Index + Byte_Offset (Item.First.Header_Bytes));
+      end if;
       Codec.Prepare (Item.Core, Config, Bounds, Info, Diags, Status);
       Info.Container := Audiolib.ADTS;
       if Status /= Ok then
          return;
       end if;
-      Item.Channels := Config.Channels;
-      Item.History := A.History (Config.Profile);
+      Item.Channels := Info.Channels;
+      Item.Block := A.Output_Length (Config);
+      Item.History := A.History (Config);
+      Item.Alignment := A.Alignment (Config);
       Scan (Item, Diags, Status);
       if Status /= Ok then
          D.Add (Diags, D.Source_Read_Failed, D.Error, "the source failed");
@@ -213,8 +219,12 @@ package body Audiolib.Internal.Containers.ADTS is
          return;
       end if;
       Info.Total_Known := True;
-      Info.Total_Frames := Item.Total * Block_Frames;
+      Info.Total_Frames := Item.Total * Frame_Count (Item.Block);
       Info.Seekable := True;
+   exception
+      when Storage_Error =>
+         D.Add (Diags, D.Out_Of_Memory_Condition, D.Error, "the AAC decoder");
+         Status := Out_Of_Memory;
    end Open;
 
    --  Load the next ADTS frame into Item.Data.
@@ -310,14 +320,14 @@ package body Audiolib.Internal.Containers.ADTS is
       if Item.Failed /= Ok then
          Status := Item.Failed;
          return;
-      elsif not Item.Holding or else Item.Taken = Block_Frames then
+      elsif not Item.Holding or else Item.Taken = Item.Block then
          Decode_Next (Item, Diags, Status);
          if Status /= Ok then
             return;
          end if;
       end if;
       declare
-         Count : constant Positive := Natural'Min (Max_Frames, Block_Frames - Item.Taken);
+         Count : constant Positive := Natural'Min (Max_Frames, Item.Block - Item.Taken);
          Plane : Buffers.Float_Samples (0 .. Count - 1);
       begin
          Into.Prepare (Item.Channels, Count, Descriptions.Float_Samples, 0, Status);
@@ -343,8 +353,9 @@ package body Audiolib.Internal.Containers.ADTS is
       Diags  : in out Diagnostics.Diagnostic_List;
       Status : out Status_Code)
    is
-      Target  : constant Block_Number := Frame / Block_Frames;
-      From    : constant Block_Number := Block_Number'Max (0, Target - Block_Number (Item.History));
+      Target  : constant Block_Number := Frame / Frame_Count (Item.Block);
+      Early   : constant Block_Number := Block_Number'Max (0, Target - Block_Number (Item.History));
+      From    : constant Block_Number := Early - Early mod Block_Number (Item.Alignment);
       Found   : Natural := 0;
       Ignored : Diagnostics.Diagnostic_List;
       Header  : A.ADTS_Header;
@@ -353,7 +364,7 @@ package body Audiolib.Internal.Containers.ADTS is
       if Item.Failed /= Ok then
          Status := Item.Failed;
          return;
-      elsif Frame > Item.Total * Block_Frames then
+      elsif Frame > Item.Total * Frame_Count (Item.Block) then
          D.Add (Diags, D.Seek_Out_Of_Range, D.Error, "the target is beyond the last frame");
          Status := Invalid_Argument;
          return;
@@ -378,9 +389,9 @@ package body Audiolib.Internal.Containers.ADTS is
       while Status = Ok and then Item.Next_Block < Target loop
          Decode_Next (Item, Ignored, Status);
       end loop;
-      if Status = Ok and then Frame mod Block_Frames > 0 then
+      if Status = Ok and then Frame mod Frame_Count (Item.Block) > 0 then
          Decode_Next (Item, Diags, Status);
-         Item.Taken := Natural (Frame mod Block_Frames);
+         Item.Taken := Natural (Frame mod Frame_Count (Item.Block));
       else
          Item.Holding := False;
       end if;

@@ -41,8 +41,11 @@ package Audiolib.Decoders is
    --  AAC: mp4a and A_AAC (Private_Data is an AudioSpecificConfig: the DecoderSpecificInfo of the "esds" box, or
    --  the CodecPrivate), and A_AAC/MPEG2/LC, A_AAC/MPEG4/LC and their like for MAIN and LTP (the same, or empty when
    --  Sample_Rate and Channels say everything); every packet is one raw data block, decoded to 1024 frames
-   --  of Float_Samples. The first block after Configure or Reset lacks its history and is faded in. Dropping the
-   --  encoder's delay (an edit list, CodecDelay) is the container's task.
+   --  of Float_Samples, or 2048 with band replication (HE-AAC): the rate is then twice the coded one, and a single
+   --  channel becomes two unless it is known that it has no parametric stereo. What the AudioSpecificConfig leaves
+   --  unsaid comes from the identifier (A_AAC/MPEG4/LC/SBR), a Sample_Rate of twice the coded one, or Examine. The
+   --  first block after Configure or Reset lacks its history and is faded in. Dropping the encoder's delay (an edit
+   --  list, CodecDelay) is the container's task.
    --  Opus in ISO BMFF: Opus (Private_Data is the dOps box payload, version 0); packets as for A_OPUS.
    --  AC-3: ac-3 (Private_Data is the dac3 box payload), ec-3 (the dec3 payload), A_AC3 and A_EAC3; Private_Data may
    --  also be a first frame, or empty when Sample_Rate and Channels are given. Every packet is one or more access
@@ -53,7 +56,7 @@ package Audiolib.Decoders is
    --  DTS: A_DTS, A_DTS/LOSSLESS, dtsc, dtsh and dtsl; Private_Data may be a first frame, or empty when Sample_Rate and
    --  Channels are given. A rate of a whole DTS-HD stream (96 kHz and more) stands for that of its core.
    --  A_DTS/EXPRESS and dtse have no core: Unsupported_Feature.
-   --  Other identifiers of known codecs (A_AAC/MPEG4/LC/SBR, A_TRUEHD and more) are
+   --  Other identifiers of known codecs (A_TRUEHD and more) are
    --  recognised and reported with Unsupported_Codec until the codec is supported.
 
    --  Codec configuration bytes.
@@ -97,6 +100,20 @@ package Audiolib.Decoders is
       Result       : out Configuration;
       Diags        : out Audiolib.Diagnostics.Diagnostic_List;
       Status       : out Status_Code);
+
+   --  Learn from one of the first packets what the configuration leaves unsaid: whether AAC comes with spectral band
+   --  replication, which mostly doubles the sample rate, and with parametric stereo, which makes two channels of one.
+   --  Without this, a decoder plays such a stream at the coded rate, without its upper frequencies.
+   --  @param Config The configuration; its Sample_Rate, Channels and Setup may change.
+   --  @param Packet The packet. A damaged one changes nothing.
+   procedure Examine (Config : in out Configuration; Packet : Byte_Array);
+
+   --  How far the decoded sound lags behind the times of its packets: the first so many sample frames after Configure
+   --  belong before the time of the first packet. Containers leave this to the decoder. Only spectral band replication
+   --  (HE-AAC) has such a lag, 962 frames, or 481 at the coded rate.
+   --  @param Config The configuration, after Examine.
+   --  @return The sample frames.
+   function Latency (Config : Configuration) return Natural;
 
    --  A packet decoder.
    type Decoder is tagged limited private;

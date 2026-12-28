@@ -11,7 +11,8 @@ with Audiolib_Tool_Support;
 --  The AAC offline oracle (docs/TESTING.md). For each case of Audiolib_Fixtures.AAC_Oracle this writes the signal
 --  as a float WAV, encodes it with FFmpeg's AAC encoder into ADTS, and decodes that with FFmpeg's AAC decoder to
 --  32-bit float samples under tests/fixtures/oracle/, printing each file's size and SHA-256 for the case table.
---  From the streams of 960-sample frames of ISO/IEC 14496-26 it keeps blocks of FFmpeg's output.
+--  From the streams of 960-sample frames and of High Efficiency AAC of ISO/IEC 14496-26 it keeps blocks of FFmpeg's
+--  output; the latter need FFmpeg 9.1, as earlier versions do not replicate the bands of 960-sample frames.
 --  With --check it only verifies the committed files against the table. It is run by hand when the cases change,
 --  never by the tests; FFmpeg is not needed otherwise.
 procedure Make_AAC_Oracle is
@@ -176,6 +177,42 @@ procedure Make_AAC_Oracle is
       Ada.Directories.Delete_File (Input);
    end Produce;
 
+   procedure Produce (Item : Oracle.Extended_Case) is
+      Decoded : constant String := Target & "/decoded.f32";
+      Args    : Processes.Argument_Vectors.Vector;
+   begin
+      for Value of Argument_List'
+        [A ("-hide_banner"), A ("-loglevel"), A ("error"), A ("-y"), A ("-ignore_editlist"), A ("1"),
+         A ("-c:a"), A ("aac"), A ("-i"),
+         A (Audiolib_Tool_Support.Root & "/tests/fixtures/external/aac-conformance/" & Item.Name.all & ".mp4")]
+      loop
+         Args.Append (Value);
+      end loop;
+      if Item.Channels = 1 then
+         Args.Append (A ("-af"));
+         Args.Append (A ("pan=mono|c0=c0"));
+      end if;
+      for Value of Argument_List'[A ("-f"), A ("f32le"), A ("-c:a"), A ("pcm_f32le"), A (Decoded)] loop
+         Args.Append (Value);
+      end loop;
+      if FFmpeg ("decode " & Item.Name.all, Args) then
+         declare
+            use Ada.Streams;
+            Samples : constant Audiolib_Fixtures.Byte_Array := Audiolib_Tool_Support.Read_Bytes (Decoded);
+            Block   : constant Stream_Element_Offset := Stream_Element_Offset (4 * Item.Length * Item.Channels);
+            First   : constant Stream_Element_Offset := Samples'First + Stream_Element_Offset (Item.First) * Block;
+         begin
+            Audiolib_Tool_Support.Write_Bytes
+              (Target & "/" & Item.Name.all & ".he.f32",
+               Samples (First .. First + Stream_Element_Offset (Item.Blocks) * Block - 1));
+         end;
+         Ada.Directories.Delete_File (Decoded);
+      else
+         Ada.Text_IO.Put_Line ("make_aac_oracle: FFmpeg could not decode " & Item.Name.all);
+         Failures := Failures + 1;
+      end if;
+   end Produce;
+
    procedure Verify_File (Label : String; Path : String; Size : Natural; Digest : String) is
    begin
       if not Ada.Directories.Exists (Path) then
@@ -212,6 +249,13 @@ begin
       end if;
       Verify_File (Item.Name.all & ".f32", Target & "/" & Item.Name.all & ".f32",
                    960 * 4 * Item.Channels * Item.Blocks, Item.PCM_Digest.all);
+   end loop;
+   for Item of Oracle.Extended_Cases loop
+      if not Check then
+         Produce (Item);
+      end if;
+      Verify_File (Item.Name.all & ".he.f32", Target & "/" & Item.Name.all & ".he.f32",
+                   4 * Item.Length * Item.Channels * Item.Blocks, Item.PCM_Digest.all);
    end loop;
    if Failures > 0 then
       Ada.Text_IO.Put_Line ("make_aac_oracle:" & Failures'Image & " failures");

@@ -24,6 +24,9 @@ stays normative; this file records how its open points were read.
   (M12, M13). ETSI TS 102 114 leaves out two tables of numbers, the prediction coefficients and the vectors of the high
   subbands (its clauses D.10.1 and D.10.2); the owner allowed them to be taken from FFmpeg (`docs/STANDARDS.md`).
 
+- 2026-12-28: the owner asked for the formats left out before, HE-AAC included, and allowed open decoders to be read where a
+  format has no freely available specification; nothing is copied.
+
 ## WAV (M1)
 
 - **8-bit is unsigned, wider is signed** (RIFF/WAVE 1.0, PCM format). For format tag 1 the container size is
@@ -251,11 +254,25 @@ stays normative; this file records how its open points were read.
   first level of this one) was worked out so that the aliasing of neighbouring blocks cancels and the curve has no steps,
   and the reference waveforms of ISO/IEC 14496-26 confirm it to the last bit for short windows. Where short windows
   follow a long one without its short slope, only the first of them meets the block before, as in those waveforms.
-- **Unsupported, not approximated**: HE-AAC signalled explicitly (object types 5 and 29) is refused;
-  signalled compatibly, or found as fill data, its AAC-LC part is decoded with one warning.
 - **ADTS**: opening reads every frame header, so the length is exact. Checksums are not checked. A damaged block
   gives silence of its length, and so do the blocks behind it in its frame, whose places are not known. A block
   that needs an unsupported tool stops the stream.
+
+## HE-AAC (M15, ISO/IEC 14496-3 through 3GPP TS 26.410)
+
+- **Announcing**: object types 5 and 29, the compatible extension of an AudioSpecificConfig, the Matroska identifiers ending
+  in `/SBR`, a container's rate of twice the coded one, or the first block. What is still unknown when a decoder is
+  configured counts as absent, since the output rate cannot change later.
+- **One channel** gives two, equal ones until parametric stereo comes, unless it is known that none does: it may begin at
+  any block.
+- **Delay**: the filters delay the sound by 481 frames of the coded rate (ISO/IEC 14496-3 table 1.34). MP4 files leave them
+  out at the start, as the times of a container mean the sound without that delay; ADTS files have no times and keep them.
+- **Coded rate**: when the output rate equals the coded one, nothing above half of it is made and every other sample is
+  given, which equals synthesis with 32 bands.
+- **Missing or damaged parameters**: the last levels are held. Before the first header the upper bands stay empty.
+- **Levels coded against an earlier block** are not used right after a start or a reset, as that block is not known.
+- **Seeking** decodes at least 32 blocks before the target and starts at a multiple of 16, where the place in the table of
+  noise is that of a linear decode if the bands never changed. With 960-sample frames that would take 256 blocks.
 
 ## AC-3 and Enhanced AC-3 (M7, ETSI TS 102 366)
 

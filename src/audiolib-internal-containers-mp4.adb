@@ -441,7 +441,7 @@ package body Audiolib.Internal.Containers.MP4 is
 
          --  The frames presented: the time-to-sample table's length, and the first edit with media.
          procedure Set_Up_Frames is
-            Rate   : constant Long_Long_Integer := Long_Long_Integer (Config.Sample_Rate);
+            Rate   : constant Long_Long_Integer := Long_Long_Integer (A.Output_Rate (Config));
             Total  : Long_Long_Integer := Long_Long_Integer (Item.Packets.Length) * Long_Long_Integer (Item.Block);
             Times  : Span;
             Edits, List : Span;
@@ -460,6 +460,11 @@ package body Audiolib.Internal.Containers.MP4 is
                      Total := Long_Long_Integer'Min (Total, Sum * Rate / Media_Scale);
                   end if;
                end;
+            end if;
+            --  The first frames decoded belong before the first block.
+            if Total > Long_Long_Integer (Item.Latency) then
+               Total := Total - Long_Long_Integer (Item.Latency);
+               Item.Skipped := Frame_Count (Item.Latency);
             end if;
             Find (Data, Track, "edts", Edits, Bad);
             Find (Data, Edits, "elst", List, Bad);
@@ -515,7 +520,7 @@ package body Audiolib.Internal.Containers.MP4 is
                         D.Add (Diags, D.Generic_Malformed, D.Warning,
                                "the edit list starts beyond the sound; it is not applied");
                      elsif Applied then
-                        Item.Skipped := Frame_Count (Skip);
+                        Item.Skipped := Item.Skipped + Frame_Count (Skip);
                         Total := Total - Skip;
                         if Present > 0 then
                            Total := Long_Long_Integer'Min (Total, Present);
@@ -571,14 +576,14 @@ package body Audiolib.Internal.Containers.MP4 is
          if Status /= Ok then
             return;
          end if;
-         Item.Block := A.Block_Length (Config.Compact);
          Read_Packets;
          if Status /= Ok then
             return;
          end if;
          Item.Bytes := new Byte_Array (0 .. Byte_Offset (Natural'Max (1, Largest)) - 1);
-         --  A layout the configuration leaves to the stream comes from the first packet.
-         if not Config.Layout_Known then
+         --  A layout the configuration leaves to the stream comes from the first packet, and often only the packets
+         --  tell of band replication.
+         if Item.Packets (0).Size > 0 then
             declare
                First : constant Packet_Place := Item.Packets (0);
                Got   : Natural;
@@ -588,23 +593,30 @@ package body Audiolib.Internal.Containers.MP4 is
                if Status /= Ok then
                   return;
                end if;
-               A.Adopt_Layout (Item.Bytes (0 .. Byte_Offset (First.Size) - 1), 0, Config, Problem);
-               if First.Size = 0 then
-                  Problem := A.Truncated;
+               if not Config.Layout_Known then
+                  A.Adopt_Layout (Item.Bytes (0 .. Byte_Offset (First.Size) - 1), 0, Config, Problem);
                end if;
-               if Problem /= A.No_Problem then
-                  Codec.Report_Configuration (Problem, Diags, Status);
-                  return;
+               if Problem = A.No_Problem then
+                  A.Examine (Config, Item.Bytes (0 .. Byte_Offset (First.Size) - 1), 0);
                end if;
             end;
+         elsif not Config.Layout_Known then
+            Problem := A.Truncated;
          end if;
+         if Problem /= A.No_Problem then
+            Codec.Report_Configuration (Problem, Diags, Status);
+            return;
+         end if;
+         Item.Block := A.Output_Length (Config);
          Codec.Prepare (Item.Core, Config, Bounds, Info, Diags, Status);
          Info.Container := Audiolib.MP4_File;
          if Status /= Ok then
             return;
          end if;
-         Item.Channels := Config.Channels;
-         Item.History := A.History (Config.Profile);
+         Item.Channels := Info.Channels;
+         Item.History := A.History (Config);
+         Item.Alignment := A.Alignment (Config);
+         Item.Latency := A.Latency (Config);
          Set_Up_Frames;
       end Parse_Movie;
 
@@ -721,13 +733,14 @@ package body Audiolib.Internal.Containers.MP4 is
          Inside : constant Natural := Natural (Place mod Frame_Count (Item.Block));
          Count  : constant Positive := Positive
            (Frame_Count'Min (Left, Frame_Count (Positive'Min (Max_Frames, Item.Block - Inside))));
+         Early   : constant Natural := Integer'Max (0, Index - Item.History);
          Ignored : Diagnostics.Diagnostic_List;
       begin
          if Item.Held /= Index then
             --  Away from the packet before: start the decoder afresh, with the blocks this one needs before it.
             if Item.Held /= Index - 1 then
                Item.Core.Reset;
-               for K in Integer'Max (0, Index - Item.History) .. Index - 1 loop
+               for K in Early - Early mod Item.Alignment .. Index - 1 loop
                   Decode (Item, K, Ignored, Status);
                   if Status /= Ok then
                      if Item.Failed = Ok then

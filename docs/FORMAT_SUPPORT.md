@@ -31,7 +31,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | flac | verified | Matroska A_FLAC and ISO BMFF fLaC (dfLa): one FLAC frame per packet |
 | packets | vorbis | verified | Matroska A_VORBIS (Xiph-laced headers): one Vorbis audio packet per packet |
 | packets | opus | verified | Matroska A_OPUS (an OpusHead) and ISO BMFF Opus (a dOps payload): one Opus packet per packet, every sample returned |
-| packets | aac | verified | ISO BMFF and QuickTime mp4a and Matroska A_AAC (an AudioSpecificConfig): AAC-LC, Main, SSR and LTP, 7.35 to 96 kHz, 1 to 8 channels, coupling channels, blocks of 1024 or 960 samples; of compatibly signalled HE-AAC only the AAC-LC part |
+| packets | aac | verified | ISO BMFF and QuickTime mp4a and Matroska A_AAC (an AudioSpecificConfig): AAC-LC, Main, SSR, LTP, HE-AAC and HE-AAC v2, 7.35 to 96 kHz, 1 to 8 channels, coupling channels, blocks of 1024 or 960 samples, doubled by band replication |
 | packets | ac3 | verified | ISO BMFF and QuickTime ac-3 (dac3) and Matroska A_AC3: AC-3 with 1 to 5.1 channels |
 | packets | eac3 | verified | ISO BMFF and QuickTime ec-3 (dec3) and Matroska A_EAC3: Enhanced AC-3 with up to 16 channels |
 | packets | alac | verified | ISO BMFF and QuickTime alac and Matroska A_ALAC (a magic cookie): 16, 20, 24 and 32 bits, 1 to 8 channels, lossless |
@@ -39,7 +39,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | adpcm | verified | QuickTime ima4 (IMA ADPCM), and Microsoft and IMA ADPCM with a WAVEFORMATEX: Matroska A_MS/ACM and the like |
 | packets | dts | verified | Matroska A_DTS and ISO BMFF dtsc, dtsh and dtsl: the DTS core with 1 to 5.1 channels, also of DTS-HD streams |
 | wav | pcm | verified | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit; A-law and mu-law |
-| wav | aac | verified | format tags 0x00FF, 0x1600 and their like: AAC-LC, Main, SSR and LTP in ADTS frames in the data chunk, exact seeking |
+| wav | aac | verified | format tags 0x00FF, 0x1600 and their like: AAC-LC, Main, SSR, LTP and HE-AAC in ADTS frames in the data chunk, exact seeking |
 | wav | ac3 | verified | format tag 0x2000: AC-3 frames in the data chunk, exact seeking |
 | wav | mpeg-audio | verified | format tags 0x0050 and 0x0055: MPEG audio frames in the data chunk, exact seeking |
 | wav | adpcm | verified | format tags 0x0002 (Microsoft, 1 and 2 channels) and 0x0011 (IMA): 4-bit codes, the length of the fact chunk, exact seeking |
@@ -48,7 +48,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | ogg | flac | verified | the Ogg FLAC mapping 1.0: one FLAC frame per packet, CRC and MD5 checked, exact seeking |
 | ogg | vorbis | verified | Vorbis I in Ogg (RFC 3533): every floor, residue, mapping and codebook type, 1 to 8 channels, page CRC checked, granule trimming, multiplexed and chained streams, exact seeking |
 | ogg | opus | verified | Opus (RFC 6716, RFC 8251) in Ogg (RFC 7845): SILK, CELT and hybrid, mapping families 0, 1 and 255, 1 to 8 channels by default (at most 255), pre-skip, output gain and end trimming, exact seeking with 80 ms pre-roll |
-| adts | aac | verified | AAC-LC, Main, SSR and LTP in ADTS frames: 7.35 to 96 kHz, 1 to 8 channels, one to four blocks per frame, exact seeking; checksums are not checked; of HE-AAC streams only the AAC-LC part |
+| adts | aac | verified | AAC-LC, Main, SSR, LTP, HE-AAC and HE-AAC v2 in ADTS frames: 7.35 to 96 kHz, 1 to 8 channels, one to four blocks per frame, exact seeking; checksums are not checked |
 | ac3 | ac3 | verified | AC-3 (bsid 0 to 8) frames: 32, 44.1 and 48 kHz, 1 to 5.1 channels, every coding tool, the dynamic range words applied, frame checksums checked, exact seeking |
 | ac3 | eac3 | verified | Enhanced AC-3 (bsid 11 to 16) frames: 32, 44.1 and 48 kHz, up to 16 channels from independent substream 0 and two dependent substreams, the adaptive hybrid transform, spectral extension and enhanced coupling; exact seeking |
 | mpeg-audio | mpeg-audio | verified | MPEG-1 and MPEG-2 Layers I, II (MP2) and III (MP3) and MPEG-2.5 Layer III: 8 to 48 kHz, 1 and 2 channels, constant, variable and free bit rates, ID3 and APE tags skipped, encoder delay removed, exact seeking; checksums are not checked |
@@ -56,7 +56,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | caf | alac | verified | ALAC with its packet table: 16, 20, 24 and 32 bits, 1 to 8 channels, exact length and seeking |
 | caf | adpcm | verified | ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768 |
 | dts | dts | verified | the DTS core: 8 to 48 kHz, 1 to 5.1 channels, 16-bit and 14-bit words of either byte order; of DTS-ES, DTS 96/24 and DTS-HD the core only; .dtshd files; exact length, seeking with a lead-in of 4096 samples |
-| mp4 | aac | verified | the first sound track's mp4a sample entry (ISO BMFF and QuickTime versions 0 to 2): AAC-LC, Main, SSR and LTP, 7.35 to 96 kHz, 1 to 8 channels, the first edit with media of the edit list applied, exact seeking; not movie fragments; of HE-AAC streams only the AAC-LC part |
+| mp4 | aac | verified | the first sound track's mp4a sample entry (ISO BMFF and QuickTime versions 0 to 2): AAC-LC, Main, SSR, LTP, HE-AAC and HE-AAC v2, 7.35 to 96 kHz, 1 to 8 channels, the first edit with media of the edit list applied, exact seeking; not movie fragments |
 
 ### Features
 
@@ -141,6 +141,11 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 - **AAC with 960-sample frames** (M6): packets only, since ADTS has no way to say so. ISO's streams of them carry band
   replication and have no reference of the AAC-LC part; all 34 equal FFmpeg's decoder within 2^-23, and blocks of four
   of them are in the tests.
+- **HE-AAC and HE-AAC v2** (M15): all 105 of ISO's band replication and parametric stereo streams decode, 16 to 96 kHz, up
+  to 5.1, with 1024 and 960-sample frames. ISO publishes no waveforms of them; FFmpeg 9.1 gives the same samples within
+  about 10^-5 of full scale but for the six `gh` streams, which stop sending parameters half way: there the difference
+  reaches 2 * 10^-4. Blocks of 17 streams are in the tests. After a seek the noise that band replication adds may differ
+  from that of a linear decode, where a stream changes its bands or has 960-sample frames.
 - **AAC SSR** (M6): the four-band filterbank and gain control. All 18 of ISO's streams at 48 kHz and three at each of the
   other eleven rates equal the reference waveforms within 2^-23, up to 7.1; 33 of those waveforms are in the tests.
   The streams change the gain in short windows only: changes in long windows are read and applied by the same rule, but
@@ -188,7 +193,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 
 ## Not supported
 
-Encoding, resampling, device output, embedded pictures, HE-AAC, AC-3 at halved sampling
+Encoding, resampling, device output, embedded pictures, AC-3 at halved sampling
 rates, the extensions of DTS and DTS-HD without a core (DTS Express, some lossless streams), and other codecs; Opus forward error correction (LBRR data is
 skipped, as the reference does when FEC is off); FLAC streams whose properties change mid-stream; chained Ogg
 links whose codec, channels or rate change; Speex and Theora streams in Ogg (reported and ignored). See

@@ -1,6 +1,6 @@
 --  The AAC packet decoder: configured from an AudioSpecificConfig, it decodes raw data blocks (the packets of
---  ISO BMFF, QuickTime and Matroska) to 1024 float samples each. The encoder's delay is the container's: the
---  decoder returns every decoded sample.
+--  ISO BMFF, QuickTime and Matroska) to 1024 float samples each, or 2048 with band replication. The encoder's delay is
+--  the container's: the decoder returns every decoded sample.
 
 with Audiolib.Internal.AAC;
 
@@ -25,8 +25,14 @@ package Audiolib.Internal.Codecs.AAC is
 
    overriding procedure Reset (Item : in out AAC_Decoder);
 
-   --  Decode one whole ADTS frame, header and all: 1024 samples of each of its blocks. The header must agree with the
-   --  configuration.
+   --  The sample frames each block gives.
+   function Block_Length (Item : AAC_Decoder) return Positive;
+
+   --  The same for the blocks of an ADTS frame, the first of which may tell that there is band replication.
+   function ADTS_Block_Length (Item : AAC_Decoder; Header : Internal.AAC.ADTS_Header) return Positive;
+
+   --  Decode one whole ADTS frame, header and all. The header must agree with the configuration, whose rate may be
+   --  that of band replication.
    procedure Decode_ADTS
      (Item   : in out AAC_Decoder;
       Frame  : Byte_Array;
@@ -57,7 +63,7 @@ package Audiolib.Internal.Codecs.AAC is
       Status   : out Status_Code;
       Offset   : Long_Long_Integer := -1);
 
-   --  Tell that the upper part of the spectrum of an HE-AAC stream is missing.
+   --  Tell that band replication began in a stream that is played without it.
    procedure Report_Band_Replication (Diags : in out Diagnostics.Diagnostic_List);
 
    --  An AudioSpecificConfig of a profile, a sample rate and a channel configuration (1 .. 7), for containers that give
@@ -70,9 +76,8 @@ private
 
    type AAC_Decoder is new Packet_Decoder with record
       Core        : Internal.AAC.Decoder;
-      Channels    : Natural := 0;
-      Sample_Rate : Natural := 0;
-      Max_Packet  : Natural := 0;
+      Config      : Internal.AAC.Configuration;
+      Bounds      : Limits.Limits;
       Told        : Boolean := False;   --  Aac_Band_Replication was reported
    end record;
 

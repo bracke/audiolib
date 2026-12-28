@@ -16,6 +16,8 @@ package body Audiolib.Internal.AAC is
    procedure Free is new Ada.Unchecked_Deallocation (Channel_States, States_Access);
    procedure Free is new Ada.Unchecked_Deallocation (Stream_Pair, Pair_Access);
    procedure Free is new Ada.Unchecked_Deallocation (Coupling_States, Couplings_Access);
+   procedure Free is new Ada.Unchecked_Deallocation (Extensions, Extensions_Access);
+   procedure Free is new Ada.Unchecked_Deallocation (Wide_Outputs, Wide_Access);
 
    --  The largest quantised magnitude a stream may code.
    Max_Quantised : constant := 8_191;
@@ -101,7 +103,6 @@ package body Audiolib.Internal.AAC is
          when Missing_Element    => "a channel element of the configuration is missing",
          when No_Channels        => "the configuration has no channels",
          when Other_Profile      => "only the LC, Main, SSR and LTP profiles are supported",
-         when High_Efficiency    => "HE-AAC (spectral band replication) is not supported",
          when Unsupported_Layout => "this channel configuration is not supported",
          when Prediction         => "the Low Complexity profile has no prediction",
          when Layout_Change      => "the channel layout changes within the stream");
@@ -298,10 +299,25 @@ package body Audiolib.Internal.AAC is
                  else No_Problem);
    end Read_Program;
 
-   procedure Parse_Configuration (Data : Byte_Array; Config : out Configuration; Result : out Problem) is
-      Reader : Bits.Reader;
-      Kind   : Natural;
-      Number : Natural;
+   --  The bits read so far.
+   function Bits_Read (Reader : Bits.Reader; Data : Byte_Array) return Natural is
+      Ahead : Bits.Reader := Reader;
+      Count : Natural := 0;
+   begin
+      while not Bits.Aligned (Ahead) loop
+         Skip (Ahead, Data, 1);
+         Count := Count + 1;
+      end loop;
+      return 8 * Natural (Bits.Byte_Position (Ahead) - Data'First) - Count;
+   end Bits_Read;
+
+   --  Parse, and tell how many bits stand before any announcement of an extension.
+   procedure Parse (Data : Byte_Array; Config : out Configuration; Length : out Natural; Result : out Problem) is
+      Reader    : Bits.Reader;
+      Kind      : Natural;
+      Number    : Natural;
+      Full_Rate : Natural := 0;
+      Reserved  : Boolean := False;     --  whether Full_Rate was given and is no rate
 
       procedure Read_Object_Type (Value : out Natural) is
       begin
@@ -320,6 +336,7 @@ package body Audiolib.Internal.AAC is
       end Read_Rate;
    begin
       Config := (others => <>);
+      Length := 0;
       if Data'Length < 2 then
          Result := Truncated;
          return;
@@ -329,9 +346,14 @@ package body Audiolib.Internal.AAC is
       Read_Rate (Config.Sample_Rate);
       Number := Get (Reader, Data, 4);
       if Kind in 5 | 29 then
-         Result := High_Efficiency;
-         return;
-      elsif Kind not in 1 .. 4 then
+         --  Band replication comes first, with the output rate, and then what it builds on.
+         Config.Band_Replication := Present;
+         Config.Parametric_Stereo := (if Kind = 29 then Present else Unknown);
+         Read_Rate (Full_Rate);
+         Reserved := Full_Rate = 0;
+         Read_Object_Type (Kind);
+      end if;
+      if Kind not in 1 .. 4 then
          Result := (if Kind = 0 then Reserved_Value else Other_Profile);
          return;
       end if;
@@ -366,12 +388,90 @@ package body Audiolib.Internal.AAC is
          Result := Truncated;
          return;
       end if;
-      --  An optional extension announces band replication compatibly: the AAC-LC part stands on its own.
-      if Get (Reader, Data, 11) = 16#2B7# then
+      Length := Bits_Read (Reader, Data);
+      --  An optional extension announces band replication, or its absence, compatibly.
+      if Config.Band_Replication = Unknown and then Get (Reader, Data, 11) = 16#2B7# then
          Read_Object_Type (Kind);
-         Config.Band_Replication := Kind in 5 | 22 and then Flag (Reader, Data) and then not Bits.Overrun (Reader);
+         if Kind = 5 and then not Bits.Overrun (Reader) then
+            Config.Band_Replication := (if Flag (Reader, Data) then Present else Absent);
+            if Config.Band_Replication = Present then
+               Read_Rate (Full_Rate);
+               Reserved := Full_Rate = 0;
+               if Get (Reader, Data, 11) = 16#548# and then not Bits.Overrun (Reader) then
+                  Config.Parametric_Stereo := (if Flag (Reader, Data) then Present else Absent);
+               end if;
+            end if;
+         end if;
       end if;
+      if Config.Band_Replication = Present then
+         Config.Halved := Full_Rate = Config.Sample_Rate;
+         if Reserved or else Full_Rate not in Config.Sample_Rate | 2 * Config.Sample_Rate then
+            Result := Reserved_Value;
+         end if;
+      end if;
+   end Parse;
+
+   procedure Parse_Configuration (Data : Byte_Array; Config : out Configuration; Result : out Problem) is
+      Length : Natural;
+   begin
+      Parse (Data, Config, Length, Result);
    end Parse_Configuration;
+
+   procedure Adopt_Rate (Config : in out Configuration; Stated : Natural) is
+   begin
+      if Config.Band_Replication = Unknown and then Config.Sample_Rate > 0 and then Stated = 2 * Config.Sample_Rate
+      then
+         Config.Band_Replication := Present;
+      end if;
+   end Adopt_Rate;
+
+   function Announced (Data : Byte_Array; Config : Configuration) return Byte_Array is
+      Old    : Configuration;
+      Length : Natural;
+      Result : Problem;
+      Extra  : constant := 8;    --  bytes: 11 + 5 + 1 + 28 + 11 + 1 bits
+   begin
+      Parse (Data, Old, Length, Result);
+      if Result /= No_Problem or else Old.Band_Replication /= Unknown or else Config.Band_Replication = Unknown then
+         return Data;
+      end if;
+      declare
+         Bytes : constant Byte_Offset := Byte_Offset ((Length + 7) / 8);
+         Whole : Byte_Array (0 .. Bytes + Extra - 1) := [others => 0];
+         Place : Natural := Length;
+
+         procedure Put (Value, Count : Natural) is
+            Spot : Byte_Offset;
+         begin
+            for K in reverse 0 .. Count - 1 loop
+               Spot := Byte_Offset (Place / 8);
+               if Value / 2 ** K mod 2 = 1 then
+                  Whole (Spot) := Whole (Spot) or Byte (2 ** (7 - Place mod 8));
+               end if;
+               Place := Place + 1;
+            end loop;
+         end Put;
+      begin
+         Whole (0 .. Bytes - 1) := Data (Data'First .. Data'First + Bytes - 1);
+         if Length mod 8 > 0 then
+            Whole (Bytes - 1) := Whole (Bytes - 1) and not Byte (2 ** (8 - Length mod 8) - 1);
+         end if;
+         Put (16#2B7#, 11);
+         Put (5, 5);
+         if Config.Band_Replication = Absent then
+            Put (0, 1);
+         else
+            Put (1, 1);
+            Put (15, 4);
+            Put (Output_Rate (Config), 24);
+            if Config.Parametric_Stereo /= Unknown then
+               Put (16#548#, 11);
+               Put ((if Config.Parametric_Stereo = Present then 1 else 0), 1);
+            end if;
+         end if;
+         return Whole (0 .. Byte_Offset ((Place + 7) / 8) - 1);
+      end;
+   end Announced;
 
    procedure Make_Configuration
      (Sample_Rate : Natural; Channel_Configuration : Natural; Config : out Configuration; Result : out Problem) is
@@ -440,15 +540,35 @@ package body Audiolib.Internal.AAC is
    function Memory (Config : Configuration) return Byte_Count is
      (Byte_Count (Config.Channels) * Byte_Count (Channel_State'Object_Size / 8)
       + Byte_Count (Config.Couplings) * Byte_Count (Coupling_State'Object_Size / 8)
-      + Byte_Count (Stream_Pair'Object_Size / 8) + 40 * 1_024);
+      + Byte_Count (Stream_Pair'Object_Size / 8) + 40 * 1_024
+      + (if Config.Band_Replication = Present
+         then Byte_Count (Config.Count + Config.Couplings) * Byte_Count (Replication.Element'Object_Size / 8)
+           + Byte_Count (Output_Channels (Config) + Config.Couplings)
+             * Byte_Count (Replication.Full_Samples'Object_Size / 8)
+         else 0));
 
    procedure Initialize_For (Item : in out Decoder; Config : Configuration) is
    begin
       Free (Item.States);
       Free (Item.Work);
       Free (Item.Couplings);
+      Free (Item.Wide);
+      Free (Item.Extensions);
       Item.Config := Config;
       Item.Extended := False;
+      if Config.Band_Replication = Present then
+         Item.Wide := new Wide_Outputs (1 .. Output_Channels (Config) + Config.Couplings);
+         for Output of Item.Wide.all loop
+            Output := [others => 0.0];
+         end loop;
+         Item.Extensions := new Extensions (1 .. Config.Count + Config.Couplings);
+         for K in Item.Extensions'Range loop
+            Replication.Start
+              (Item.Extensions (K), 2 * Config.Sample_Rate,
+               Pair => K <= Config.Count and then Config.Elements (K).Kind = Pair, Compact => Config.Compact,
+               Halved => Config.Halved);
+         end loop;
+      end if;
       Item.States := new Channel_States (1 .. Config.Channels);
       Item.Work := new Stream_Pair;
       Item.Couplings := new Coupling_States (1 .. Config.Couplings);
@@ -473,6 +593,11 @@ package body Audiolib.Internal.AAC is
             Coupling := (others => <>);
          end loop;
       end if;
+      if Item.Extensions /= null then
+         for Extension of Item.Extensions.all loop
+            Replication.Reset (Extension);
+         end loop;
+      end if;
    end Reset;
 
    overriding procedure Finalize (Item : in out Decoder) is
@@ -480,6 +605,8 @@ package body Audiolib.Internal.AAC is
       Free (Item.States);
       Free (Item.Work);
       Free (Item.Couplings);
+      Free (Item.Wide);
+      Free (Item.Extensions);
    end Finalize;
 
    ---------------------------
@@ -1555,6 +1682,9 @@ package body Audiolib.Internal.AAC is
       Reader : Bits.Reader;
       Seen   : array (1 .. Max_Elements) of Boolean := [others => False];
 
+      --  The extension state of the element before a fill element, or 0.
+      Latest : Natural := 0;
+
       --  The configured element an element of the stream is, or 0: by tag, or the next of its kind.
       function Find (Kind : Element_Kind; Tag : Natural) return Natural is
       begin
@@ -1579,6 +1709,7 @@ package body Audiolib.Internal.AAC is
             return;
          end if;
          Seen (Index) := True;
+         Latest := (if Kind = Low_Frequency then 0 else Index);
          if Kind = Pair then
             Shared := Flag (Reader, Data);
             if Shared then
@@ -1735,6 +1866,7 @@ package body Audiolib.Internal.AAC is
             Coupling : Coupling_State renames Item.Couplings (Index);
          begin
             Coupling.Present := True;
+            Latest := Item.Config.Count + Index;
             Coupling.Count := 0;
             Coupling.Independent := Flag (Reader, Data);
             for K in 0 .. Get (Reader, Data, 3) loop
@@ -1810,7 +1942,8 @@ package body Audiolib.Internal.AAC is
          Skip_Bytes (Count);
       end Skip_Data_Element;
 
-      procedure Skip_Fill_Element is
+      --  Only the payloads of band replication are used.
+      procedure Read_Fill_Element is
          Count   : Natural := Get (Reader, Data, 4);
          Kind    : Natural;
       begin
@@ -1820,12 +1953,17 @@ package body Audiolib.Internal.AAC is
          if Count > 0 then
             Kind := Get (Reader, Data, 4);
             if Kind in 13 | 14 then
-               Item.Extended := True;
+               if Item.Extensions = null then
+                  Item.Extended := True;
+               elsif Latest > 0 and then not Bits.Overrun (Reader) then
+                  Replication.Read
+                    (Item.Extensions (Latest), (Reader => Reader, Left => 8 * Count - 4), Data, Checked => Kind = 14);
+               end if;
             end if;
             Skip (Reader, Data, 4);
             Skip_Bytes (Count - 1);
          end if;
-      end Skip_Fill_Element;
+      end Read_Fill_Element;
 
       procedure Synthesise_Channel (State : in out Channel_State) is
       begin
@@ -1835,6 +1973,42 @@ package body Audiolib.Internal.AAC is
             Synthesise (Item.Long_Plan, Item.Short_Plan, State);
          end if;
       end Synthesise_Channel;
+
+      --  Make the output from that of the channels. Independent coupling channels are mixed into it.
+      procedure Replicate is
+         Channels : constant Natural := Item.Wide'Length - Item.Config.Couplings;
+      begin
+         for K in 1 .. Item.Config.Count loop
+            declare
+               Extension : Replication.Element renames Item.Extensions (K);
+               First     : constant Positive := Item.Config.Elements (K).First;
+            begin
+               if Item.Config.Elements (K).Kind = Pair then
+                  Replication.Process_Pair
+                    (Extension, Item.States (First).Output, Item.States (First + 1).Output,
+                     Item.Wide (First), Item.Wide (First + 1));
+               elsif Widened (Item.Config) then
+                  Replication.Process_Stereo
+                    (Extension, Item.States (First).Output, Item.Wide (1), Item.Wide (2));
+               else
+                  Replication.Process (Extension, Item.States (First).Output, Item.Wide (First));
+               end if;
+            end;
+         end loop;
+         for K in Item.Couplings'Range loop
+            if Item.Couplings (K).Present and then Item.Couplings (K).Independent then
+               Replication.Process
+                 (Item.Extensions (Item.Config.Count + K), Item.Couplings (K).Channel.Output,
+                  Item.Wide (Channels + K));
+               for Target of Item.Couplings (K).Targets (1 .. Item.Couplings (K).Count) loop
+                  for N in Item.Wide (1)'Range loop
+                     Item.Wide (Target.Channel) (N) := Item.Wide (Target.Channel) (N)
+                       + Item.Couplings (K).Gains (Target.List, 0, 0) * Item.Wide (Channels + K) (N);
+                  end loop;
+               end loop;
+            end if;
+         end loop;
+      end Replicate;
 
       procedure Check_Program is
          Program : Configuration := Item.Config;
@@ -1864,7 +2038,7 @@ package body Audiolib.Internal.AAC is
             when 3      => Read_Channel_Element (Low_Frequency);
             when 4      => Skip_Data_Element;
             when 5      => Check_Program;
-            when 6      => Skip_Fill_Element;
+            when 6      => Read_Fill_Element;
             when others => exit;
          end case;
          if Result = No_Problem and then Bits.Overrun (Reader) then
@@ -1909,7 +2083,7 @@ package body Audiolib.Internal.AAC is
          if Coupling.Present and then (Coupling.Independent or else Profile = Long_Term) then
             Synthesise_Channel (Coupling.Channel);
          end if;
-         if Coupling.Present and then Coupling.Independent then
+         if Coupling.Present and then Coupling.Independent and then Item.Wide = null then
             for Target of Coupling.Targets (1 .. Coupling.Count) loop
                for K in Line loop
                   Item.States (Target.Channel).Mixed (K) := Item.States (Target.Channel).Mixed (K)
@@ -1918,6 +2092,41 @@ package body Audiolib.Internal.AAC is
             end loop;
          end if;
       end loop;
+      if Item.Wide /= null then
+         Replicate;
+      end if;
    end Decode_Block;
+
+   procedure Examine (Config : in out Configuration; Data : Byte_Array; From : Byte_Offset) is
+      Trial  : Decoder;
+      Next   : Byte_Offset;
+      Result : Problem;
+      Wanted : Configuration := Config;
+   begin
+      if Config.Band_Replication = Absent
+        or else (Config.Band_Replication = Present
+                 and then (Config.Parametric_Stereo /= Unknown or else Output_Channels (Config) = Config.Channels))
+      then
+         return;
+      end if;
+      Trial.Initialize_For (Config);
+      Trial.Decode_Block (Data, From, Next, Result);
+      if Result /= No_Problem then
+         return;
+      elsif Config.Band_Replication = Unknown then
+         if not Trial.Extended then
+            return;
+         end if;
+         Wanted.Band_Replication := Present;
+         if Wanted.Channels = 1 then
+            Trial.Initialize_For (Wanted);
+            Trial.Decode_Block (Data, From, Next, Result);
+         end if;
+      end if;
+      if Widened (Wanted) and then Replication.Laid_Out (Trial.Extensions (1)) then
+         Wanted.Parametric_Stereo := (if Replication.Has_Stereo (Trial.Extensions (1)) then Present else Absent);
+      end if;
+      Config := Wanted;
+   end Examine;
 
 end Audiolib.Internal.AAC;

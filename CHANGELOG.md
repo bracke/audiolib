@@ -72,3 +72,10 @@
   versions 0 to 2, 32 and 64-bit chunk offsets, the first edit of the edit list, exact length and seeking.
   `Audiolib.MP4_File` is a new enumeration value; `Supported_Container` now ends with `MP4_File`.
 - AC-3 with two programmes and a low frequency channel delivers that channel too, instead of leaving it out.
+- M15: HE-AAC and HE-AAC v2: spectral band replication and parametric stereo in ADTS, WAVE and MP4 files and in packets,
+  announced in any of the ways of the standard or found in the first block; output at twice the coded rate or at the coded
+  one; 1024 and 960-sample frames. `Decoders.Examine` learns from a packet what a configuration leaves unsaid.
+  `A_AAC/MPEG2/LC/SBR` and `A_AAC/MPEG4/LC/SBR` are supported identifiers. A block can now have 2048 sample frames, and a
+  stream of one coded channel can give two. The warning `aac_band_replication` now means that band replication begins in a
+  stream whose decoder was not told of it. `Decoders.Latency` tells how far decoded sound lags behind its packets, which MP4 files
+  now take into account.

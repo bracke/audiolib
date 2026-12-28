@@ -1,5 +1,6 @@
 with AUnit.Test_Cases;
 with Audiolib.Testing.Test_AAC;
+with Audiolib.Testing.Test_HE_AAC;
 with Audiolib.Testing.Test_AC3;
 with Audiolib.Testing.Test_MPEG;
 with Audiolib.Testing.Test_ADPCM;
@@ -32,6 +33,7 @@ package body Audiolib.Testing.Suite is
       Add (Result, new Audiolib.Testing.Test_Vorbis.Test);
       Add (Result, new Audiolib.Testing.Test_Opus.Test);
       Add (Result, new Audiolib.Testing.Test_AAC.Test);
+      Add (Result, new Audiolib.Testing.Test_HE_AAC.Test);
       Add (Result, new Audiolib.Testing.Test_AC3.Test);
       Add (Result, new Audiolib.Testing.Test_MPEG.Test);
       Add (Result, new Audiolib.Testing.Test_ALAC.Test);

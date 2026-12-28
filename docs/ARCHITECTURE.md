@@ -66,6 +66,12 @@ shaping in place, and the filterbank runs once per channel at the end of the blo
 blocks of output belong to a channel and exist only for the profiles that use them. `Codecs.AAC` is the packet
 decoder over it and `Containers.ADTS` the file reader, which indexes the frame headers when it opens.
 
+**HE-AAC.** The fill elements of a block carry two more payloads. `Internal.AAC_Band_Replication` reads the levels of the
+upper bands, copies the lower ones up and shapes them; `Internal.AAC_Parametric_Stereo` makes two channels of one; both
+work on slots of 64 complex bands that `Internal.AAC_Filterbanks` splits and joins. `Internal.AAC_Extension_Bits` reads
+their payloads and `Internal.AAC_Extension_Tables` holds their constants. `Internal.AAC` keeps one state for each element
+and runs them after the filterbank of the coded part.
+
 **AC-3.** `Internal.AC3` parses frame headers and decodes access units: each substream reads its blocks into
 spectra (exponents, bit allocation, mantissas, coupling, spectral extension), and the transforms run per channel
 once all substreams are known to be right, so a damaged unit changes no output. `Codecs.AC3` is the packet decoder

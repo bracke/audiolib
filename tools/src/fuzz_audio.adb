@@ -248,6 +248,32 @@ procedure Fuzz_Audio is
             Dec.Configure (Config, S, Fuzz_Limits);
          end if;
       end loop;
+      --  HE-AAC: a silent channel and the input as its band replication data, with a header first.
+      declare
+         Count : constant Ada.Streams.Stream_Element_Offset :=
+           Ada.Streams.Stream_Element_Offset'Min (Input'Length, 260);
+         Coded : constant Byte := Byte (Integer'Max (0, Integer (Count) + 1 - 14));
+      begin
+         for Setup in 1 .. 3 loop
+            Audiolib.Decoders.From_Container
+              ("mp4a", (case Setup is when 1      => [16#2B#, 16#09#, 16#88#, 0],    --  band replication
+                                      when 2      => [16#EB#, 16#09#, 16#88#, 0],    --  and parametric stereo
+                                      when others => [16#2B#, 16#09#, 16#8A#, 0]),   --  960-sample frames
+               0, 0, 0, Config, Diags, S);
+            if S = Audiolib.Ok and then Count > 14 then
+               Dec.Configure (Config, S, Fuzz_Limits);
+               if S = Audiolib.Ok then
+                  for Checked in Byte range 0 .. 1 loop
+                     Dec.Decode ([0, 0, 0, 16#06#, 16#F0# or Coded / 16, Coded mod 16 * 16 + 13 + Checked]
+                                 & [Input (Input'First) or 16#80#]
+                                 & Input (Input'First + 1 .. Input'First + Count - 1) & [16#E0#], Buffer, S);
+                     Dec.Decode ([0, 0, 0, 16#06#, 16#F0# or Coded / 16, Coded mod 16 * 16 + 13 + Checked]
+                                 & Input (Input'First .. Input'First + Count - 1) & [16#E0#], Buffer, S);
+                  end loop;
+               end if;
+            end if;
+         end loop;
+      end;
       --  AC-3 frames: the input behind a configuration of six channels, and as the configuration.
       for Id of AC3_Identifiers loop
          Audiolib.Decoders.From_Container (Id.all, [1 .. 0 => 0], 48_000, 6, 0, Config, Diags, S);

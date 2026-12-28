@@ -57,7 +57,9 @@ private
       Start        : Byte_Count := 0;
       Core         : Internal.AAC.Decoder;
       Channels     : Natural := 0;
+      Block        : Positive := 1;              --  sample frames a raw data block gives
       History      : Positive := 1;             --  blocks decoded before the target of a seek
+      Alignment    : Positive := 1;             --  which starts at a multiple of this
       Index        : Index_Table;
       Entries      : Natural := 0;
       Step         : Positive := 1;
@@ -77,7 +79,7 @@ private
       Blocks_Left  : Natural := 0;
       Lost         : Boolean := False;           --  a damaged block hides where the rest of the frame starts
       Next_Block   : Block_Number := 0;          --  the block Decode_Next decodes
-      --  The decoded block: frames Taken .. 1023 are still to be delivered when Holding.
+      --  The decoded block: frames from Taken on are still to be delivered when Holding.
       Holding      : Boolean := False;
       Silent       : Boolean := False;
       Taken        : Natural := 0;

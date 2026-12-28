@@ -2,18 +2,22 @@ with Ada.Finalization;
 with Interfaces;
 with Audiolib.Descriptions;
 with Audiolib.Internal.AAC_Tables;
+private with Audiolib.Internal.AAC_Band_Replication;
 with Audiolib.Internal.MDCT;
 
 --  MPEG-4 AAC, the Low Complexity, Main and Long Term Prediction profiles, with 1024-line frames
 --  or, when the configuration says so, 960-line ones (ISO/IEC 14496-3 subpart 4): the configuration, the ADTS
---  frame header and the decoding of raw data blocks.
+--  frame header and the decoding of raw data blocks. On top of them, High Efficiency AAC: spectral band replication
+--  and parametric stereo.
 --  docs/STANDARDS.md says what it was written from.
 package Audiolib.Internal.AAC is
 
    use type Byte_Offset;
 
-   --  The most sample frames of one raw data block, and those of nearly every stream.
-   Frame_Length : constant := 1_024;
+   --  The most sample frames coded in one raw data block, and those of nearly every stream. Band replication doubles
+   --  them.
+   Frame_Length      : constant := 1_024;
+   Max_Output_Length : constant := 2 * Frame_Length;
 
    --  The channel elements a configuration can hold: 15 front, 15 side, 15 back and 3 low-frequency ones.
    Max_Elements : constant := 48;
@@ -39,7 +43,7 @@ package Audiolib.Internal.AAC is
    type Problem is
      (No_Problem, Truncated, Reserved_Value, Bad_Bands, Bad_Section, Bad_Scale_Factor, Bad_Spectrum, Bad_Pulse,
       Bad_Shaping, Unexpected_Element, Missing_Element, No_Channels,
-      Other_Profile, High_Efficiency, Unsupported_Layout, Prediction,
+      Other_Profile, Unsupported_Layout, Prediction,
       Layout_Change);
 
    subtype Unsupported_Problem is Problem range Other_Profile .. Layout_Change;
@@ -55,12 +59,19 @@ package Audiolib.Internal.AAC is
    Max_Couplings : constant := 15;
    type Tag_List is array (1 .. Max_Couplings) of Natural range 0 .. 15;
 
+   --  Whether a stream has something its configuration may leave unsaid.
+   type Presence is (Unknown, Absent, Present);
+
    --  A stream configuration.
    --  @field Layout_Known Whether Elements and Channels are set; an ADTS stream may leave them to its first block.
    --  @field By_Tag Whether elements are matched by tag.
    --  @field Couplings The coupling channels, which are mixed into the others; Coupling_Tags are their tags.
    --  @field Compact Whether blocks have 960 sample frames and not 1024.
-   --  @field Band_Replication Whether the configuration announces spectral band replication on top of AAC-LC.
+   --  @field Sample_Rate The rate of the coded signal; Output_Rate is that of the samples.
+   --  @field Channels The channels coded; Output_Channels are those of the samples.
+   --  @field Band_Replication Whether the upper half of the spectrum is made by spectral band replication.
+   --  @field Halved Whether its output has the rate of the coded signal and not twice that.
+   --  @field Parametric_Stereo Whether the single channel comes with a description of two.
    type Configuration is record
       Profile          : Profile_Kind := Low_Complexity;
       Sample_Rate      : Natural := 0;
@@ -74,14 +85,52 @@ package Audiolib.Internal.AAC is
       Couplings        : Natural range 0 .. Max_Couplings := 0;
       Coupling_Tags    : Tag_List := [others => 0];
       Compact          : Boolean := False;
-      Band_Replication : Boolean := False;
+      Band_Replication  : Presence := Unknown;
+      Halved            : Boolean := False;
+      Parametric_Stereo : Presence := Unknown;
    end record;
 
-   --  The sample frames of one raw data block of a stream.
+   --  Whether the output has twice the rate of the coded signal.
+   function Doubled (Config : Configuration) return Boolean is
+     (Config.Band_Replication = Present and then not Config.Halved);
+
+   --  Whether two channels are made from the one coded. They are, unless it is known that no description comes: one
+   --  may start at any block.
+   function Widened (Config : Configuration) return Boolean is
+     (Config.Band_Replication = Present and then Config.Channels = 1 and then Config.Count = 1
+      and then Config.Elements (1).Kind = Single and then Config.Parametric_Stereo /= Absent);
+
+   function Output_Rate (Config : Configuration) return Natural is
+     (if Doubled (Config) then 2 * Config.Sample_Rate else Config.Sample_Rate);
+   function Output_Channels (Config : Configuration) return Natural is
+     (if Widened (Config) then 2 else Config.Channels);
+   function Output_Positions (Config : Configuration) return Descriptions.Position_Array is
+     (if Widened (Config)
+      then [1 => Descriptions.Front_Left, 2 => Descriptions.Front_Right, others => Descriptions.Unassigned]
+      else Config.Positions);
+
+   --  The sample frames coded in one raw data block of a stream.
    function Block_Length (Compact : Boolean) return Positive is (if Compact then 960 else Frame_Length);
+
+   --  The sample frames each block gives.
+   function Output_Length (Config : Configuration) return Positive is
+     (if Doubled (Config) then 2 * Block_Length (Config.Compact) else Block_Length (Config.Compact));
+
+   --  How many sample frames the output of a block lags behind the block's time: the filters of band replication delay
+   --  the sound by 481 frames of the coded rate (ISO/IEC 14496-3 table 1.34), which containers leave to the decoder.
+   function Latency (Config : Configuration) return Natural is
+     (if Config.Band_Replication /= Present then 0 elsif Config.Halved then 481 else 962);
+
+   --  Take from the rate a container states what the configuration leaves unsaid: twice the coded rate means band
+   --  replication.
+   procedure Adopt_Rate (Config : in out Configuration; Stated : Natural);
 
    --  Parse an AudioSpecificConfig.
    procedure Parse_Configuration (Data : Byte_Array; Config : out Configuration; Result : out Problem);
+
+   --  The AudioSpecificConfig Data, which leaves band replication unsaid, with what Config knows of it added. Data is
+   --  returned as it is when it says so itself or cannot be parsed.
+   function Announced (Data : Byte_Array; Config : Configuration) return Byte_Array;
 
    --  The configuration of a rate and a channel configuration (1 .. 7), or 0 for a layout given in the stream.
    procedure Make_Configuration
@@ -109,8 +158,19 @@ package Audiolib.Internal.AAC is
    --  overlap the next one; the merge filter of Scalable_Rate reaches back into one more. The predictors of the others
    --  remember more: long term prediction settled within 64 blocks on the conformance streams; those of the Main
    --  profile settle when the stream resets them, all within 300 blocks.
-   function History (Profile : Profile_Kind) return Positive is
-     (case Profile is when Low_Complexity => 1, when Scalable_Rate => 2, when Long_Term => 128, when Main => 360);
+   --  Band replication lays out its bands when a header comes, at least twice a second, and its smoothing
+   --  and the delays of parametric stereo take a few blocks more.
+   function History (Config : Configuration) return Positive is
+     (Positive'Max
+        ((case Config.Profile is
+             when Low_Complexity => 1, when Scalable_Rate => 2, when Long_Term => 128, when Main => 360),
+         (if Config.Band_Replication = Present then 32 else 1)));
+
+   --  Decoding that starts at a multiple of so many blocks gives the added noise of band replication the samples it has
+   --  in a linear decode, where its place in the table of noise moves on with every block. (Blocks of 960 frames would
+   --  need 256; their noise differs after a seek.)
+   function Alignment (Config : Configuration) return Positive is
+     (if Config.Band_Replication = Present and then not Config.Compact then 16 else 1);
 
    --  The bytes of the part of an ADTS header that Parse_ADTS reads, and the longest frame.
    ADTS_Header_Bytes : constant := 7;
@@ -149,15 +209,20 @@ package Audiolib.Internal.AAC is
       Result : out Problem)
      with Pre => Initialized (Item) and then From >= Data'First;
 
+   --  Learn from the raw data block at From, one of the first, what Config leaves unsaid about band replication and
+   --  parametric stereo. A damaged block changes nothing. May raise Storage_Error.
+   procedure Examine (Config : in out Configuration; Data : Byte_Array; From : Byte_Offset)
+     with Pre => Config.Layout_Known and then Config.Channels > 0 and then From >= Data'First;
+
    --  Sample Frame of Channel of the last block; full scale is 1.0.
    function Sample (Item : Decoder; Channel : Positive; Frame : Natural) return Long_Float
-     with Pre => Initialized (Item) and then Frame < Frame_Length, Inline;
+     with Pre => Initialized (Item) and then Frame < Block_Length (Item), Inline;
 
    --  The sample frames each block gives.
    function Block_Length (Item : Decoder) return Positive
      with Pre => Initialized (Item);
 
-   --  Whether a block so far carried spectral band replication data, which is not decoded.
+   --  Whether a block so far carried band replication data that the configuration did not announce. It is not used.
    function Band_Replication_Seen (Item : Decoder) return Boolean;
 
    --  Forget the history.
@@ -318,8 +383,18 @@ private
    type Coupling_States is array (Positive range <>) of Coupling_State;
    type Couplings_Access is access Coupling_States;
 
+   --  Band replication: one state for each element, then one for each coupling channel; and the output of the
+   --  channels, then of the coupling channels.
+   package Replication renames AAC_Band_Replication;
+   type Extensions is array (Positive range <>) of Replication.Element;
+   type Extensions_Access is access Extensions;
+   type Wide_Outputs is array (Positive range <>) of Replication.Full_Samples;
+   type Wide_Access is access Wide_Outputs;
+
    type Decoder is new Ada.Finalization.Limited_Controlled with record
       Config     : Configuration;
+      Wide       : Wide_Access;                  --  null without band replication
+      Extensions : Extensions_Access;
       States     : States_Access;
       Work       : Pair_Access;
       Couplings  : Couplings_Access;
@@ -334,10 +409,12 @@ private
    function Initialized (Item : Decoder) return Boolean is
      (Item.States /= null and then Item.Work /= null and then Item.Couplings /= null);
 
-   function Block_Length (Item : Decoder) return Positive is (Block_Length (Item.Config.Compact));
+   function Block_Length (Item : Decoder) return Positive is (Output_Length (Item.Config));
 
    function Sample (Item : Decoder; Channel : Positive; Frame : Natural) return Long_Float is
-     (Item.States (Channel).Mixed (Frame));
+     (if Item.Wide = null then Item.States (Channel).Mixed (Frame)
+      --  The samples of half the rate are every other one, as nothing above that half is made.
+      else Item.Wide (Channel) (if Item.Config.Halved then 2 * Frame else Frame));
 
    function Band_Replication_Seen (Item : Decoder) return Boolean is (Item.Extended);
 

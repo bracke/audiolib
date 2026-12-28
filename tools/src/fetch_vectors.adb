@@ -185,6 +185,7 @@ begin
    end if;
    Opus_Vectors;
    Single_Files (External.AAC_Directory, "the AAC conformance streams", External.AAC_Files, AAC_Address'Access);
+   Single_Files (External.AAC_Directory, "the HE-AAC conformance streams", External.HE_AAC_Files, AAC_Address'Access);
    Single_Files (External.AC3_Directory, "the AC-3 samples", External.AC3_Files, AC3_Address'Access);
    Single_Files (External.DTS_Directory, "the DTS samples", External.DTS_Files, DTS_Address'Access);
    Single_Files (External.MPEG_Directory, "the MPEG audio vectors", External.MPEG_Files, MPEG_Address'Access);
