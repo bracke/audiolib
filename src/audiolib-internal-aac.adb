@@ -2,6 +2,7 @@ with Ada.Numerics.Long_Elementary_Functions;
 with Ada.Unchecked_Conversion;
 with Ada.Unchecked_Deallocation;
 with Audiolib.Internal.MSB_Bits;
+with Audiolib.Internal.USAC_Bits;
 
 package body Audiolib.Internal.AAC is
 
@@ -12,6 +13,9 @@ package body Audiolib.Internal.AAC is
    package Bits renames Audiolib.Internal.MSB_Bits;
 
    Pi : constant := Ada.Numerics.Pi;
+
+   --  The object type of Unified Speech and Audio Coding.
+   Unified_Type : constant := 42;
 
    procedure Free is new Ada.Unchecked_Deallocation (Channel_States, States_Access);
    procedure Free is new Ada.Unchecked_Deallocation (Stream_Pair, Pair_Access);
@@ -99,13 +103,31 @@ package body Audiolib.Internal.AAC is
          when Bad_Spectrum       => "a spectral value is out of range",
          when Bad_Pulse          => "pulse data leaves the spectrum or is used with short windows",
          when Bad_Shaping        => "a temporal noise shaping filter is out of range",
+         when Bad_Stereo         => "the stereo data are damaged",
+         when Bad_Replication    => "the band replication data are damaged",
          when Unexpected_Element => "a channel element is not part of the configuration",
          when Missing_Element    => "a channel element of the configuration is missing",
          when No_Channels        => "the configuration has no channels",
-         when Other_Profile      => "only the LC, Main, SSR and LTP profiles are supported",
+         when Other_Profile      => "only the LC, Main, SSR, LTP and extended HE profiles are supported",
          when Unsupported_Layout => "this channel configuration is not supported",
+         when Unsupported_Tool   => "a coding tool outside the profile is used",
          when Prediction         => "the Low Complexity profile has no prediction",
          when Layout_Change      => "the channel layout changes within the stream");
+
+   function Problem_Of (Item : USAC.Problem) return Problem is
+     (case Item is
+         when USAC.No_Problem         => No_Problem,
+         when USAC.Truncated          => Truncated,
+         when USAC.Reserved_Value     => Reserved_Value,
+         when USAC.Bad_Bands          => Bad_Bands,
+         when USAC.Bad_Scale_Factor   => Bad_Scale_Factor,
+         when USAC.Bad_Spectrum       => Bad_Spectrum,
+         when USAC.Bad_Stereo         => Bad_Stereo,
+         when USAC.Bad_Replication    => Bad_Replication,
+         when USAC.No_Channels        => No_Channels,
+         when USAC.Unsupported_Tool   => Unsupported_Tool,
+         when USAC.Unsupported_Layout => Unsupported_Layout,
+         when USAC.Unsupported_Change => Layout_Change);
 
    -------------------
    -- Configuration --
@@ -353,6 +375,27 @@ package body Audiolib.Internal.AAC is
          Reserved := Full_Rate = 0;
          Read_Object_Type (Kind);
       end if;
+      if Kind = Unified_Type and then Config.Band_Replication = Unknown then
+         --  Its own configuration follows, which states the rate and the channels again.
+         declare
+            Rest  : USAC_Bits.Reader;
+            Found : USAC.Problem;
+         begin
+            USAC_Bits.Start (Rest, Data);
+            USAC_Bits.Skip (Rest, Bits_Read (Reader, Data));
+            USAC.Parse (Rest, Data, Config.Speech_And_Audio, Found);
+            Result := Problem_Of (Found);
+            Config.Unified := True;
+            Config.Sample_Rate := Config.Speech_And_Audio.Sample_Rate;
+            Config.Channels := Config.Speech_And_Audio.Channels;
+            Config.Positions := Config.Speech_And_Audio.Positions;
+            Config.Layout_Known := True;
+            Config.Band_Replication := Absent;        --  as something to be found out from outside
+            Config.Parametric_Stereo := Absent;
+            Length := 8 * Data'Length;
+         end;
+         return;
+      end if;
       if Kind not in 1 .. 4 then
          Result := (if Kind = 0 then Reserved_Value else Other_Profile);
          return;
@@ -538,7 +581,8 @@ package body Audiolib.Internal.AAC is
    -----------
 
    function Memory (Config : Configuration) return Byte_Count is
-     (Byte_Count (Config.Channels) * Byte_Count (Channel_State'Object_Size / 8)
+     (if Config.Unified then USAC.Memory (Config.Speech_And_Audio)
+      else Byte_Count (Config.Channels) * Byte_Count (Channel_State'Object_Size / 8)
       + Byte_Count (Config.Couplings) * Byte_Count (Coupling_State'Object_Size / 8)
       + Byte_Count (Stream_Pair'Object_Size / 8) + 40 * 1_024
       + (if Config.Band_Replication = Present
@@ -556,6 +600,10 @@ package body Audiolib.Internal.AAC is
       Free (Item.Extensions);
       Item.Config := Config;
       Item.Extended := False;
+      if Config.Unified then
+         USAC.Initialize_For (Item.Unified, Config.Speech_And_Audio);
+         return;
+      end if;
       if Config.Band_Replication = Present then
          Item.Wide := new Wide_Outputs (1 .. Output_Channels (Config) + Config.Couplings);
          for Output of Item.Wide.all loop
@@ -583,6 +631,10 @@ package body Audiolib.Internal.AAC is
 
    procedure Reset (Item : in out Decoder) is
    begin
+      if Item.Config.Unified then
+         USAC.Reset (Item.Unified);
+         return;
+      end if;
       if Item.States /= null then
          for State of Item.States.all loop
             State := (others => <>);
@@ -1670,7 +1722,8 @@ package body Audiolib.Internal.AAC is
    -- Raw data blocks --
    ---------------------
 
-   procedure Decode_Block
+   --  A raw data block of AAC proper.
+   procedure Decode_Raw_Block
      (Item   : in out Decoder;
       Data   : Byte_Array;
       From   : Byte_Offset;
@@ -2094,6 +2147,30 @@ package body Audiolib.Internal.AAC is
       end loop;
       if Item.Wide /= null then
          Replicate;
+      end if;
+   end Decode_Raw_Block;
+
+   procedure Decode_Block
+     (Item   : in out Decoder;
+      Data   : Byte_Array;
+      From   : Byte_Offset;
+      Next   : out Byte_Offset;
+      Result : out Problem)
+   is
+      Found : USAC.Problem;
+   begin
+      if not Item.Config.Unified then
+         Decode_Raw_Block (Item, Data, From, Next, Result);
+      elsif Data'Last - From >= USAC_Bits.Max_Bytes then
+         Next := Data'Last + 1;
+         Result := Reserved_Value;
+      else
+         Next := Data'Last + 1;
+         USAC.Decode (Item.Unified, Data (From .. Data'Last), Found);
+         Result := Problem_Of (Found);
+         if Result /= No_Problem then
+            USAC.Reset (Item.Unified);
+         end if;
       end if;
    end Decode_Block;
 

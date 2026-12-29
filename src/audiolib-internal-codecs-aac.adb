@@ -192,7 +192,7 @@ package body Audiolib.Internal.Codecs.AAC is
       if Item.Config.Band_Replication = A.Unknown then
          A.Configuration_Of (Header, Stream, Problem);
          if Problem = A.No_Problem and then 2 * Stream.Sample_Rate = Item.Config.Sample_Rate then
-            return A.Max_Output_Length;
+            return 2 * A.Frame_Length;
          end if;
       end if;
       return A.Output_Length (Item.Config);

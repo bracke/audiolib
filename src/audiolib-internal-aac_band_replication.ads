@@ -1,3 +1,4 @@
+with Audiolib.Internal.AAC_Band_Layouts;
 with Audiolib.Internal.AAC_Extension_Bits;
 with Audiolib.Internal.AAC_Filterbanks;
 with Audiolib.Internal.AAC_Parametric_Stereo;
@@ -42,57 +43,10 @@ package Audiolib.Internal.AAC_Band_Replication is
 
 private
 
+   use AAC_Band_Layouts;
    use AAC_Filterbanks;
 
-   --  The bands of the output, 0 .. 63; 64 is the end of the last.
-   subtype Band_Border is Natural range 0 .. Bands;
-   subtype Band is Band_Border range 0 .. Bands - 1;
-   Max_Steps : constant := 48;
-   type Border_List is array (0 .. Max_Steps) of Band_Border;
-
-   Max_Patches : constant := 6;
-   type Patch_List is array (1 .. Max_Patches) of Band_Border;
-
-   --  How the bands are laid out.
-   --  @field First The first band made, and Width how many there are.
-   --  @field Lowest The first band that may be made; those below are copied from.
-   --  @field Fine, Coarse, Floors, Limits The borders of the groups of bands that share a level (finely or coarsely
-   --  resolved), a noise floor, or a limit of the gain.
-   --  @field Patches The pieces copied: how many bands from which one on.
-   type Layout is record
-      First        : Band_Border := 32;
-      Width        : Band_Border := 0;
-      Lowest       : Band_Border := 32;
-      Fine         : Border_List := [others => 0];
-      Fine_Count   : Natural range 0 .. Max_Steps := 0;
-      Coarse       : Border_List := [others => 0];
-      Coarse_Count : Natural range 0 .. Max_Steps := 0;
-      Floors       : Border_List := [others => 0];
-      Floor_Count  : Natural range 0 .. 5 := 0;
-      Limits       : Border_List := [others => 0];
-      Limit_Count  : Natural range 0 .. Max_Steps := 0;
-      Patches      : Natural range 0 .. Max_Patches := 0;
-      Patch_Size   : Patch_List := [others => 0];
-      Patch_From   : Patch_List := [others => 0];
-   end record;
-
-   --  What the header of a payload says.
-   type Header is record
-      Coarse_Levels : Boolean := False;
-      Start_Code    : Natural range 0 .. 15 := 0;
-      Stop_Code     : Natural range 0 .. 15 := 0;
-      Skipped       : Natural range 0 .. 7 := 0;
-      Scale         : Natural range 0 .. 3 := 2;
-      Altered       : Boolean := True;
-      Floor_Density : Natural range 0 .. 3 := 2;
-      Limit_Density : Natural range 0 .. 3 := 2;
-      Limit_Gain    : Natural range 0 .. 3 := 2;
-      Each_Band     : Boolean := True;
-      Sudden        : Boolean := True;
-   end record;
-
    Max_Envelopes : constant := 5;
-   Max_Floors    : constant := 5;
    subtype Envelope_Index is Natural range 0 .. Max_Envelopes;
    type Flag_List is array (Envelope_Index) of Boolean;
    type Time_List is array (Envelope_Index) of Natural range 0 .. 19;

@@ -36,12 +36,24 @@ package Audiolib.Descriptions is
    --  @enum Top_Back_Left Top back left.
    --  @enum Top_Back_Center Top back centre.
    --  @enum Top_Back_Right Top back right.
+   --  @enum Low_Frequency_2 The second low-frequency channel, where there are two.
+   --  @enum Front_Wide_Left Front left, further out than Front_Left.
+   --  @enum Front_Wide_Right Front right, further out than Front_Right.
+   --  @enum Surround_Direct_Left Left, a surround loudspeaker that is heard directly.
+   --  @enum Surround_Direct_Right Right, a surround loudspeaker that is heard directly.
+   --  @enum Top_Side_Left Top side left.
+   --  @enum Top_Side_Right Top side right.
+   --  @enum Bottom_Front_Left Bottom front left.
+   --  @enum Bottom_Front_Center Bottom front centre.
+   --  @enum Bottom_Front_Right Bottom front right.
    --  @enum Mono A single channel meant for every loudspeaker.
    --  @enum Unassigned A channel without a defined position.
    type Speaker_Position is
      (Front_Left, Front_Right, Front_Center, Low_Frequency, Back_Left, Back_Right, Front_Left_Of_Center,
       Front_Right_Of_Center, Back_Center, Side_Left, Side_Right, Top_Center, Top_Front_Left, Top_Front_Center,
-      Top_Front_Right, Top_Back_Left, Top_Back_Center, Top_Back_Right, Mono, Unassigned);
+      Top_Front_Right, Top_Back_Left, Top_Back_Center, Top_Back_Right, Low_Frequency_2, Front_Wide_Left,
+      Front_Wide_Right, Surround_Direct_Left, Surround_Direct_Right, Top_Side_Left, Top_Side_Right,
+      Bottom_Front_Left, Bottom_Front_Center, Bottom_Front_Right, Mono, Unassigned);
 
    --  The positions of the channels, Positions (1 .. Channels).
    type Position_Array is array (Channel_Index) of Speaker_Position;

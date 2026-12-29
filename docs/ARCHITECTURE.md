@@ -22,6 +22,7 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ Vorbis_Comments       Vorbis comment blocks into tags and a channel mask
      ├─ Opus                  range decoder, packets, SILK, CELT, the elementary and multistream decoders
      ├─ AAC, AAC_Tables       configurations, ADTS headers, the block decoder and its constants
+     ├─ USAC, USAC_*          extended HE-AAC: units, spectra, speech, band replication, parametric stereo, tables
      ├─ AC3, AC3_Tables       AC-3 and Enhanced AC-3 headers, the frame decoder and its constants
      ├─ DTS, DTS_Tables, .._Vectors  DTS headers, the core decoder with its extensions, and constants
      ├─ DTS_Assets, .._Speakers  extension substreams; speaker layouts and downmix routing
@@ -81,6 +82,12 @@ upper bands, copies the lower ones up and shapes them; `Internal.AAC_Parametric_
 work on slots of 64 complex bands that `Internal.AAC_Filterbanks` splits and joins. `Internal.AAC_Extension_Bits` reads
 their payloads and `Internal.AAC_Extension_Tables` holds their constants. `Internal.AAC` keeps one state for each element
 and runs them after the filterbank of the coded part.
+
+**Extended HE-AAC.** It is another codec behind the same configuration, so `Internal.AAC` hands its packets to `Internal.USAC`.
+Its bit reader (`USAC_Bits`) can step back, as the arithmetic coder of `USAC_Spectrum` reads ahead. `USAC_Speech` decodes frames in
+the linear prediction domain, with the codebooks of `USAC_Lattice`. `USAC_Band_Replication` makes the upper bands with the
+band layout it shares with HE-AAC (`AAC_Band_Layouts`), copied or stretched by `USAC_Transposer`; `USAC_Stereo` makes two channels
+of one with what `USAC_Stereo_Parameters` read. The packages `USAC_*_Tables` hold constants only.
 
 **AC-3.** `Internal.AC3` parses frame headers and decodes access units: each substream reads its blocks into
 spectra (exponents, bit allocation, mantissas, coupling, spectral extension), and the transforms run per channel

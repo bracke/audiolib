@@ -52,6 +52,19 @@ package Audiolib.Internal.AMR_Wideband is
       Output : out Words)
      with Pre => Data'Length = Frame_Bytes (Kind) and then Output'First = 0 and then Output'Last = Frame_Samples - 1;
 
+   --  The pulses of a track: positions 0 to 15, 16 more when the pulse is negative.
+   type Pulses is array (0 .. 5) of Natural range 0 .. 31;
+
+   --  Read Count pulses from the lowest bits of Index (TS 26.190, 5.8.2); USAC codes them alike.
+   --  @param Index The bits.
+   --  @param Width The bits of a position.
+   --  @param First Added to every position.
+   --  @param Count How many.
+   --  @param Into Receives them from Place on.
+   --  @param Place Where the next one goes; moved on.
+   procedure Read_Pulses
+     (Index : Natural; Width, First : Natural; Count : Positive; Into : in out Pulses; Place : in out Natural);
+
 private
 
    Order      : constant := 16;    --  of the prediction

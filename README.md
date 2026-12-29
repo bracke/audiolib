@@ -32,7 +32,7 @@ packet-level decoder interface, and neither crate depends on the other.
   mapping families 0, 1 and 255, pre-skip, output gain, trimming and exact seeking; every RFC 8251 test
   vector matches the reference's final range, and libopus-encoded streams match libopus through a committed
   offline oracle.
-- **AAC** (the LC, Main, SSR and LTP profiles, HE-AAC and HE-AAC v2) in ADTS (`.aac`), in MP4 files (`.m4a`; the first sound track) and as
+- **AAC** (the LC, Main, SSR and LTP profiles, HE-AAC, HE-AAC v2 and, but for ADTS, xHE-AAC) in ADTS (`.aac`), in MP4 files (`.m4a`; the first sound track) and as
   ISO BMFF/QuickTime `mp4a` and Matroska `A_AAC` packets: 7.35 to 96 kHz,
   1 to 8 channels, exact seeking; ISO/IEC 14496-26 streams equal the reference waveforms. Band
   replication and parametric stereo are decoded however a stream announces them, or not. No patent licence comes with the

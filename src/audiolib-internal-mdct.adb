@@ -99,7 +99,7 @@ package body Audiolib.Internal.MDCT is
    --  The same for every supported size: Q = R * P, P a power of two, by R transforms of every R-th value.
    procedure FFT (Item : Plan; Re, Im : in out Real_Array) is
       Q : constant Positive := Re'Length;
-      R : constant Positive := (if Q mod 15 = 0 then 15 else 1);
+      R : constant Positive := (if Q mod 15 = 0 then 15 elsif Q mod 3 = 0 then 3 else 1);
       P : constant Positive := Q / R;
    begin
       if R = 1 then

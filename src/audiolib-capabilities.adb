@@ -122,12 +122,12 @@ package body Audiolib.Capabilities is
          & " one to four blocks per frame, exact seeking; checksums are not checked"
       elsif Kind = MP4_File and then Codec = AAC then
          "the first sound track's mp4a sample entry (ISO BMFF and QuickTime versions 0 to 2): AAC-LC, Main,"
-         & " SSR, LTP, HE-AAC and HE-AAC v2, 7.35 to 96 kHz, 1 to 8 channels, the first edit with media of the"
-         & " edit list applied, exact seeking; not movie fragments"
+         & " SSR, LTP, HE-AAC, HE-AAC v2 and xHE-AAC, 7.35 (xHE-AAC: 6) to 96 kHz, 1 to 8 channels, the first edit"
+         & " with media of the edit list applied, exact seeking; not movie fragments"
       elsif Kind = Unknown_Container and then Codec = AAC then
          "ISO BMFF and QuickTime mp4a and Matroska A_AAC (an AudioSpecificConfig): AAC-LC, Main, SSR, LTP,"
-         & " HE-AAC and HE-AAC v2, 7.35 to 96 kHz, 1 to 8 channels, coupling channels,"
-         & " blocks of 1024 or 960 samples, doubled by band replication"
+         & " HE-AAC, HE-AAC v2 and xHE-AAC, 7.35 (xHE-AAC: 6) to 96 kHz, 1 to 8 channels, coupling channels,"
+         & " blocks of 1024 or 960 samples, doubled by band replication, and of 768 to 4096 in xHE-AAC"
       elsif Kind = AC3_Stream and then Codec = AC3 then
          "AC-3 (bsid 0 to 8) frames: 32, 44.1 and 48 kHz, 1 to 5.1 channels, every coding tool, the dynamic range"
          & " words applied, frame checksums checked, exact seeking"

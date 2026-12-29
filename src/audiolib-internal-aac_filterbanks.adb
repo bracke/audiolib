@@ -22,6 +22,28 @@ package body Audiolib.Internal.AAC_Filterbanks is
      [for N in 0 .. 63 => [for K in 0 .. Low_Bands - 1 =>
         2.0 * Sin (Pi / 64.0 * (Long_Float (K) + 0.5) * (2.0 * Long_Float (N) - 0.5))]];
 
+   --  The window and phases for fewer bands: every fourth tap for 16, and for 24 taps between the others.
+   function Tap_Between (Place : Long_Float) return Long_Float is
+      Before : constant Natural := Natural (Long_Float'Floor (Place));
+   begin
+      return Window (Before)
+        + (if Before < 639 then (Place - Long_Float (Before)) * (Window (Before + 1) - Window (Before)) else 0.0);
+   end Tap_Between;
+
+   Window_16 : constant Real_Array (0 .. 159) := [for K in 0 .. 159 => Window (4 * K)];
+   Window_24 : constant Real_Array (0 .. 239) := [for K in 0 .. 239 => Tap_Between (Long_Float (K) * 8.0 / 3.0)];
+
+   type Phase_Table is array (Natural range <>, Natural range <>) of Complex;
+   function Phases (Width : Positive) return Phase_Table is
+     [for N in 0 .. 2 * Width - 1 => [for K in 0 .. Width - 1 =>
+        (64.0 / Long_Float (Width))
+        * Complex'(Cos (Pi / Long_Float (2 * Width) * (Long_Float (K) + 0.5)
+                        * (2.0 * Long_Float (N) - Long_Float (Width) / 64.0)),
+                   Sin (Pi / Long_Float (2 * Width) * (Long_Float (K) + 0.5)
+                        * (2.0 * Long_Float (N) - Long_Float (Width) / 64.0)))]];
+   Phases_16 : constant Phase_Table := Phases (16);
+   Phases_24 : constant Phase_Table := Phases (24);
+
    type Join_Table is array (0 .. Bands - 1, 0 .. Bands - 1) of Long_Float;
    Join_Re : constant Join_Table :=
      [for K in 0 .. Bands - 1 => [for N in 0 .. Bands - 1 =>
@@ -52,13 +74,53 @@ package body Audiolib.Internal.AAC_Filterbanks is
       end loop;
    end Split;
 
+   procedure Split
+     (Item : in out Splitter; Width : Split_Width; Samples : Real_Array; Re, Im : in out Low_Slot)
+   is
+      Folded : Slot_Samples := [others => 0.0];
+
+      procedure Turn (Table : Phase_Table) is
+      begin
+         Re (0 .. Width - 1) := [others => 0.0];
+         Im (0 .. Width - 1) := [others => 0.0];
+         for N in Table'Range (1) loop
+            for K in Table'Range (2) loop
+               Re (K) := Re (K) + Folded (N) * Table (N, K).Re;
+               Im (K) := Im (K) + Folded (N) * Table (N, K).Im;
+            end loop;
+         end loop;
+      end Turn;
+   begin
+      if Width = 32 then
+         Split (Item, Samples, Re, Im);
+         return;
+      end if;
+      Item.Past (Width .. 10 * Width - 1) := Item.Past (0 .. 9 * Width - 1);
+      for K in 0 .. Width - 1 loop
+         Item.Past (Width - 1 - K) := Samples (Samples'First + K);
+      end loop;
+      for Part in 0 .. 4 loop
+         for N in 0 .. 2 * Width - 1 loop
+            Folded (N) := Folded (N)
+              + Item.Past (2 * Width * Part + N)
+              * (if Width = 16 then Window_16 (2 * Width * Part + N) else Window_24 (2 * Width * Part + N));
+         end loop;
+      end loop;
+      Turn (if Width = 16 then Phases_16 else Phases_24);
+   end Split;
+
    procedure Join (Item : in out Joiner; Data : Spectrum; Slot : Natural; Samples : out Slot_Samples) is
+   begin
+      Join (Item, Band_Row'[for K in Band_Row'Range => Data (Slot, K)], Samples);
+   end Join;
+
+   procedure Join (Item : in out Joiner; Row : Band_Row; Samples : out Slot_Samples) is
       Even, Odd : Slot_Samples := [others => 0.0];
    begin
       --  The phases of the 128 values are those of 64, but for signs: the second half runs backwards.
       for K in 0 .. Bands - 1 loop
          declare
-            Value : Complex renames Data (Slot, K);
+            Value : Complex renames Row (K);
          begin
             if Value.Re /= 0.0 or else Value.Im /= 0.0 then
                for N in Even'Range loop

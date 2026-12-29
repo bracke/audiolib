@@ -23,6 +23,8 @@
 | M18 AMR | complete |
 | M19 DTS-HD: extensions, lossless sound and DTS Express | complete |
 | M20 Dolby TrueHD and MLP | complete |
+| M21 Extended HE-AAC | complete |
+| M22 Mixing down | complete |
 
 ## Known limits
 
@@ -33,6 +35,11 @@
 - HE-AAC that neither the configuration nor the first block tells of plays without its upper frequencies, with the warning
   `aac_band_replication`. A stream of one channel plays as two unless its configuration or its first block shows that it
   has no parametric stereo. The noise added by band replication is not always that of a linear decode after a seek.
+- Extended HE-AAC: the metadata on loudness and dynamic range are passed over, so that the sound plays as it was coded. Time
+  warping, which the profile excludes, is refused, as is speech coding at a core rate above 24 kHz. A stream may bring another
+  configuration, but one that changes the rate, the channels or the length of a packet stops it, and the change is not
+  crossfaded. Noise differs after a seek. Where the harmonic transposer meets the stereo mode with a residual over
+  all coded bands, the order of the two differs from ISO's decoder; no published stream shows which is right.
 - A decoder of AAC Main or LTP packets that starts in the middle of a stream is exact only after up to 300 or 128
   blocks. The readers of this crate decode them before a seek's target; a caller with its own container does the same.
 - AC-3 at halved sampling rates (Enhanced AC-3 `fscod2`, and the `bsid` 9 and 10 variants, which the
@@ -44,8 +51,7 @@
   published DTS Express stream with audible sound was found to test with. WAVE files that
   hold DTS under the format tag of PCM (as DTS audio CDs do) are read as PCM, which is noise.
 - Dolby TrueHD: the sound objects of Dolby Atmos are not used (the channels play), nor are the metadata on loudness and dynamic range.
-  A file that has AC-3 frames between the TrueHD units (`.thd+ac3`) loses sync at each of them. The second low frequency channel, the wide
-  and the direct surround channels have no name among the `Speaker_Position` values and are `Unassigned`. The box `dmlp` of ISO BMFF
+  A file that has AC-3 frames between the TrueHD units (`.thd+ac3`) loses sync at each of them. The box `dmlp` of ISO BMFF
   is not read; a first unit tells the same.
 - A DTS stream that keeps its predictors from frame to frame returns after a seek to the samples of the linear decode only
   within about 10^-6 of full scale.

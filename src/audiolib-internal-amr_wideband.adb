@@ -337,18 +337,9 @@ package body Audiolib.Internal.AMR_Wideband is
    ------------
 
    --  Pulse positions of one track; 16 is added to a negative one.
-   type Pulses is array (0 .. 5) of Natural range 0 .. 31;
-
    --  The bits From .. From + Count - 1 of Index.
    function Part (Index, From, Count : Natural) return Natural is (Index / 2 ** From mod 2 ** Count);
 
-   --  Read Count pulses from the lowest bits of Index (TS 26.190, 5.8.2).
-   --  @param Index The bits.
-   --  @param Width The bits of a position.
-   --  @param First Added to every position.
-   --  @param Count How many.
-   --  @param Into Receives them from Place on.
-   --  @param Place Where the next one goes; moved on.
    procedure Read_Pulses
      (Index : Natural; Width, First : Natural; Count : Positive; Into : in out Pulses; Place : in out Natural)
    is

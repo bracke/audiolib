@@ -105,7 +105,8 @@ is
    --  @enum Vorbis Vorbis I.
    --  @enum Opus Opus (RFC 6716): SILK, CELT and hybrid.
    --  @enum AAC Advanced Audio Coding (ISO/IEC 14496-3): the Low Complexity, Main, Scalable Sampling Rate and
-   --  Long Term Prediction profiles, and High Efficiency AAC.
+   --  Long Term Prediction profiles, High Efficiency AAC, and Extended High Efficiency AAC, which is Unified Speech and
+   --  Audio Coding (ISO/IEC 23003-3).
    --  @enum AC3 AC-3, Dolby Digital (ETSI TS 102 366).
    --  @enum EAC3 Enhanced AC-3, Dolby Digital Plus (ETSI TS 102 366 annex E).
    --  @enum ALAC Apple Lossless.

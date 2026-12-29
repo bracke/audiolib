@@ -26,7 +26,7 @@ stays normative; this file records how its open points were read.
 
 - 2026-12-28: the owner asked for the formats left out before, HE-AAC included, and allowed open decoders to be read where a
   format has no freely available specification; nothing is copied. TTA and WavPack (M16) and Speex (M17), left out on
-  2026-12-27, follow from it, as do AMR (M18) and TrueHD (M20).
+  2026-12-27, follow from it, as do AMR (M18), TrueHD (M20) and Extended HE-AAC (M21).
 
 ## WAV (M1)
 
@@ -275,6 +275,19 @@ stays normative; this file records how its open points were read.
 - **Seeking** decodes at least 32 blocks before the target and starts at a multiple of 16, where the place in the table of
   noise is that of a linear decode if the bands never changed. With 960-sample frames that would take 256 blocks.
 
+## Extended HE-AAC (M21, ISO/IEC 23003-3)
+
+- **Configuration**: the rate, the channels and the length of a packet are those of the configuration behind object type 42; what the
+  AudioSpecificConfig says before it, or a container, does not count.
+- **Starting**: a decoder starts at a unit that is marked independent and gives silence before one. If that unit carries units
+  before it (pre-roll), they are decoded first, only when the decoder starts. A seek in an MP4 file looks back up to 4096 packets
+  for a unit to start at, 8 packets before the target, or 32 with band replication.
+- **Delay**: samples are given as the units come; the edit list of the file takes the delay away.
+- **Loudness and dynamic range**: the extension is passed over and nothing is changed, as with AC-3's compression, DTS and TrueHD.
+- **Precision**: spectra, filters and speech in double precision; the phases of parametric stereo in single precision and in the order
+  of ISO's decoder, since which way half a circle is turned depends on the rounding.
+- **Speech**: the filters of the last frame are kept as corrigendum 1 asks. ISO's waveforms predate it.
+
 ## AC-3 and Enhanced AC-3 (M7, ETSI TS 102 366)
 
 - **Output** is 32-bit float, 256 samples per block, full scale 1.0, not clipped. Coefficients go through the
@@ -490,3 +503,14 @@ There is no freely available description of the whole format: it was learnt from
   their length (`mlp_bad_unit`). A checksum over the sound itself, which the encoder sends with each restart, is compared; when it differs
   there is a warning (`mlp_check_failed`), and the sound is given as it is.
 - **A stream that changes** its rate, bits or channels ends there with `unsupported_feature`.
+
+## Mixing down (M22, ITU-R BS.775-4)
+
+- **Gains** for left, right, centre and two surround channels are those of Annex 4, Table 2: centre and surround times 0.7071, low
+  frequencies left out. A mix to mono adds both sides times 0.7071. The recommendation covers no other channels; `Audiolib.Mixing`
+  lists what this crate does with them: on their side in full in front and times 0.7071 elsewhere, those in the middle of the
+  back and above times 0.5 on both sides.
+- **Loudness**: by default the gains are divided by the largest sum of a side, so that a mix never leaves the nominal range; a
+  5.1 mix is then 7.7 dB quieter than with the published gains (`Published`), which can clip.
+- **Streams' own instructions** (the mix levels in AC-3, DTS, AAC and TrueHD streams) are not used.
+- **Positions**: 28 loudspeakers have a name; the first 18 values are the bits of a WAVE channel mask.

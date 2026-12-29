@@ -27,11 +27,21 @@ package Audiolib.Internal.AAC_Filterbanks is
    subtype Low_Slot is Real_Array (0 .. Low_Bands - 1);
    subtype Slot_Samples is Real_Array (0 .. Bands - 1);
 
+   --  The prototype filter of both, 640 taps, at a place between two of them.
+   function Tap_Between (Place : Long_Float) return Long_Float
+     with Pre => Place >= 0.0 and then Place < 640.0;
+
    --  The memory of the filter that splits.
    type Splitter is private;
 
    --  Split the next 32 samples, earliest first.
    procedure Split (Item : in out Splitter; Samples : Low_Slot; Re, Im : out Low_Slot);
+
+   --  The same for the next Width samples; bands from Width on are left alone.
+   subtype Split_Width is Positive range 16 .. 32 with Static_Predicate => Split_Width in 16 | 24 | 32;
+   procedure Split
+     (Item : in out Splitter; Width : Split_Width; Samples : Real_Array; Re, Im : in out Low_Slot)
+     with Pre => Samples'Length = Width;
 
    --  The memory of the filter that joins.
    type Joiner is private;
@@ -39,6 +49,10 @@ package Audiolib.Internal.AAC_Filterbanks is
    --  Join slot Slot of Data to the next 64 samples.
    procedure Join (Item : in out Joiner; Data : Spectrum; Slot : Natural; Samples : out Slot_Samples)
      with Pre => Slot < Max_Slots;
+
+   --  The same for a slot on its own.
+   type Band_Row is array (Natural range 0 .. Bands - 1) of Complex;
+   procedure Join (Item : in out Joiner; Row : Band_Row; Samples : out Slot_Samples);
 
 private
 

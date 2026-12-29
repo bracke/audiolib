@@ -37,7 +37,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | flac | verified | Matroska A_FLAC and ISO BMFF fLaC (dfLa): one FLAC frame per packet |
 | packets | vorbis | verified | Matroska A_VORBIS (Xiph-laced headers): one Vorbis audio packet per packet |
 | packets | opus | verified | Matroska A_OPUS (an OpusHead) and ISO BMFF Opus (a dOps payload): one Opus packet per packet, every sample returned |
-| packets | aac | verified | ISO BMFF and QuickTime mp4a and Matroska A_AAC (an AudioSpecificConfig): AAC-LC, Main, SSR, LTP, HE-AAC and HE-AAC v2, 7.35 to 96 kHz, 1 to 8 channels, coupling channels, blocks of 1024 or 960 samples, doubled by band replication |
+| packets | aac | verified | ISO BMFF and QuickTime mp4a and Matroska A_AAC (an AudioSpecificConfig): AAC-LC, Main, SSR, LTP, HE-AAC, HE-AAC v2 and xHE-AAC, 7.35 (xHE-AAC: 6) to 96 kHz, 1 to 8 channels, coupling channels, blocks of 1024 or 960 samples, doubled by band replication, and of 768 to 4096 in xHE-AAC |
 | packets | ac3 | verified | ISO BMFF and QuickTime ac-3 (dac3) and Matroska A_AC3: AC-3 with 1 to 5.1 channels |
 | packets | eac3 | verified | ISO BMFF and QuickTime ec-3 (dec3) and Matroska A_EAC3: Enhanced AC-3 with up to 16 channels |
 | packets | alac | verified | ISO BMFF and QuickTime alac and Matroska A_ALAC (a magic cookie): 16, 20, 24 and 32 bits, 1 to 8 channels, lossless |
@@ -70,7 +70,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | caf | alac | verified | ALAC with its packet table: 16, 20, 24 and 32 bits, 1 to 8 channels, exact length and seeking |
 | caf | adpcm | verified | ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768 |
 | dts | dts | verified | DTS, DTS-ES, DTS 96/24, DTS-HD High Resolution, DTS-HD Master Audio (lossless) and DTS Express, also without a core: 8 to 192 kHz, 1 to 12 channels (more than 8 with Max_Channels), words of 16 and 14 bits in either byte order; .dtshd files; exact length and seeking |
-| mp4 | aac | verified | the first sound track's mp4a sample entry (ISO BMFF and QuickTime versions 0 to 2): AAC-LC, Main, SSR, LTP, HE-AAC and HE-AAC v2, 7.35 to 96 kHz, 1 to 8 channels, the first edit with media of the edit list applied, exact seeking; not movie fragments |
+| mp4 | aac | verified | the first sound track's mp4a sample entry (ISO BMFF and QuickTime versions 0 to 2): AAC-LC, Main, SSR, LTP, HE-AAC, HE-AAC v2 and xHE-AAC, 7.35 (xHE-AAC: 6) to 96 kHz, 1 to 8 channels, the first edit with media of the edit list applied, exact seeking; not movie fragments |
 | mp4 | amr-nb | verified | 8 kHz, 4.75 to 12.2 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; samr tracks, one channel |
 | mp4 | amr-wb | verified | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; sawb tracks, one channel |
 | rf64 | pcm | verified | PCM and IEEE float as in WAV, with 64-bit sizes; RF64 and BW64 |
@@ -183,6 +183,12 @@ it differs, so this page cannot claim more than the library reports. `verified` 
   about 10^-5 of full scale but for the six `gh` streams, which stop sending parameters half way: there the difference
   reaches 2 * 10^-4. Blocks of 17 streams are in the tests. After a seek the noise that band replication adds may differ
   from that of a linear decode, where a stream changes its bands or has 960-sample frames.
+- **Extended HE-AAC** (M21): packets and MP4 files. All 906 of ISO/IEC 23003-3's conformance streams decode, one and two channels, 6 to
+  96 kHz; those with waveforms equal them within 10^-5 of full scale (one within 2.1 * 10^-5), with two exceptions. Where speech is
+  coded, single stretches differ by up to 5.4 * 10^-2 and the mean by up to 7 * 10^-4, since ISO's decoder converts its filters in single
+  precision; Fraunhofer's decoder differs from ISO's by more. The six streams with loudness data have only waveforms with that data
+  applied; the ones where that is a constant gain are equal but for the gain. 25 streams that use every tool are in the
+  tests. No stream of more than two channels was found; they are decoded by the same rules.
 - **AAC SSR** (M6): the four-band filterbank and gain control. All 18 of ISO's streams at 48 kHz and three at each of the
   other eleven rates equal the reference waveforms within 2^-23, up to 7.1; 33 of those waveforms are in the tests.
   The streams change the gain in short windows only: changes in long windows are read and applied by the same rule, but

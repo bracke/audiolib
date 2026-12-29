@@ -1,5 +1,4 @@
 with Ada.Unchecked_Deallocation;
-with Interfaces;
 with Audiolib.Internal.Codecs.AAC;
 with Audiolib.Internal.Codecs.AC3;
 with Audiolib.Internal.Codecs.AMR;
@@ -511,6 +510,8 @@ package body Audiolib.Decoders is
             Result.Channels := Format.Channels;
             Result.Layout := Format.Layout;
             Result.Byte_Stream := Format.Framed;
+            Result.Mask_Known := Format.Mask_Known;
+            Result.Mask := Format.Mask;
             Result.Setup_Given := Format.Setup_Last - Format.Setup_First >= 1;
             if Format.Codec = ADPCM then
                Result.Setup := Byte_Holders.To_Holder (Private_Data);
@@ -560,6 +561,8 @@ package body Audiolib.Decoders is
                  (Kind           => (if Stream.Kind = Descriptions.Float_Samples then Audiolib.PCM_Layouts.IEEE_Float
                                      else Audiolib.PCM_Layouts.Signed_Integer),
                   Container_Bits => Stream.Bits, Valid_Bits => Stream.Bits, others => <>);
+               Config.Mask_Known := Stream.Mask_Known;
+               Config.Mask := Stream.Mask;
             end if;
          end;
          return;
@@ -630,6 +633,17 @@ package body Audiolib.Decoders is
       when Storage_Error =>
          null;   --  Configure will tell
    end Examine;
+
+   function Can_Start (Config : Configuration; Packet : Byte_Array) return Boolean is
+      Parsed  : Internal.AAC.Configuration;
+      Problem : Internal.AAC.Problem;
+   begin
+      if Config.Codec /= AAC or else Config.Setup.Is_Empty or else Packet'Length = 0 then
+         return True;
+      end if;
+      Internal.AAC.Parse_Configuration (Config.Setup.Element, Parsed, Problem);
+      return Problem /= Internal.AAC.No_Problem or else Internal.AAC.Independent (Parsed, Packet (Packet'First));
+   end Can_Start;
 
    function Latency (Config : Configuration) return Natural is
       Parsed  : Internal.AAC.Configuration;
@@ -727,6 +741,11 @@ package body Audiolib.Decoders is
          Bounds, Item.Info, Item.Diags, Status);
       if Status /= Ok then
          Free (Item.Impl);
+      elsif Config.Codec in PCM | WavPack and then Config.Mask_Known then
+         --  The channel mask of an extensible wave format or a WavPack block, as the readers of files take it.
+         Item.Info.Channel_Mask_Known := True;
+         Item.Info.Channel_Mask := Config.Mask;
+         Item.Info.Positions := Descriptions.Positions_Of_Mask (Config.Mask, Item.Info.Channels);
       end if;
    end Configure;
 

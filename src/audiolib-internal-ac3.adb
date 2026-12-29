@@ -102,8 +102,13 @@ package body Audiolib.Internal.AC3 is
       Right_Height    => Descriptions.Top_Front_Right,
       Centre_Height   => Descriptions.Top_Front_Center,
       LFE             => Descriptions.Low_Frequency,
-      Left_Direct | Right_Direct | Left_Wide | Right_Wide | Left_Top | Right_Top | Second_LFE
-                      => Descriptions.Unassigned];
+      Left_Direct     => Descriptions.Surround_Direct_Left,
+      Right_Direct    => Descriptions.Surround_Direct_Right,
+      Left_Wide       => Descriptions.Front_Wide_Left,
+      Right_Wide      => Descriptions.Front_Wide_Right,
+      Left_Top        => Descriptions.Top_Side_Left,
+      Right_Top       => Descriptions.Top_Side_Right,
+      Second_LFE      => Descriptions.Low_Frequency_2];
 
    function Layout_Of (Set : Location_Set; Dual : Boolean := False) return Channel_Layout is
       Result : Channel_Layout;
@@ -124,17 +129,12 @@ package body Audiolib.Internal.AC3 is
          Result.Dual := True;
          return Result;
       end if;
-      for P in Descriptions.Front_Left .. Descriptions.Top_Back_Right loop
+      for P in Descriptions.Front_Left .. Descriptions.Bottom_Front_Right loop
          for L in Location loop
             if Set (L) and then Position_Of (L) = P then
                Append (L, P);
             end if;
          end loop;
-      end loop;
-      for L in Location loop
-         if Set (L) and then Position_Of (L) = Descriptions.Unassigned then
-            Append (L, Descriptions.Unassigned);
-         end if;
       end loop;
       if Result.Count = 1 and then Set (Centre) then
          Result.Positions (1) := Descriptions.Mono;

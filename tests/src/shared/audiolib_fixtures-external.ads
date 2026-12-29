@@ -3,7 +3,7 @@
 --  @description
 --  The FLAC decoder testbench of the IETF CELLAR working group (CC0-1.0) is fetched at test time by
 --  fetch_vectors at a pinned commit, the Opus test vectors of RFC 8251 section 11 as their pinned archive, and
---  the AAC conformance streams of ISO/IEC 14496-26 , the AC-3 samples of
+--  the AAC conformance streams of ISO/IEC 14496-26 and ISO/IEC 23003-3, the AC-3 samples of
 --  FFmpeg's test collection and the MPEG audio test vectors of minimp3 file by file.
 --  None is committed, and every file is pinned by size and SHA-256 here.
 package Audiolib_Fixtures.External is
@@ -17,13 +17,14 @@ package Audiolib_Fixtures.External is
    --  @enum Faulty Files that violate the format: rejected or reported damaged.
    --  @enum Opus_Vector An Opus test vector: a .bit stream with its .dec and m.dec reference outputs.
    --  @enum AAC_Conformance An AAC stream in MP4 or a reference waveform of ISO/IEC 14496-26.
+   --  @enum USAC_Conformance An xHE-AAC stream in MP4 or its reference waveform, of ISO/IEC 23003-3.
    --  @enum AC3_Sample An AC-3 or Enhanced AC-3 stream, or its reference samples, of FFmpeg's test collection.
    --  @enum DTS_Sample A DTS or DTS-HD stream, or its reference samples, of FFmpeg's test collection.
    --  @enum MPEG_Vector An MPEG audio stream, or its reference samples, of the test vectors of minimp3.
    --  @enum Lossless_Sample A WavPack, TTA, MLP or TrueHD file of FFmpeg's test collection.
    type Group_Kind is
-     (Subset, Uncommon, Faulty, Opus_Vector, AAC_Conformance, AC3_Sample, DTS_Sample, MPEG_Vector,
-      Lossless_Sample);
+     (Subset, Uncommon, Faulty, Opus_Vector, AAC_Conformance, USAC_Conformance, AC3_Sample, DTS_Sample,
+      MPEG_Vector, Lossless_Sample);
 
    --  One file of a corpus.
    --  @field Group Its group.
@@ -1076,6 +1077,232 @@ package Audiolib_Fixtures.External is
       (AAC_Conformance,
        new String'("al960_sbr_ps_03.mp4"),
        27_603, "0445a467d376f0fd81e0ff5101e032956c1ef0e447765a89f1f77f4ce08954c8")];
+
+   --  The conformance streams of ISO/IEC 23003-3 (Unified Speech and Audio Coding) and their reference waveforms:
+   --  NAME.mp4 and NAME.wav. ISO offers them only as one archive of 3.4 GB, so fetch_vectors downloads just the parts
+   --  of it that hold these files.
+   USAC_Archive_URL : constant String :=
+     "https://standards.iso.org/iso-iec/23003/-3/ed-2/en/ISO_IEC_23003-3_2019(E)_Conformance_Sequences.zip";
+
+   --  The directory below tests/fixtures/external they are fetched into.
+   USAC_Directory : constant String := "usac-conformance";
+
+   --  Streams that together use every coding tool of the Extended High Efficiency AAC profile.
+   USAC_Files : constant Corpus_Files :=
+     [(USAC_Conformance,
+       new String'("Fd_1_c1_46008.mp4"),
+       84_826, "95deff3f32540747c5fb672cf2e153471d7df2d7c550d3b742f2931067e6aece"),
+      (USAC_Conformance,
+       new String'("Fd_1_c1_46008.wav"),
+       2_760_524, "e91ce77f98f16b0fc5c11ebd6c5ee1a7f26a916376cb34562932d5ca7269c496"),
+      (USAC_Conformance,
+       new String'("Fd_1_c0_Nf_0x0c.mp4"),
+       62_578, "e9d5e7a4cbd658f2f6c0e571901b0602ed437efe6ea0a05597aec5c322383c5b"),
+      (USAC_Conformance,
+       new String'("Fd_1_c0_Nf_0x0c.wav"),
+       661_544, "ae208414b2093abfd29d449ed5d27265f5905507c9962949f3f22a6ba98ba1ef"),
+      (USAC_Conformance,
+       new String'("Fd_2_c1_TnsSfbCp_0x0c.mp4"),
+       244_639, "7f1d64fa8252f1706b40098aeb32eed7e24e28321e3322230de494bfe4cdc379"),
+      (USAC_Conformance,
+       new String'("Fd_2_c1_TnsSfbCp_0x0c.wav"),
+       1_323_050, "015a02a026c9b7bc7d027053c97ef045d4be04a644a9df6edbf198582406c19b"),
+      (USAC_Conformance,
+       new String'("Fd_2_c0_WinNfSfb_0x0c.mp4"),
+       123_178, "24aac0e2f3fc938db0f05c0d15eff7ffa492cf4a9857b5f472287a0b20887c7e"),
+      (USAC_Conformance,
+       new String'("Fd_2_c0_WinNfSfb_0x0c.wav"),
+       1_323_050, "cb4214758f94cee1b53dfd04f06724072524c9cca57cb819d1654879d9cd1d1e"),
+      (USAC_Conformance,
+       new String'("Lpd_1_c0_Tcx_0x1b.mp4"),
+       155_909, "265859c7d52bedf925a5051f0734ffb49d42064902d5f2c6f1169884194b656f"),
+      (USAC_Conformance,
+       new String'("Lpd_1_c0_Tcx_0x1b.wav"),
+       1_935_017, "bbab2af11738456d08a1d11a03ed809cd4727e39faca1d3256f5f3ef58457c7f"),
+      (USAC_Conformance,
+       new String'("Lpd_2_c1_Ace_0x1a.mp4"),
+       292_165, "0786d8797500e356b3d213f9b3871af93fe3df51c47c13add08009034db22b25"),
+      (USAC_Conformance,
+       new String'("Lpd_2_c1_Ace_0x1a.wav"),
+       4_901_924, "99d6397b0b4ebcbbf6f4d09c902dd00860870de32757538ab89f6f50392bb915"),
+      (USAC_Conformance,
+       new String'("Lpd_2_c1_Bpfs_0x1a.mp4"),
+       390_549, "4f8ab9628afe2c9c64922bcf2aad6d452f92e2a7db1ecfddc6ca3f9a6f09feca"),
+      (USAC_Conformance,
+       new String'("Lpd_2_c1_Bpfs_0x1a.wav"),
+       6_558_032, "be94b6a68b4f32878a07ed2dbfbc0f76a4d301af5e622bc3ecb4d5fce6bbd57d"),
+      (USAC_Conformance,
+       new String'("Cct_1_c0_FltCnf_0x16.mp4"),
+       128_527, "709513e57f7fa0bac413e87783f1b27fce5ece1fac17479f2f3bd54347fd17f2"),
+      (USAC_Conformance,
+       new String'("Cct_1_c0_FltCnf_0x16.wav"),
+       1_859_078, "6c68fa809e666e9a4d8d93b196b007058d0c12506dbc5209f0ab081c8f8b3fee"),
+      (USAC_Conformance,
+       new String'("Cct_2_c1_FltsCnf_0x1a.mp4"),
+       263_124, "4e1253dfdbd15964f023cc11a1f518ece52b510881967145399bbf17cbb24172"),
+      (USAC_Conformance,
+       new String'("Cct_2_c1_FltsCnf_0x1a.wav"),
+       4_957_346, "ba339841c2e6e3f756b21446a3852a4cd801e10143fd8fc0a9fc4d28e8cbe39c"),
+      (USAC_Conformance,
+       new String'("eSbr_1_c2_Xp_0x03.mp4"),
+       110_290, "160a0f59f6f48a63d463c1dd9f252644b8a4ad026aee65bf1f9c57bb7b449e46"),
+      (USAC_Conformance,
+       new String'("eSbr_1_c2_Xp_0x03.wav"),
+       1_924_540, "61b753d3526473cc1c6a5b48eeef8f28cf0f7219ae6c983008c9de9c861b0e5b"),
+      (USAC_Conformance,
+       new String'("eSbr_1_c3_Pvc_0x03.mp4"),
+       18_048, "454f8f34dca13726f3532513021f8e45e68f0d1d26bb54bec8617612309ed7cc"),
+      (USAC_Conformance,
+       new String'("eSbr_1_c3_Pvc_0x03.wav"),
+       764_712, "ea01d7c1e6f289370eb3d6955881908b978cbb4275c247a3d068de91e354b2e5"),
+      (USAC_Conformance,
+       new String'("eSbr_1_c3_Tes_0x15.mp4"),
+       75_490, "4b807013e9333d0a81956fde07836272f2bae2328d403788d75e10f841cb2e22"),
+      (USAC_Conformance,
+       new String'("eSbr_1_c3_Tes_0x15.wav"),
+       1_864_364, "0dfd3f21c064662aa26480a5e65c4b41366216117887303e80553205faf633d3"),
+      (USAC_Conformance,
+       new String'("eSbr_1_c4_Htq_0x03.mp4"),
+       123_693, "fff9accd000ddd03c399fc0fb55d8e92d28f1d2e64f4a31c27b7bccef4933add"),
+      (USAC_Conformance,
+       new String'("eSbr_1_c4_Htq_0x03.wav"),
+       2_160_168, "67002428ec932ac4b3fd3832e15fec5f517b73a47e25125cdeaa399d85bba37d"),
+      (USAC_Conformance,
+       new String'("eSbr_2_c3_CmMps0_0x03.mp4"),
+       93_721, "83c6c5b566f22238760d6b925d83dcf979b8935fc05d27e71e0b398749765c0e"),
+      (USAC_Conformance,
+       new String'("eSbr_2_c3_CmMps0_0x03.wav"),
+       3_252_782, "7aa7147eacc9a14466e9cc1ee5e709369dda341dd9b923529cb9e067b96316e4"),
+      (USAC_Conformance,
+       new String'("eSbr_2_c2_Mps3_0x03.mp4"),
+       93_668, "c1aacfe73c5b6d088e10167ffa9e677dfa6d1c365447d1e2ea3509d1bce47fd2"),
+      (USAC_Conformance,
+       new String'("eSbr_2_c2_Mps3_0x03.wav"),
+       4_320_178, "0fe283e4094d7945a403eab6dbd20dff897f6900b60a79185fa4a69b80f1c145"),
+      (USAC_Conformance,
+       new String'("eSbr_2_c4_Mps2_0x03.mp4"),
+       94_180, "e6d2b841aa419319e510b779c479e64f9c43e22ac81264c1ae729af460ae7fa7"),
+      (USAC_Conformance,
+       new String'("eSbr_2_c4_Mps2_0x03.wav"),
+       4_320_178, "65d6a87b982d832600a6b13235532a742345acee761033178cfdf9ff1943a701"),
+      (USAC_Conformance,
+       new String'("Mps_2_c3_fr1_Sc1_Pc_0x11.mp4"),
+       124_734, "8b4f3c2cbd81046f967de9386ba8700133173d00b1508d085afc21df4ca3252a"),
+      (USAC_Conformance,
+       new String'("Mps_2_c3_fr1_Sc1_Pc_0x11.wav"),
+       7_200_878, "36018ff2bc59cfe6504772a6c32f18f5ae0eac4af9f8719bcc9a23decb4acd5b"),
+      (USAC_Conformance,
+       new String'("Mps_2_c3_fr1_Sc1_Smg_0x03.mp4"),
+       63_203, "fc5dce78ba78dfef9071fc4806873d3e300aa7abf1ec63cdb9ec4e0978fd8115"),
+      (USAC_Conformance,
+       new String'("Mps_2_c3_fr1_Sc1_Smg_0x03.wav"),
+       4_320_184, "4c24d44315745bf29f38146f6ae034a92e450792fd96ebfba8f786816a2e7ad0"),
+      (USAC_Conformance,
+       new String'("Mps_2_c4_fr1_Sc1_Tsd_0x11.mp4"),
+       124_069, "776c86e30e6e9cc7f98560eff05437ccce2342cf9d9f2576fbfd3f9987f7248d"),
+      (USAC_Conformance,
+       new String'("Mps_2_c4_fr1_Sc1_Tsd_0x11.wav"),
+       7_200_050, "ac7dabc7b6b2824d889d2ee247358841bf30db658b4db669e5b9a5175dbdd9d5"),
+      (USAC_Conformance,
+       new String'("Mps_2_c3_fr1_Sc1_Tse1_0x03.mp4"),
+       63_203, "ffcfd9184b5ec35d0288a1fa66b7ccaf700b7a9cc3ace4430dd4f807cb6f12d5"),
+      (USAC_Conformance,
+       new String'("Mps_2_c3_fr1_Sc1_Tse1_0x03.wav"),
+       4_320_184, "fd7cf32016748f362adc901b3ec1ca4ac63db863edc82ac3df8ecee74e59b7b1"),
+      (USAC_Conformance,
+       new String'("Mps_2_c3_fr1_Sc1_Tse2_0x03.mp4"),
+       63_203, "d6925b8bb02c5cbd0c39a4b7dd6c1a8436dbfe6073fcd0ee03885ed0b4867a50"),
+      (USAC_Conformance,
+       new String'("Mps_2_c3_fr1_Sc1_Tse2_0x03.wav"),
+       4_320_184, "0501c0e5aca9e226eed7aa8d6d31ffa32dc3ce0769bb1aca31380e6996babda0"),
+      (USAC_Conformance,
+       new String'("Mps_2_c3_fr1_Sc3_RmPcPlr_0x03.mp4"),
+       245_808, "f0542ae4b36f87a15c6f0e77a24738261ea5f4968ff2239e4b6ee75ac1adabce"),
+      (USAC_Conformance,
+       new String'("Mps_2_c3_fr1_Sc3_RmPcPlr_0x03.wav"),
+       8_640_050, "3fe14fd8fddf8dc5aec98fbb640cd67dbe85fbb69a53e24610bde01248b58345"),
+      (USAC_Conformance,
+       new String'("Mps_2_c2_fr1_Sc1_Dc2_0x03.mp4"),
+       94_053, "0a9b194729edf479c9247c78ac1869f912ea6944e2876e22977ff779adb367bb"),
+      (USAC_Conformance,
+       new String'("Mps_2_c2_fr1_Sc1_Dc2_0x03.wav"),
+       3_252_782, "29d73a18c1e8d67e29445841f17a32ebaaea16176e3e0871cb636ccce8e62bbe"),
+      (USAC_Conformance,
+       new String'("Mps_2_c3_fr7_Sc1_0x03.mp4"),
+       59_508, "486018672cc3100bd0fdddc6ba84163f1cbd8cccf36096d7893381200bc30a55"),
+      (USAC_Conformance,
+       new String'("Mps_2_c3_fr7_Sc1_0x03.wav"),
+       4_320_170, "2ea3086416132978a2cf8966bf87e43cc2e1186a5c4ae0e1888be211f9eb0712"),
+      (USAC_Conformance,
+       new String'("Ext_1_c3_I-foo-0_0x03.mp4"),
+       32_950, "e556eaaf577f40e4b1259d56c159cedbd03970cc88c1dafdc43e61f5ee4be289"),
+      (USAC_Conformance,
+       new String'("Ext_1_c3_I-foo-0_0x03.wav"),
+       2_160_170, "6493833f50643b2b5dcc52c6d3177533659a52c4cad083b2058d86098c2388fe")];
+
+   --  Where a file is in the archive.
+   --  @field First The offset of its compressed data (Deflate).
+   --  @field Size Their size in bytes.
+   type Archive_Place is record
+      First : Long_Long_Integer;
+      Size  : Positive;
+   end record;
+
+   --  The places of several files.
+   type Archive_Places is array (Positive range <>) of Archive_Place;
+
+   --  The places of USAC_Files.
+   USAC_Places : constant Archive_Places :=
+     [(23_090_174, 72_784),
+      (663_518_946, 2_750_635),
+      (17_379_072, 61_376),
+      (464_740_965, 613_803),
+      (71_853_091, 97_972),
+      (2_120_749_860, 1_254_257),
+      (47_266_716, 61_399),
+      (1_412_432_183, 1_212_529),
+      (88_438_860, 72_734),
+      (2_644_836_918, 1_649_403),
+      (90_348_180, 178_300),
+      (2_686_888_226, 4_103_416),
+      (91_877_600, 244_767),
+      (2_723_454_243, 5_520_473),
+      (978_069, 125_792),
+      (127_278_729, 1_736_366),
+      (11_586_402, 260_184),
+      (288_842_322, 4_720_305),
+      (13_221_214, 16_205),
+      (316_444_769, 1_845_296),
+      (13_954_852, 3_931),
+      (332_949_294, 596_992),
+      (14_111_505, 7_512),
+      (338_477_738, 1_732_463),
+      (14_424_864, 122_319),
+      (351_717_687, 2_056_139),
+      (15_060_710, 92_064),
+      (375_923_208, 3_120_431),
+      (14_968_974, 91_667),
+      (371_749_902, 4_173_237),
+      (15_450_784, 91_863),
+      (395_709_109, 4_171_923),
+      (109_104_154, 121_312),
+      (3_289_822_113, 6_926_854),
+      (109_340_252, 59_979),
+      (3_305_064_366, 4_158_177),
+      (113_216_656, 121_796),
+      (3_471_183_398, 6_056_952),
+      (109_519_197, 60_674),
+      (3_317_548_126, 4_159_287),
+      (109_579_945, 60_323),
+      (3_321_707_487, 4_159_864),
+      (111_508_173, 221_482),
+      (3_396_420_204, 8_292_479),
+      (92_813_397, 92_104),
+      (2_745_152_832, 3_075_599),
+      (113_159_005, 57_578),
+      (3_467_019_977, 4_163_348),
+      (15_878_550, 30_874),
+      (408_115_397, 2_030_785)];
 
    --  The names of the files of Files that are missing in Directory or differ in size or SHA-256, at most five,
    --  or "" when all match.

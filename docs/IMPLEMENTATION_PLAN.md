@@ -76,7 +76,7 @@ The requirements here are normative unless labelled an example, a target or a de
   Only the first sound track is read, with its `mp4a` sample entry; movie fragments are not. audiolib still does not
   depend on videolib.
 - Owner decision 2026-12-28: the audio formats left out before are implemented too, HE-AAC first (M15), then TTA,
-  WavPack and the remaining uncompressed files (M16), Speex (M17), AMR (M18), DTS-HD (M19) and TrueHD (M20), as the audio
+  WavPack and the remaining uncompressed files (M16), Speex (M17), AMR (M18), DTS-HD (M19) and TrueHD (M20), and Extended HE-AAC (M21), as the audio
   part of videolib's M32.
 
 ## 2. Standards and test material
@@ -135,7 +135,7 @@ in `docs/SPECIFICATION.md` for owner review.
 | FLAC | Native streams (`fLaC`) and Ogg FLAC; every metadata block type parsed or skipped within limits; all subframe types, orders, partitions, wasted bits and stereo decorrelations; bit depths 4 to 32; CRC-8, CRC-16 and the STREAMINFO MD5 verified; seek table and bisection seeking |
 | Vorbis | Ogg Vorbis I; all codebook lookup types, floor 0 and floor 1, residue 0, 1 and 2, every mapping and mode; chained streams are reported, the first logical Vorbis stream is decoded; granule-exact seeking with pre-skip and end trimming |
 | Opus | SILK, CELT and hybrid packets of every configuration, code 0 to 3 framing, mono and stereo streams, decoded at 48 kHz; Ogg Opus with channel mapping families 0, 1 and 255 (multistream), pre-skip, output gain, end trimming and exact seeking with pre-roll |
-| AAC | The Low Complexity, Main, Scalable Sampling Rate and Long Term Prediction profiles with blocks of 1024 or 960 samples, 7.35 to 96 kHz, channel configurations 1 to 7 and program configurations; ADTS files with exact length and seeking (M6); High Efficiency AAC with band replication and parametric stereo (M15) |
+| AAC | The Low Complexity, Main, Scalable Sampling Rate and Long Term Prediction profiles with blocks of 1024 or 960 samples, 7.35 to 96 kHz, channel configurations 1 to 7 and program configurations; ADTS files with exact length and seeking (M6); High Efficiency AAC with band replication and parametric stereo (M15); Extended High Efficiency AAC (M21) |
 | AC-3 | AC-3 and Enhanced AC-3 at 32, 44.1 and 48 kHz with every coding mode, dependent substreams; raw streams with exact length and seeking (M7) |
 | ALAC | Packets of 16, 20, 24 and 32 bits with 1 to 8 channels (M9) |
 | MPEG audio | MPEG-1 and MPEG-2 Layers I, II and III and MPEG-2.5 Layer III, 1 and 2 channels, every bit rate and free format; raw streams with exact length and seeking (M10) |
@@ -552,6 +552,27 @@ Tasks: major syncs, substreams, restart headers and parameters, codes, filters, 
 - M20-03: damage costs the units up to the next major sync and no time; limits, cut files, foreign bytes and streams that change are
   reported.
 - M20-04: mutated streams and packets never raise.
+
+### M21 — Extended HE-AAC
+
+Tasks: Unified Speech and Audio Coding: configurations, spectral coding, linear prediction, enhanced band replication,
+parametric stereo, units to start at; packets and MP4 files.
+
+- M21-01: configurations give the rate and channels of the reference waveforms; wrong and unsupported ones their documented
+  status.
+- M21-02: ISO/IEC 23003-3 streams that use every tool equal the reference waveforms.
+- M21-03: seeks find a unit to start at and give the samples of the linear decode, but for added noise.
+- M21-04: mutated packets and configurations never raise and give finite samples.
+
+### M22 — Mixing down
+
+Tasks: gains from surround sound to stereo and mono, mixing of buffers, the order of channels, names for every position of the
+supported formats.
+
+- M22-01: the gains for left, right, centre and two surround channels equal Table 2 of ITU-R BS.775-4, Annex 4.
+- M22-02: every position has its documented gain; layouts without positions are taken in their usual order; a safe mix stays in range.
+- M22-03: mixed samples equal the sum of the channels times their gains, integers rounded and clamped.
+- M22-04: channels can be put in the order of a channel mask.
 
 ## 10. Definition of done
 

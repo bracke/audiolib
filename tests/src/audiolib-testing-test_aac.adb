@@ -262,8 +262,10 @@ package body Audiolib.Testing.Test_AAC is
          Layout (ASC (4, 2, Object_Type), [Front_Left, Front_Right, others => Unassigned], 2,
                  "audio object type" & Object_Type'Image);
       end loop;
-      Expect (F.From_Bits ("11111" & "001010" & "0100" & "0010" & "000"), Unsupported_Feature, DG.Aac_Unsupported,
-              "an escaped audio object type (xHE-AAC)");
+      Expect (F.From_Bits ("11111" & "000111" & "0100" & "0010" & "000"), Unsupported_Feature, DG.Aac_Unsupported,
+              "an escaped audio object type (AAC-ELD)");
+      Expect (F.From_Bits ("11111" & "001010" & "0100" & "0010" & "000"), Malformed, DG.Aac_Bad_Configuration,
+              "a cut configuration of xHE-AAC");
       Expect (ASC (4, 2, 0), Malformed, DG.Aac_Bad_Configuration, "audio object type 0");
       Layout (ASC (4, 2, Tail => "100"), [Front_Left, Front_Right, others => Unassigned], 2, "960-sample frames");
       Expect (ASC (4, 11), Unsupported_Feature, DG.Aac_Unsupported, "channel configuration 11");

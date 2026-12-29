@@ -298,6 +298,38 @@ procedure Fuzz_Audio is
             end if;
          end loop;
       end;
+      --  xHE-AAC: the input as a unit to start at and as the next one, for each way of coding a channel or a pair, and
+      --  as the configuration.
+      for Setup in 1 .. 8 loop
+         Audiolib.Decoders.From_Container
+           ("mp4a", (case Setup is
+                        when 1 => [16#F9#, 16#46#, 16#23#, 16#21#, 16#01#, 16#00#],   --  one channel
+                        when 2 => [16#F9#, 16#46#, 16#43#, 16#22#, 16#05#, 16#00#],   --  two channels
+                        when 3 =>   --  band replication by three eighths, harmonic
+                          [16#F9#, 16#46#, 16#43#, 16#42#, 16#05#, 16#8B#, 16#20#],
+                        when 4 =>   --  four times, predicted envelopes
+                          [16#F9#, 16#46#, 16#23#, 16#81#, 16#01#, 16#EB#, 16#20#],
+                        when 5 =>   --  stereo of one channel
+                          [16#F9#, 16#46#, 16#43#, 16#62#, 16#05#, 16#8B#, 16#22#, 16#42#, 16#72#, 16#80#],
+                        when 6 =>   --  with a residual
+                          [16#F9#, 16#46#, 16#43#, 16#62#, 16#05#, 16#4B#, 16#24#, 16#44#, 16#72#, 16#9E#, 16#00#],
+                        when 7 =>   --  and before replication
+                          [16#F9#, 16#46#, 16#43#, 16#62#, 16#05#, 16#8B#, 16#26#, 16#42#, 16#72#, 16#9E#],
+                        when others =>
+                          [16#F9#, 16#46#] & Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                                                                                   (Input'Length, 64) - 1)),
+            0, 0, 0, Config, Diags, S);
+         if S = Audiolib.Ok then
+            Dec.Configure (Config, S, Fuzz_Limits);
+            if S = Audiolib.Ok and then Input'Length > 0 then
+               for Trial in Ada.Streams.Stream_Element_Offset range 1 .. 3 loop
+                  Dec.Decode ([Input (Input'First) or (if Trial = 1 then 16#80# else 0)]
+                              & Input (Input'First + 1 .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                                                                         (Input'Length, 4_096) / Trial - 1), Buffer, S);
+               end loop;
+            end if;
+         end if;
+      end loop;
       --  AC-3 frames: the input behind a configuration of six channels, and as the configuration.
       for Id of AC3_Identifiers loop
          Audiolib.Decoders.From_Container (Id.all, [1 .. 0 => 0], 48_000, 6, 0, Config, Diags, S);

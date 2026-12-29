@@ -101,3 +101,12 @@
   stream of one coded channel can give two. The warning `aac_band_replication` now means that band replication begins in a
   stream whose decoder was not told of it. `Decoders.Latency` tells how far decoded sound lags behind its packets, which MP4 files
   now take into account.
+- M21: Extended HE-AAC (Unified Speech and Audio Coding) in MP4 files and in packets of `mp4a` and `A_AAC`: speech and spectral coding,
+  enhanced band replication up to four times the coded rate, parametric stereo, units with pre-roll; 25 of ISO's streams
+  against their waveforms; fuzzing. A packet can now give 4096 sample frames. `Decoders.Can_Start` tells whether decoding can start
+  at a packet, which in this format most do not allow. `fetch_vectors` takes the streams out of ISO's archive.
+- HE-AAC: where the last copied piece of the spectrum is too small and left out, the limiter of band replication now takes the
+  top of the range as a border, as the standard does; the level of single bands was wrong there.
+- M22: mixing down to stereo and mono with the gains of ITU-R BS.775 and channels in channel-mask order (`Audiolib.Mixing`);
+  names for the direct surround, wide, upper side, lower front and second low-frequency channels; the channel mask of
+  an extensible WAVEFORMATEX for PCM packets.

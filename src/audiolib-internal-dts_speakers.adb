@@ -22,12 +22,12 @@ package body Audiolib.Internal.DTS_Speakers is
       Left_Height      => Top_Front_Left,
       Centre_Height    => Top_Front_Center,
       Right_Height     => Top_Front_Right,
-      Second_Low       => Low_Frequency,
+      Second_Low       => Low_Frequency_2,
       Left_Wide        => Front_Left_Of_Center,
       Right_Wide       => Front_Right_Of_Center,
       Overhead         => Top_Center,
-      Left_High_Side   => Top_Front_Left,
-      Right_High_Side  => Top_Front_Right,
+      Left_High_Side   => Top_Side_Left,
+      Right_High_Side  => Top_Side_Right,
       Centre_High_Rear => Top_Back_Center,
       Left_High_Rear   => Top_Back_Left,
       Right_High_Rear  => Top_Back_Right,
@@ -72,7 +72,7 @@ package body Audiolib.Internal.DTS_Speakers is
          Result.Dual := True;
          return Result;
       end if;
-      for Position in Front_Left .. Top_Back_Right loop
+      for Position in Front_Left .. Bottom_Front_Right loop
          for S in Speaker loop
             if Left_Over (S)
               and then Position =

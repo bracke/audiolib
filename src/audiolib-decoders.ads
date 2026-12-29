@@ -5,6 +5,7 @@ with Audiolib.Descriptions;
 with Audiolib.Diagnostics;
 with Audiolib.Limits;
 with Audiolib.PCM_Layouts;
+with Interfaces;
 private with Ada.Finalization;
 private with Audiolib.Internal.Codecs;
 
@@ -45,7 +46,8 @@ package Audiolib.Decoders is
    --  channel becomes two unless it is known that it has no parametric stereo. What the AudioSpecificConfig leaves
    --  unsaid comes from the identifier (A_AAC/MPEG4/LC/SBR), a Sample_Rate of twice the coded one, or Examine. The
    --  first block after Configure or Reset lacks its history and is faded in. Dropping the encoder's delay (an edit
-   --  list, CodecDelay) is the container's task.
+   --  list, CodecDelay) is the container's task. Extended HE-AAC (object type 42) states everything itself: a packet
+   --  gives 768 to 4096 frames, and decoding starts at certain packets only (Can_Start).
    --  Opus in ISO BMFF: Opus (Private_Data is the dOps box payload, version 0); packets as for A_OPUS.
    --  AC-3: ac-3 (Private_Data is the dac3 box payload), ec-3 (the dec3 payload), A_AC3 and A_EAC3; Private_Data may
    --  also be a first frame, or empty when Sample_Rate and Channels are given. Every packet is one or more access
@@ -87,6 +89,9 @@ package Audiolib.Decoders is
    --  @field Byte_Stream Whether packets are pieces of a stream, cut without regard to its frames (AVI, WAVE).
    --  @field Setup_Given Whether Setup came with the format of a Byte_Stream; AAC without ADTS headers is then one
    --  raw block in each packet.
+   --  @field Mask_Known Whether Mask is known (from an extensible WAVEFORMATEX, or a WavPack block after
+   --  Examine).
+   --  @field Mask The channel mask of PCM and WavPack.
    type Configuration is record
       Codec       : Codec_Id := Unknown_Codec;
       Sample_Rate : Natural := 0;
@@ -95,6 +100,8 @@ package Audiolib.Decoders is
       Setup       : Byte_Holders.Holder;
       Byte_Stream : Boolean := False;
       Setup_Given : Boolean := False;
+      Mask_Known  : Boolean := False;
+      Mask        : Interfaces.Unsigned_32 := 0;
    end record;
 
    --  A configuration from a container's codec identifier and configuration bytes.
@@ -131,6 +138,14 @@ package Audiolib.Decoders is
    --  @param Config The configuration, after Examine.
    --  @return The sample frames.
    function Latency (Config : Configuration) return Natural;
+
+   --  Whether decoding can start at a packet. In Extended HE-AAC most packets need the ones before them: after
+   --  Configure or Reset, a decoder gives silence until one comes that does not. A container that seeks goes back to
+   --  such a one, and a few further for the sound to settle. Every packet of other codecs gives True, whatever it is.
+   --  @param Config The configuration.
+   --  @param Packet The packet.
+   --  @return Whether it needs no other before it.
+   function Can_Start (Config : Configuration; Packet : Byte_Array) return Boolean;
 
    --  A packet decoder.
    type Decoder is tagged limited private;

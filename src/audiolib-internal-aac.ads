@@ -4,20 +4,22 @@ with Audiolib.Descriptions;
 with Audiolib.Internal.AAC_Tables;
 private with Audiolib.Internal.AAC_Band_Replication;
 with Audiolib.Internal.MDCT;
+with Audiolib.Internal.USAC;
 
 --  MPEG-4 AAC, the Low Complexity, Main and Long Term Prediction profiles, with 1024-line frames
 --  or, when the configuration says so, 960-line ones (ISO/IEC 14496-3 subpart 4): the configuration, the ADTS
 --  frame header and the decoding of raw data blocks. On top of them, High Efficiency AAC: spectral band replication
---  and parametric stereo.
+--  and parametric stereo. Extended High Efficiency AAC is another codec, Unified Speech and Audio Coding, behind the
+--  same configuration.
 --  docs/STANDARDS.md says what it was written from.
 package Audiolib.Internal.AAC is
 
    use type Byte_Offset;
 
    --  The most sample frames coded in one raw data block, and those of nearly every stream. Band replication doubles
-   --  them.
+   --  them, and in Unified Speech and Audio Coding it can give four times as many.
    Frame_Length      : constant := 1_024;
-   Max_Output_Length : constant := 2 * Frame_Length;
+   Max_Output_Length : constant := 4 * Frame_Length;
 
    --  The channel elements a configuration can hold: 15 front, 15 side, 15 back and 3 low-frequency ones.
    Max_Elements : constant := 48;
@@ -42,8 +44,8 @@ package Audiolib.Internal.AAC is
    --  use something this decoder leaves out.
    type Problem is
      (No_Problem, Truncated, Reserved_Value, Bad_Bands, Bad_Section, Bad_Scale_Factor, Bad_Spectrum, Bad_Pulse,
-      Bad_Shaping, Unexpected_Element, Missing_Element, No_Channels,
-      Other_Profile, Unsupported_Layout, Prediction,
+      Bad_Shaping, Bad_Stereo, Bad_Replication, Unexpected_Element, Missing_Element, No_Channels,
+      Other_Profile, Unsupported_Layout, Unsupported_Tool, Prediction,
       Layout_Change);
 
    subtype Unsupported_Problem is Problem range Other_Profile .. Layout_Change;
@@ -72,6 +74,8 @@ package Audiolib.Internal.AAC is
    --  @field Band_Replication Whether the upper half of the spectrum is made by spectral band replication.
    --  @field Halved Whether its output has the rate of the coded signal and not twice that.
    --  @field Parametric_Stereo Whether the single channel comes with a description of two.
+   --  @field Unified Whether it is Unified Speech and Audio Coding, configured by Speech_And_Audio; of the other
+   --  fields, only the rate, the channels and their positions count then.
    type Configuration is record
       Profile          : Profile_Kind := Low_Complexity;
       Sample_Rate      : Natural := 0;
@@ -88,6 +92,8 @@ package Audiolib.Internal.AAC is
       Band_Replication  : Presence := Unknown;
       Halved            : Boolean := False;
       Parametric_Stereo : Presence := Unknown;
+      Unified           : Boolean := False;
+      Speech_And_Audio  : USAC.Configuration;
    end record;
 
    --  Whether the output has twice the rate of the coded signal.
@@ -114,7 +120,8 @@ package Audiolib.Internal.AAC is
 
    --  The sample frames each block gives.
    function Output_Length (Config : Configuration) return Positive is
-     (if Doubled (Config) then 2 * Block_Length (Config.Compact) else Block_Length (Config.Compact));
+     (if Config.Unified then Config.Speech_And_Audio.Output_Length
+      elsif Doubled (Config) then 2 * Block_Length (Config.Compact) else Block_Length (Config.Compact));
 
    --  How many sample frames the output of a block lags behind the block's time: the filters of band replication delay
    --  the sound by 481 frames of the coded rate (ISO/IEC 14496-3 table 1.34), which containers leave to the decoder.
@@ -161,7 +168,8 @@ package Audiolib.Internal.AAC is
    --  Band replication lays out its bands when a header comes, at least twice a second, and its smoothing
    --  and the delays of parametric stereo take a few blocks more.
    function History (Config : Configuration) return Positive is
-     (Positive'Max
+     (if Config.Unified then (if USAC.Widened (Config.Speech_And_Audio) then 32 else 8)
+      else Positive'Max
         ((case Config.Profile is
              when Low_Complexity => 1, when Scalable_Rate => 2, when Long_Term => 128, when Main => 360),
          (if Config.Band_Replication = Present then 32 else 1)));
@@ -171,6 +179,10 @@ package Audiolib.Internal.AAC is
    --  need 256; their noise differs after a seek.)
    function Alignment (Config : Configuration) return Positive is
      (if Config.Band_Replication = Present and then not Config.Compact then 16 else 1);
+
+   --  Whether decoding can start at the block whose first byte this is.
+   function Independent (Config : Configuration; First : Byte) return Boolean is
+     (not Config.Unified or else USAC.Independent (First));
 
    --  The bytes of the part of an ADTS header that Parse_ADTS reads, and the longest frame.
    ADTS_Header_Bytes : constant := 7;
@@ -402,17 +414,20 @@ private
       Short_Plan : MDCT.Plan;
       Seed       : Interfaces.Unsigned_32 := 1;
       Extended   : Boolean := False;
+      Unified    : USAC.Decoder;                 --  in place of all of these
    end record;
 
    overriding procedure Finalize (Item : in out Decoder);
 
    function Initialized (Item : Decoder) return Boolean is
-     (Item.States /= null and then Item.Work /= null and then Item.Couplings /= null);
+     (USAC.Initialized (Item.Unified)
+      or else (Item.States /= null and then Item.Work /= null and then Item.Couplings /= null));
 
    function Block_Length (Item : Decoder) return Positive is (Output_Length (Item.Config));
 
    function Sample (Item : Decoder; Channel : Positive; Frame : Natural) return Long_Float is
-     (if Item.Wide = null then Item.States (Channel).Mixed (Frame)
+     (if Item.Config.Unified then Long_Float (USAC.Sample (Item.Unified, Channel, Frame))
+      elsif Item.Wide = null then Item.States (Channel).Mixed (Frame)
       --  The samples of half the rate are every other one, as nothing above that half is made.
       else Item.Wide (Channel) (if Item.Config.Halved then 2 * Frame else Frame));
 

@@ -1200,7 +1200,7 @@ package body Audiolib.Testing.Test_Opus is
          Check_Status (St, Over_Limit, "12 channels exceed the default Max_Channels");
          Config := (Codec => Opus, Sample_Rate => 48_000, Channels => 12, Layout => <>,
                     Setup => Audiolib.Decoders.Byte_Holders.To_Holder (Wide), Byte_Stream => False,
-                    Setup_Given => False);
+                    Setup_Given => False, others => <>);
          Dec.Configure (Config, St, (Audiolib.Limits.Default with delta Max_Channels => 12));
          Check_Status (St, Ok, "12 channels within a raised Max_Channels");
          Dec.Configure (Config, St, (Audiolib.Limits.Default with delta Max_Channels => 12,

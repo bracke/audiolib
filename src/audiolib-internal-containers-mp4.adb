@@ -3,6 +3,7 @@ with Interfaces;
 with Audiolib.Internal.Codecs.AAC;
 with Audiolib.Internal.Codecs.AMR;
 with Audiolib.Internal.Reads;
+with Audiolib.Internal.USAC;
 
 package body Audiolib.Internal.Containers.MP4 is
 
@@ -14,6 +15,9 @@ package body Audiolib.Internal.Containers.MP4 is
    use type Codecs.Decoder_Access;
 
    package A renames Audiolib.Internal.AAC;
+
+   --  How many packets a seek looks back for one that decoding can start at.
+   Max_Search : constant := 4_096;
    package D renames Audiolib.Diagnostics;
    package Codec renames Audiolib.Internal.Codecs.AAC;
 
@@ -657,6 +661,7 @@ package body Audiolib.Internal.Containers.MP4 is
          Item.Channels := Info.Channels;
          Item.History := A.History (Config);
          Item.Alignment := A.Alignment (Config);
+         Item.Unified := Config.Unified;
          Item.Latency := A.Latency (Config);
          Set_Up_Frames;
       end Parse_Movie;
@@ -768,6 +773,28 @@ package body Audiolib.Internal.Containers.MP4 is
       Status     : out Status_Code)
    is
       Left : constant Frame_Count := Item.Total - Item.Next;
+
+      --  The packet to start at for one that Index is near enough to: the last one there that needs none before it.
+      --  How far back that is searched is bounded; from there on the sound is silent until one comes.
+      function First_Of (Index : Natural) return Natural is
+         First   : Byte_Array (0 .. 0);
+         Got     : Natural;
+         Ignored : Diagnostics.Diagnostic_List;
+         Result  : Status_Code;
+      begin
+         if not Item.Unified then
+            return Index;
+         end if;
+         for K in reverse Integer'Max (0, Index - Max_Search) .. Index loop
+            if Item.Packets (K).Size > 0 then
+               Read_Exact (Item.Source.all, Item.Packets (K).Offset, First, Got, Ignored, Result);
+               if Result /= Ok or else Internal.USAC.Independent (First (0)) then
+                  return K;
+               end if;
+            end if;
+         end loop;
+         return Index;
+      end First_Of;
    begin
       Into.Clear;
       if Item.Failed /= Ok then
@@ -783,7 +810,9 @@ package body Audiolib.Internal.Containers.MP4 is
          Inside : constant Natural := Natural (Place mod Frame_Count (Item.Block));
          Count  : constant Positive := Positive
            (Frame_Count'Min (Left, Frame_Count (Positive'Min (Max_Frames, Item.Block - Inside))));
-         Early   : constant Natural := Integer'Max (0, Index - Item.History);
+         Early   : constant Natural :=
+           (if Item.Held in Index - 1 .. Index and then Item.Held >= 0 then Index
+            else First_Of (Integer'Max (0, Index - Item.History)));
          Ignored : Diagnostics.Diagnostic_List;
       begin
          if Item.Held /= Index then

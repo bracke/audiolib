@@ -50,7 +50,7 @@ procedure Decode_Audio is
          declare
             P : constant Desc.Speaker_Position := Info.Positions (C);
          begin
-            if P in Desc.Mono | Desc.Unassigned
+            if P > Desc.Top_Back_Right
               or else (Mask and Shift_Left (1, Desc.Speaker_Position'Pos (P))) /= 0
             then
                Mask := 0;

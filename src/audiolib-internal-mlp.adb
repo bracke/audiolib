@@ -239,10 +239,10 @@ package body Audiolib.Internal.MLP is
         Part (0, [L, R]) & Part (1, [C]) & Part (2, [B]) & Part (3, [Side_Left, Side_Right])
         & Part (4, [Top_Front_Left, Top_Front_Right]) & Part (5, [Front_Left_Of_Center, Front_Right_Of_Center])
         & Part (6, [Back_Left, Back_Right]) & Part (7, [Back_Center]) & Part (8, [Top_Center])
-        & Part (9, [Unassigned, Unassigned])     --  direct surround pair
-        & Part (10, [Unassigned, Unassigned])    --  wide pair
+        & Part (9, [Surround_Direct_Left, Surround_Direct_Right])
+        & Part (10, [Front_Wide_Left, Front_Wide_Right])
         & Part (11, [Top_Front_Center])
-        & Part (12, [Unassigned]);               --  second low-frequency channel
+        & Part (12, [Low_Frequency_2]);
    end Mapped;
 
    --  Set the channels of Info: those of List, output in the order of their positions.

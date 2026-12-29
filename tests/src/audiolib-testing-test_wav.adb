@@ -715,6 +715,26 @@ package body Audiolib.Testing.Test_WAV is
          Dec.Decode (F.PCM_Packet (2, 3, (others => <>)), B, S);
          Check_Status (S, Invalid_State, "decode without configuration");
       end;
+      --  The channel mask of an extensible wave format names the loudspeakers.
+      declare
+         Config : Audiolib.Decoders.Configuration;
+         Dec    : Audiolib.Decoders.Decoder;
+         Diags  : DG.Diagnostic_List;
+         S      : Status_Code;
+         Format : Byte_Array := Extensible_Chunk (16, 16, 1);
+         Info   : Audiolib.Descriptions.Description;
+      begin
+         Format (Format'First + 20) := 16#30#;
+         Audiolib.Decoders.From_Container ("A_MS/ACM", Format, 0, 0, 0, Config, Diags, S);
+         Check_Status (S, Ok, "an extensible format");
+         Dec.Configure (Config, S);
+         Check_Status (S, Ok, "a decoder for an extensible format");
+         Info := Dec.Description;
+         Check (Info.Channel_Mask_Known and then Natural (Info.Channel_Mask) = 16#30#
+                and then Info.Positions (1) = Audiolib.Descriptions.Back_Left
+                and then Info.Positions (2) = Audiolib.Descriptions.Back_Right,
+                "the loudspeakers of the channel mask");
+      end;
    end Packet_PCM;
 
    procedure Conversions (T : in out AUnit.Test_Cases.Test_Case'Class) is

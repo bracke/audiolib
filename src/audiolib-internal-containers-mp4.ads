@@ -59,6 +59,7 @@ private
       Block    : Positive := Internal.AAC.Frame_Length;   --  frames of each packet
       History  : Positive := 1;                          --  blocks decoded before the target of a seek
       Alignment : Positive := 1;                         --  which starts at a multiple of this
+      Unified  : Boolean := False;                       --  not every packet can be started at
       Packets  : Place_Vectors.Vector;
       --  AMR is decoded by Speech into Voice; every other track by Core.
       Speech   : Codecs.Decoder_Access;
