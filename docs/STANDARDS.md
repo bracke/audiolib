@@ -33,6 +33,7 @@ obtained and what it governs.
 | Encapsulation of Opus in ISO Base Media File Format | version 0.8.1 | opus-codec.org | the `dOps` payload | Used (M8) |
 | WavPack 4 and 5 Binary File / Block Format | 2020-04 (`WavPack5FileFormat.pdf`) | wavpack.com | block headers, metadata and the packing of the parameters | Used (M16) |
 | FFmpeg `libavcodec/wavpack.c`, `wavpack.h`, `tta.c`, `ttadata.c`, `ttadsp.c` (LGPL), read, not committed (owner decision 2026-12-28) | FFmpeg 9.1 development, 2026-12 | github.com | the TTA format, which has no complete published description, and the entropy code and predictors of WavPack, which its format document leaves to its source | Used (M16) |
+| FFmpeg `libavcodec/mlpdec.c`, `mlp.c`, `mlp.h`, `mlp_parse.c`, `mlp_parser.c`, `mlpdsp.c` (LGPL), read, not committed (owner decision 2026-12-28) | FFmpeg 9.1 development, 2026-12 | github.com | the whole format of MLP and Dolby TrueHD, which has no freely available description; from it come the numbers of the format: the table of noise, the channel arrangements and the start values of the checksums | Used (M20) |
 | Audio Interchange File Format AIFF-C | draft, 1991-08-26 | Apple | chunks and compression types | Used (M16) |
 | EBU Tech 3306, RF64: an extended file format for audio | 2009 | tech.ebu.ch | the `ds64` chunk; BW64 (ITU-R BS.2088) has the same | Used (M16) |
 | The Speex Codec Manual | 1.2 beta 3, 2007-12-08 | speex.org | the header, the modes and the structure of the decoder | Used (M17) |
@@ -53,6 +54,6 @@ The copies are not committed; the digests identify the editions read.
 audiolib comes with no patent licence. The patents on AC-3 are described as expired by secondary sources, those
 on Enhanced AC-3 as expired or about to; sources disagree about AAC-LC. The patents
 on MP3 are generally considered expired since 2017, and MP2 is older. This project has not verified any of it
-for any country, the patents on DTS have not been looked at beyond the age of the core (1990s), and for AAC the 3GPP source carries its own notice about third-party rights. Whoever
+for any country, the patents on DTS have not been looked at beyond the age of the core (1990s), nor those on Dolby TrueHD (2005) at all, and for AAC the 3GPP source carries its own notice about third-party rights. Whoever
 distributes a product with the decoder must check their own countries. The Apache licence of Apple's ALAC source
 includes a patent licence for that source; whether it extends to an independent implementation is not established. This is a note, not legal advice.

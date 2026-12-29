@@ -76,7 +76,8 @@ The requirements here are normative unless labelled an example, a target or a de
   Only the first sound track is read, with its `mp4a` sample entry; movie fragments are not. audiolib still does not
   depend on videolib.
 - Owner decision 2026-12-28: the audio formats left out before are implemented too, HE-AAC first (M15), then TTA,
-  WavPack and the remaining uncompressed files (M16), Speex (M17) and AMR (M18), as the audio part of videolib's M32.
+  WavPack and the remaining uncompressed files (M16), Speex (M17), AMR (M18), DTS-HD (M19) and TrueHD (M20), as the audio
+  part of videolib's M32.
 
 ## 2. Standards and test material
 
@@ -140,7 +141,8 @@ in `docs/SPECIFICATION.md` for owner review.
 | MPEG audio | MPEG-1 and MPEG-2 Layers I, II and III and MPEG-2.5 Layer III, 1 and 2 channels, every bit rate and free format; raw streams with exact length and seeking (M10) |
 | ADPCM | Microsoft ADPCM with 1 and 2 channels and IMA ADPCM (WAVE and `ima4` blocks), 4-bit codes; WAVE and Core Audio files, packets (M12) |
 | DTS | The core, 8 to 48 kHz, 1 to 5.1 channels (M13); DTS-ES, DTS 96/24, DTS-HD High Resolution and Master Audio, up to 192 kHz and 12 channels, and DTS Express (M19); raw streams and DTS-HD files with exact length and seeking, WAVE files, packets |
-| Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC, ADPCM, TTA, WavPack, Speex, AMR and MPEG audio from container codec identifiers and configuration bytes |
+| Dolby TrueHD and MLP | 1 to 8 channels of 16, 20 and 24 bits, 44.1 to 192 kHz; raw streams with exact length and seeking, packets (M20) |
+| Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, TrueHD, MLP, ALAC, ADPCM, TTA, WavPack, Speex, AMR and MPEG audio from container codec identifiers and configuration bytes |
 
 ### 3.2 Non-goals
 
@@ -232,7 +234,7 @@ stereo.
 ### 8.1 Tools
 
 `check_all` (the gate), `generate_fixtures`, `check_fixtures`, `check_support`, `fetch_vectors`,
-`fuzz_audio`, `make_vorbis_oracle`, `make_opus_oracle`, `make_aac_oracle`, `make_ac3_oracle`, `make_dts_oracle`, `make_alac_oracle`, `make_mpeg_oracle`, `make_speex_oracle`, `make_amr_oracle`. `fetch_vectors` also fetches the Opus test vectors. Every gate lane is
+`fuzz_audio`, `make_vorbis_oracle`, `make_opus_oracle`, `make_aac_oracle`, `make_ac3_oracle`, `make_dts_oracle`, `make_mlp_oracle`, `make_alac_oracle`, `make_mpeg_oracle`, `make_speex_oracle`, `make_amr_oracle`. `fetch_vectors` also fetches the Opus test vectors. Every gate lane is
 named by the acceptance IDs it evidences.
 
 ### 8.2 Offline oracle
@@ -539,6 +541,17 @@ the choice between them, and the core as a stand-in; raw streams, DTS-HD files, 
   file, however they are cut.
 - M19-05: damaged lossless sound falls back to the core, or to silence without one; limits leave out what they exclude; mutated
   streams and packets never raise.
+
+### M20 — Dolby TrueHD and MLP
+
+Tasks: major syncs, substreams, restart headers and parameters, codes, filters, matrices and noise; raw streams and packets.
+
+- M20-01: random streams that use every coding tool equal FFmpeg's samples bit for bit, as files, after every seek and as packets of one
+  or more units, with and without a first unit as setup.
+- M20-02: published streams equal FFmpeg's samples bit for bit and agree with the encoder's checksums.
+- M20-03: damage costs the units up to the next major sync and no time; limits, cut files, foreign bytes and streams that change are
+  reported.
+- M20-04: mutated streams and packets never raise.
 
 ## 10. Definition of done
 

@@ -19,14 +19,16 @@ with Audiolib_Fixtures.ALAC;
 with Audiolib_Fixtures.Catalogue;
 with Audiolib_Fixtures.FLAC;
 with Audiolib_Fixtures.Lossless;
+with Audiolib_Fixtures.MLP;
 with Audiolib_Fixtures.Vorbis;
 with Audiolib_Tool_Support;
 
 --  Deterministic mutation fuzzing of every catalogue fixture through the reader (read, seek, read) and of
---  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, ALAC, ADPCM, TTA, WavPack, Speex and AMR packets (and most
+--  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, TrueHD, ALAC, ADPCM, TTA, WavPack, Speex and AMR packets (and most
 --  configurations) through the packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg,
---  .oga, .opus, .aac, .ac3, .eac3, .dts, .dtshd, .mp3, .mp2, .wv, .tta, .spx, .amr and .awb files of DIR and its
---  subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors; the oracle streams) are seeds too.
+--  .oga, .opus, .aac, .ac3, .eac3, .dts, .dtshd, .thd, .mlp, .mp3, .mp2, .wv, .tta, .spx, .amr and .awb files of
+--  DIR and its subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors; the oracle streams) are
+--  seeds too.
 --  A run fails when any input raises an exception or takes longer than the per-input time bound; the failing
 --  input is written to tests/fixtures/generated/ for reproduction.
 --
@@ -140,6 +142,10 @@ procedure Fuzz_Audio is
    Express_Frame : constant Byte_Array := Audiolib_Fixtures.DTS_Express.Random_Stream
      ((Centre => True, Surround => True, Low => True, Checked => False, others => <>), 1, 1,
       Audiolib.Fixture_Codes.Express_Code'Access);
+
+   --  A TrueHD unit of two substreams without checksums, which describes its stream.
+   MLP_Unit : constant Byte_Array := Audiolib_Fixtures.MLP.Stream
+     ((Map => 16#0F#, Channels => 6, Substreams => 2, Checked => False, others => <>), 1, 1);
 
    procedure Save (Name : String; Data : Byte_Array) is
       Dir : constant String := Audiolib_Tool_Support.Root & "/tests/fixtures/generated";
@@ -342,6 +348,19 @@ procedure Fuzz_Audio is
       if S = Audiolib.Ok then
          Dec.Configure (Config, S, Fuzz_Limits);
       end if;
+      --  A TrueHD unit without checksums: the input in the place of the sound behind the major sync.
+      declare
+         Unit : Byte_Array := MLP_Unit;
+         Tail : constant Ada.Streams.Stream_Element_Offset :=
+           Ada.Streams.Stream_Element_Offset'Min (Input'Length, Unit'Length - 36);
+      begin
+         Audiolib.Decoders.From_Container ("A_TRUEHD", Unit, 0, 0, 0, Config, Diags, S);
+         Dec.Configure (Config, S, Fuzz_Limits);
+         if S = Audiolib.Ok then
+            Unit (Unit'First + 36 .. Unit'First + 35 + Tail) := Input (Input'First .. Input'First + Tail - 1);
+            Dec.Decode (Unit, Buffer, S);
+         end if;
+      end;
       --  AMR frames of every kind, intact and marked as damaged.
       for Wide in Boolean loop
          Audiolib.Decoders.From_Container
@@ -364,7 +383,7 @@ procedure Fuzz_Audio is
          Dec.Configure (Config, S, Fuzz_Limits);
          if S = Audiolib.Ok then
             for Mode in Byte range 0 .. 8 loop
-               Dec.Decode ([Mode * 8 or (Input (Input'First) and 7)]
+               Dec.Decode ([Mode * 8 or (if Input'Length = 0 then 0 else Input (Input'First) and 7)]
                            & Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
                                       (Input'Length, 1_000) - 1), Buffer, S);
             end loop;
@@ -536,7 +555,8 @@ procedure Fuzz_Audio is
             elsif (Extension (Name) = "flac" or else Extension (Name) = "ogg" or else Extension (Name) = "oga"
                    or else Extension (Name) = "opus" or else Extension (Name) = "aac"
                    or else Extension (Name) = "ac3" or else Extension (Name) = "dts"
-                   or else Extension (Name) = "dtshd" or else Extension (Name) = "eac3"
+                   or else Extension (Name) = "dtshd" or else Extension (Name) = "thd"
+                   or else Extension (Name) = "mlp" or else Extension (Name) = "eac3"
                    or else Extension (Name) = "mp3" or else Extension (Name) = "mp2"
                    or else Extension (Name) = "wv" or else Extension (Name) = "tta" or else Extension (Name) = "spx"
                    or else Extension (Name) = "amr" or else Extension (Name) = "awb")
@@ -577,6 +597,12 @@ begin
       package L renames Audiolib_Fixtures.Lossless;
       Wave : constant Byte_Array := Audiolib_Fixtures.WAV_File (2, 48_000, 500, (others => <>), Tags => True);
    begin
+      Fuzz_Seed ("truehd.thd", Audiolib_Fixtures.MLP.Stream
+                   ((Map => 16#4F#, Channels => 8, Substreams => 3, Table_Noise => True, Checked => False,
+                     others => <>), 1, 12));
+      Fuzz_Seed ("mlp.mlp", Audiolib_Fixtures.MLP.Stream
+                   ((TrueHD => False, Arrangement => 12, Channels => 6, Substreams => 2, Checked => False, Ends => True,
+                     others => <>), 2, 12));
       Fuzz_Seed ("tta_16.tta", L.TTA_File ((Frames => 9_000, others => <>)));
       Fuzz_Seed ("tta_24.tta", L.TTA_File ((Channels => 3, Bits => 24, Rate => 8_000, Frames => 2_000)));
       Fuzz_Seed ("sowt.aiff", L.AIFF_File ("sowt", 2, 16, 500, Wave (Wave'Last - 1_999 .. Wave'Last)));

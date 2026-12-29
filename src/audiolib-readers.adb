@@ -7,6 +7,7 @@ with Audiolib.Internal.Containers.CAF.AIFF;
 with Audiolib.Internal.Containers.CAF.AU;
 with Audiolib.Internal.Containers.DTS;
 with Audiolib.Internal.Containers.FLAC;
+with Audiolib.Internal.Containers.MLP;
 with Audiolib.Internal.Containers.MP4;
 with Audiolib.Internal.Containers.MPEG_Audio;
 with Audiolib.Internal.Containers.Ogg;
@@ -84,6 +85,8 @@ package body Audiolib.Readers is
             Item.Impl := new Internal.Containers.CAF.AU.AU_Reader;
          when TTA_File =>
             Item.Impl := new Internal.Containers.TTA.TTA_Reader;
+         when MLP_Stream =>
+            Item.Impl := new Internal.Containers.MLP.MLP_Reader;
          when WavPack_File =>
             Item.Impl := new Internal.Containers.WavPack.WavPack_Reader;
       end case;

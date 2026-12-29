@@ -457,8 +457,43 @@ package body Audiolib.Testing.Test_DTS_HD is
                 What & " in pieces of" & Step'Image & " decodes as the stream, frames" & Count (Got (1))'Image);
       end Pieces;
 
+      --  Damage in the description of the first frame of a byte stream that only its container describes: the frame has
+      --  no length then. It gives no samples, and the frames behind it play.
+      procedure Without_Length (Data : Byte_Array) is
+         Config : Audiolib.Decoders.Configuration;
+         Dec    : Audiolib.Decoders.Decoder;
+         B      : Audiolib.Buffers.Buffer;
+         S      : Status_Code;
+         Diags  : DG.Diagnostic_List;
+         Second : constant Byte_Offset := Last_Of (Data, Data'First) + 1;
+         Third  : constant Byte_Offset := Last_Of (Data, Second) + 1;
+         Silent : Natural := 0;
+      begin
+         for P in Data'First + 10 .. Data'First + 60 loop
+            declare
+               Bad : Byte_Array := Data;
+            begin
+               Bad (P) := Bad (P) xor 16#FF#;
+               Audiolib.Decoders.From_Container
+                 ("A_MS/ACM", [1, 16#20#, 6, 0, 16#80#, 16#BB#, 0, 0, 0, 16#77#, 1, 0, 1, 0, 0, 0, 0, 0], 0, 0, 0,
+                  Config, Diags, S);
+               Dec.Configure (Config, S);
+               Check_Status (S, Ok, "described by the container");
+               Dec.Decode (Bad (Bad'First .. Second + 20), B, S);
+               if B.Frames = 0 then
+                  Silent := Silent + 1;
+               end if;
+               Dec.Decode (Bad (Second + 21 .. Third + 20), B, S);
+               Dec.Decode (Bad (Third + 21 .. Bad'Last), B, S);
+               Check (S = Ok and then B.Frames > 0, "a frame behind the damage, at" & P'Image & ": " & S'Image);
+            end;
+         end loop;
+         Check (Silent > 0, "some frames have no length");
+      end Without_Length;
+
       Low : constant Byte_Array := Express_Stream (Surround, 7, 3);
    begin
+      Without_Length (Express_Stream (Surround, 7, 6));
       for Step in 1 .. 4 loop
          for Known in Boolean loop
             Pieces (Low, 97 * 7 ** Step, Known, 48_000, 6, "DTS Express");

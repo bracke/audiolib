@@ -12,6 +12,7 @@ with Audiolib.Internal.WavPack;
 with Audiolib.Internal.Codecs.ADPCM;
 with Audiolib.Internal.Codecs.ALAC;
 with Audiolib.Internal.Codecs.FLAC;
+with Audiolib.Internal.Codecs.MLP;
 with Audiolib.Internal.Codecs.MPEG_Audio;
 with Audiolib.Internal.Codecs.Opus;
 with Audiolib.Internal.Codecs.Streams;
@@ -45,9 +46,8 @@ package body Audiolib.Decoders is
    function Recognised (Identifier : String) return Codec_Id is
      (if Identifier in "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/LC/SBR" then AAC
       elsif Identifier in "A_MPEG/L1" | "A_MPEG/L2" | "A_MPEG/L3" | ".mp3" then MPEG_Audio
-      elsif Identifier in "A_TRUEHD"
-                        | "A_QUICKTIME" | "A_REAL/14_4" | "A_REAL/28_8" | "A_REAL/COOK" | "A_REAL/SIPR"
-                        | "A_REAL/RALF" | "A_REAL/ATRC" | "A_MLP" | "A_MPC"
+      elsif Identifier in "A_QUICKTIME" | "A_REAL/14_4" | "A_REAL/28_8" | "A_REAL/COOK" | "A_REAL/SIPR"
+                        | "A_REAL/RALF" | "A_REAL/ATRC" | "A_MPC"
       then Other_Codec
       else Unknown_Codec);
 
@@ -385,6 +385,26 @@ package body Audiolib.Decoders is
             Result.Setup := Byte_Holders.To_Holder (Private_Data);
          end;
          return;
+      elsif Identifier in "A_TRUEHD" | "A_MLP" | "mlpa" then
+         --  The first unit, or else a dmlp payload or nothing.
+         declare
+            Parsed : Internal.Codecs.MLP.Stream_Info;
+         begin
+            Result.Codec := (if Identifier = "A_MLP" then MLP else TrueHD);
+            Internal.Codecs.MLP.Parse_Setup
+              (Private_Data, Result.Codec = TrueHD, Sample_Rate, Channels, Bits, True, Parsed, Diags, Status);
+            if Status /= Ok then
+               return;
+            end if;
+            Result.Codec := (if Parsed.TrueHD then TrueHD else MLP);
+            Result.Sample_Rate := Parsed.Sample_Rate;
+            Result.Channels := Parsed.Channels;
+            Result.Layout :=
+              (Kind => PCM_Layouts.Signed_Integer, Container_Bits => Container_Of (Parsed.Bits),
+               Valid_Bits => Parsed.Bits, others => <>);
+            Result.Setup := Byte_Holders.To_Holder (Private_Data);
+         end;
+         return;
       elsif Identifier in "mp4a" | "A_AAC" | "A_AAC/MPEG2/LC" | "A_AAC/MPEG4/LC" | "A_AAC/MPEG2/MAIN"
                            | "A_AAC/MPEG4/MAIN" | "A_AAC/MPEG4/LTP" | "A_AAC/MPEG2/SSR" | "A_AAC/MPEG4/SSR"
                            | "A_AAC/MPEG2/LC/SBR" | "A_AAC/MPEG4/LC/SBR"
@@ -559,6 +579,21 @@ package body Audiolib.Decoders is
             end if;
          end;
          return;
+      elsif Config.Codec in TrueHD | MLP then
+         declare
+            Stream : Internal.Codecs.MLP.Stream_Info;
+            Diags  : Audiolib.Diagnostics.Diagnostic_List;
+            Result : Status_Code;
+         begin
+            Internal.Codecs.MLP.Parse_Setup (Packet, True, 0, 0, 0, False, Stream, Diags, Result);
+            if Result = Ok then
+               Config.Codec := (if Stream.TrueHD then TrueHD else MLP);
+               Config.Sample_Rate := Stream.Sample_Rate;
+               Config.Channels := Stream.Channels;
+               Config.Setup := Byte_Holders.To_Holder (Packet);
+            end if;
+         end;
+         return;
       elsif Config.Codec /= AAC or else Config.Setup.Is_Empty or else Packet'Length = 0 then
          return;
       end if;
@@ -664,6 +699,8 @@ package body Audiolib.Decoders is
                Item.Impl := new Internal.Codecs.ALAC.ALAC_Decoder;
             when DTS =>
                Item.Impl := new Internal.Codecs.DTS.DTS_Decoder;
+            when TrueHD | MLP =>
+               Item.Impl := new Internal.Codecs.MLP.MLP_Decoder;
             when TTA =>
                Item.Impl := new Internal.Codecs.TTA.TTA_Decoder;
             when AMR_NB | AMR_WB =>

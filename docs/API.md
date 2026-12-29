@@ -75,7 +75,9 @@ their data is complete. `alac` and `A_ALAC` take the magic cookie, with or witho
 WAVEFORMATEX (`A_MS/ACM`) the whole structure, and a packet of either one or more blocks. `ac-3` takes a `dac3` and `ec-3` a `dec3` payload; they, `A_AC3` and `A_EAC3`
 also take a first frame, or nothing when the rate and channel count are given; a packet holds one or more access
 units. `A_DTS`, `dtsc`, `dtsh`, `dtsl` and `dtse` take a first frame, which is best since only it tells whether a stream is
-lossless and which channels it has, or nothing, when the rate and channel count are given; a `ddts` payload is not read. `A_TTA1` takes the rate, the channels and the bits; a packet is one
+lossless and which channels it has, or nothing, when the rate and channel count are given; a `ddts` payload is not read. `A_TRUEHD`, `A_MLP` and `mlpa` take
+a first unit, or nothing when the rate and channel count are given; a packet holds one or more units, and after `Reset` those before the next
+major sync are silent: start at least 128 units before a target. `A_TTA1` takes the rate, the channels and the bits; a packet is one
 frame, the last of which may come out up to seven sample frames too long. `A_WAVPACK4` takes the rate and the channels, with or without the
 CodecPrivate; call `Examine` with one of the first packets, which knows the kind and the bits of the samples. `samr` and `sawb` (AMR) need nothing. `speex` takes the header packet of an Ogg stream, or a
 rate and one or two channels. Configuration bytes win over

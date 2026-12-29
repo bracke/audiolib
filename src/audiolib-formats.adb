@@ -4,6 +4,7 @@ with Audiolib.Internal.AC3;
 with Audiolib.Internal.DTS;
 with Audiolib.Internal.DTS_Frames;
 with Audiolib.Internal.FLAC;
+with Audiolib.Internal.MLP;
 with Audiolib.Internal.MPEG_Audio;
 
 package body Audiolib.Formats is
@@ -92,6 +93,15 @@ package body Audiolib.Formats is
         or else Internal.DTS_Frames.Is_Substream (Prefix, Prefix'First);
    end DTS_Header;
 
+   --  Whether an MLP or TrueHD unit with a major sync starts at Prefix'First.
+   function MLP_Header (Prefix : Byte_Array) return Boolean is
+      Length : Natural;
+      Major  : Boolean;
+   begin
+      Internal.MLP.Measure (Prefix, Prefix'First, Length, Major);
+      return Length > 0 and then Major;
+   end MLP_Header;
+
    function Detect (Prefix : Byte_Array) return Container_Kind is
       Head : constant String := Text (Prefix, 0, 4);
    begin
@@ -123,6 +133,8 @@ package body Audiolib.Formats is
          return CAF;
       elsif Prefix'Length >= 8 and then Text (Prefix, 4, 4) = "ftyp" then
          return MP4_File;
+      elsif MLP_Header (Prefix) then
+         return MLP_Stream;
       elsif Text (Prefix, 0, 3) = "ID3" or else MPEG_Header (Prefix) then
          return MP3_Stream;
       elsif FLAC_Frame (Prefix, Prefix'First) then
@@ -191,21 +203,39 @@ package body Audiolib.Formats is
             elsif DTS_Header (Next (0 .. Last)) then
                Kind := DTS_Stream;
                Start := After;
+            elsif MLP_Header (Next (0 .. Last)) then
+               Kind := MLP_Stream;
+               Start := After;
             else
                Start := After;
             end if;
          end;
       elsif Kind = Unknown_Container then
+         --  An MLP or TrueHD stream that starts between two major syncs: the first one with a right checksum.
          --  An MPEG audio stream that starts within a frame: the first place with three headers in a row.
          --  A FLAC stream joined mid-way (multicast): bytes that are not a frame, then frame headers. The first
          --  header within Scan_Bytes that passes its CRC-8 is taken; the reader then verifies the frames.
          declare
-            Window : Byte_Array (0 .. Scan_Bytes - 1);
+            use type Internal.MLP.Failure;
+            Window  : Byte_Array (0 .. Scan_Bytes - 1);
+            Stream  : Internal.MLP.Stream_Info;
+            Bytes   : Natural;
+            Problem : Internal.MLP.Failure;
          begin
             Source.Read_At (0, Window, Last, Status);
             if Status /= Ok then
                return;
             end if;
+            for K in 1 .. Last - Internal.MLP.Header_Bytes loop
+               if Window (K + 4) = 16#F8# and then MLP_Header (Window (K .. Last)) then
+                  Internal.MLP.Read_Sync (Window (0 .. Last), K, Stream, Bytes, Problem);
+                  if Problem = Internal.MLP.Nothing then
+                     Kind := MLP_Stream;
+                     Start := Byte_Count (K);
+                     return;
+                  end if;
+               end if;
+            end loop;
             for K in 1 .. Last - 1 loop
                if Window (K) = 16#FF# and then MPEG_Run (Window (0 .. Last), K) then
                   Kind := MP3_Stream;

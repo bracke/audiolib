@@ -8,7 +8,7 @@ project Audiolib_Tools is
                  "fuzz_audio.adb", "check_coverage.adb", "fetch_vectors.adb",
                  "make_vorbis_oracle.adb", "make_opus_oracle.adb",
                  "make_aac_oracle.adb", "make_ac3_oracle.adb",
-                 "make_dts_oracle.adb",
+                 "make_dts_oracle.adb", "make_mlp_oracle.adb",
                  "make_alac_oracle.adb", "make_mpeg_oracle.adb", "make_speex_oracle.adb",
                  "make_amr_oracle.adb",
                  "make_adpcm_oracle.adb");

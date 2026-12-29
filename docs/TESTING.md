@@ -4,7 +4,7 @@
 alr test                                               # the AUnit suite (tests/)
 alr --chdir=tests exec -- ./bin/audiolib_tests M1-03   # only routines whose name contains M1-03
 alr --chdir=tools build
-alr --chdir=tools exec -- ./bin/fetch_vectors          # the FLAC, Opus, AAC, AC-3, DTS, MPEG audio, WavPack and TTA test files
+alr --chdir=tools exec -- ./bin/fetch_vectors          # the FLAC, Opus, AAC, AC-3, DTS, MPEG audio, WavPack, TTA, MLP and TrueHD test files
 alr --chdir=tools exec -- ./bin/check_all              # the gate
 alr --chdir=tools exec -- ./bin/check_all --release    # also fails on pending lanes and runs coverage
 alr --chdir=tools exec -- ./bin/fuzz_audio --iterations 400
@@ -15,6 +15,7 @@ alr --chdir=tools exec -- ./bin/make_opus_oracle --check     # the same for the 
 alr --chdir=tools exec -- ./bin/make_aac_oracle --check      # the same for the AAC oracle (FFmpeg)
 alr --chdir=tools exec -- ./bin/make_ac3_oracle --check      # the same for the AC-3 oracle (FFmpeg)
 alr --chdir=tools exec -- ./bin/make_dts_oracle --check      # the same for the DTS oracle (FFmpeg)
+alr --chdir=tools exec -- ./bin/make_mlp_oracle --check      # the same for the TrueHD and MLP streams (computed, not files)
 alr --chdir=tools exec -- ./bin/make_adpcm_oracle --check    # the same for the ADPCM blocks (computed, not files)
 alr --chdir=tools exec -- ./bin/make_alac_oracle --check     # the same for the ALAC files (FFmpeg)
 alr --chdir=tools exec -- ./bin/make_mpeg_oracle --check     # the same for the MPEG audio oracle (FFmpeg with LAME)
@@ -70,7 +71,7 @@ pins and verified in every run.
 | DTS and DTS-HD streams of FFmpeg's test suite (fate-suite.ffmpeg.org/dts) | no licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/dts-samples` (ignored by git); a DTS-ES stream with its reference, 21 DTS-HD files and the references of ten of them, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
 | Offline DTS oracle (random frames of the project's generator decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 14 cases in `tests/fixtures/oracle/` (0.4 MB), committed and pinned in `Audiolib_Fixtures.DTS_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_dts_oracle` |
 | Offline DTS Express oracle (random frames of the project's generator decoded by a changed build of FFmpeg) | MIT inputs | 10 cases in `tests/fixtures/oracle/` (0.8 MB), committed and pinned in `Audiolib_Fixtures.DTS_Express_Oracle` and `tests/fixtures/MANIFEST.md`; what was changed is told below |
-| WavPack and TTA files of FFmpeg's test suite (fate-suite.ffmpeg.org/wavpack and /lossless-audio) | no licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/lossless-samples` (ignored by git); 29 files, pinned by size and SHA-256 in `Audiolib_Fixtures.External`; `Audiolib_Fixtures.Lossless.Samples` has the SHA-256 of what `ffmpeg -i FILE -map 0:a:0 -f s32le -` (`f32le` for float files) writes. Left out: the 14 MB `cue_sheet.wv` (compared once, equal) |
+| WavPack, TTA, MLP and TrueHD files of FFmpeg's test suite (fate-suite.ffmpeg.org/wavpack, /lossless-audio and /truehd) | no licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/lossless-samples` (ignored by git); 34 files, pinned by size and SHA-256 in `Audiolib_Fixtures.External`; `Audiolib_Fixtures.Lossless.Samples` has the SHA-256 of what `ffmpeg -i FILE -map 0:a:0 -f s32le -` (`f32le` for float files) writes. Left out: the 14 MB `cue_sheet.wv` (compared once, equal) |
 | MPEG audio test vectors of minimp3 (github.com/lieff/minimp3, commit 43ca0d8b) | CC0-1.0 according to the repository; some derive from the conformance streams of ISO/IEC 11172-4 and 13818-4, so they are not redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/mpeg-vectors` (ignored by git); 66 streams and their 16-bit references, each pinned by size and SHA-256 in `Audiolib_Fixtures.External` |
 | Offline MPEG audio oracle (the project signal encoded by LAME and FFmpeg's MP2 encoder, decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 7 cases in `tests/fixtures/oracle/` (0.9 MB), committed and pinned in `Audiolib_Fixtures.MPEG_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_mpeg_oracle` |
 | Offline Speex oracle (the project signal encoded and decoded by FFmpeg/libspeex) | MIT inputs | the oracle approach approved for Vorbis and Opus; 16 cases in `tests/fixtures/oracle/` (0.5 MB), committed and pinned in `Audiolib_Fixtures.Speex_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_speex_oracle` |
@@ -83,6 +84,14 @@ single precision of the decoder that made them (8 units for `l3-si_huff`, whose 
 decoder was written, its output was also compared by hand with FFmpeg 6.1.1 and mpg123: they agree within 3 x 10^-5 of
 full scale, or 3 x 10^-5 of the peak for `l3-si_huff`, except for two vectors with intensity stereo on which those
 decoders disagree with each other (`docs/SPECIFICATION.md`).
+
+### How TrueHD and MLP are verified
+
+`Audiolib_Fixtures.MLP` writes 31 streams whose filters, matrices, codes, block lengths and values are random, so that they use everything the
+format has, also what encoders do not choose: all 21 channel arrangements of MLP, one to four substreams, both kinds of noise, all
+six sampling rates and all three depths. `make_mlp_oracle` has FFmpeg decode them; the digests of the streams and of FFmpeg's samples are pinned in the package,
+and no file is committed. FFmpeg reads the beginning of substreams that are not needed and complains about them for one case. The random
+streams hold no valid checksums over the sound. Those of the five published files agree with the decoded sound, as FFmpeg's samples do.
 
 ### How AMR is verified
 

@@ -26,7 +26,7 @@ stays normative; this file records how its open points were read.
 
 - 2026-12-28: the owner asked for the formats left out before, HE-AAC included, and allowed open decoders to be read where a
   format has no freely available specification; nothing is copied. TTA and WavPack (M16) and Speex (M17), left out on
-  2026-12-27, follow from it, as does AMR (M18).
+  2026-12-27, follow from it, as do AMR (M18) and TrueHD (M20).
 
 ## WAV (M1)
 
@@ -467,3 +467,26 @@ stays normative; this file records how its open points were read.
 - **Wave formats**: tag 16#0057# is the narrow and 16#0058# the wide band. FFmpeg writes the unregistered 16#0038# for the narrow band,
   so that is read as well.
 - **Not read**: AMR in WAVE files, and AMR-WB+ (`sawp`), which is another codec.
+
+## Dolby TrueHD and MLP (M20)
+
+There is no freely available description of the whole format: it was learnt from FFmpeg's decoder, by the owner's permission of
+2026-12-28 (`docs/STANDARDS.md`). Nothing of it is copied but the numbers of the format: the table of noise and the orders of channels.
+
+- **What is played**: the last substream that is sound, which has all channels; those before it only where it builds on them. A
+  fourth substream holds the objects of Dolby Atmos and is not read. Substreams that are not needed are not decoded at all, so that
+  damage in them does no harm.
+- **Samples** are `Integer_Samples` of the depth that the stream states: 24 bits for TrueHD, 16, 20 or 24 for MLP. A 20-bit stream has
+  zeros below its 20 bits, which are left out.
+- **Channels** come in the order of the `Speaker_Position` values, as in all of this crate.
+- **Major syncs**: decoding can only start at one. A packet decoder gives silence for the units before the first after `Reset`, so that
+  the times of the packets stay right; there are at most 128 units between two, 107 ms.
+- **Without a first unit** as the setup the rate and the number of channels are the container's, with the usual positions of that number.
+  A stream with other positions gives a `config_mismatch` warning, one with other channels, bits or rate `unsupported_feature`.
+- **Raw streams** are walked through when they open, which gives the length and an index of the major syncs. The mark at the end of a stream
+  can shorten its last unit. The parity of a unit's header and the header behind it decide whether something is a unit; elsewhere only a
+  major sync, with its checksum, is trusted.
+- **Damaged units** have a parity byte and a checksum for each substream. They and those behind them up to the next major sync become silence of
+  their length (`mlp_bad_unit`). A checksum over the sound itself, which the encoder sends with each restart, is compared; when it differs
+  there is a warning (`mlp_check_failed`), and the sound is given as it is.
+- **A stream that changes** its rate, bits or channels ends there with `unsupported_feature`.

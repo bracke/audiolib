@@ -90,11 +90,13 @@ is
    --  @enum TTA_File TTA files (.tta).
    --  @enum WavPack_File WavPack files (.wv).
    --  @enum AMR_File AMR and AMR-WB files (.amr, .awb).
+   --  @enum MLP_Stream MLP and Dolby TrueHD access units (.mlp, .thd).
    type Container_Kind is (Unknown_Container, WAV, FLAC_Stream, Ogg, ADTS, AC3_Stream, MP3_Stream, CAF, DTS_Stream,
-                           MP4_File, RF64, Wave64, AIFF, AU, TTA_File, WavPack_File, AMR_File);
+                           MP4_File, RF64, Wave64, AIFF, AU, TTA_File, WavPack_File, AMR_File,
+                           MLP_Stream);
 
    --  The containers audiolib reads.
-   subtype Supported_Container is Container_Kind range WAV .. AMR_File;
+   subtype Supported_Container is Container_Kind range WAV .. MLP_Stream;
 
    --  The codecs audiolib recognises.
    --  @enum Unknown_Codec Not recognised.
@@ -115,12 +117,14 @@ is
    --  @enum Speex Speex: speech at 8, 16 and 32 kHz.
    --  @enum AMR_NB AMR narrowband: speech at 8 kHz (3GPP TS 26.090).
    --  @enum AMR_WB AMR wideband: speech at 16 kHz (3GPP TS 26.190, ITU-T G.722.2).
+   --  @enum TrueHD Dolby TrueHD, lossless.
+   --  @enum MLP Meridian Lossless Packing, the lossless sound of DVD-Audio.
    --  @enum Other_Codec Another identified format (such as a compressed WAVE format tag).
    type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, AC3, EAC3, ALAC, MPEG_Audio, ADPCM, DTS, TTA,
-                     WavPack, Speex, AMR_NB, AMR_WB, Other_Codec);
+                     WavPack, Speex, AMR_NB, AMR_WB, TrueHD, MLP, Other_Codec);
 
    --  The codecs audiolib decodes.
-   subtype Supported_Codec is Codec_Id range PCM .. AMR_WB;
+   subtype Supported_Codec is Codec_Id range PCM .. MLP;
 
    --  The lower-case name of a container.
    --  @param Kind The container.

@@ -20,7 +20,7 @@ package Audiolib_Fixtures.External is
    --  @enum AC3_Sample An AC-3 or Enhanced AC-3 stream, or its reference samples, of FFmpeg's test collection.
    --  @enum DTS_Sample A DTS or DTS-HD stream, or its reference samples, of FFmpeg's test collection.
    --  @enum MPEG_Vector An MPEG audio stream, or its reference samples, of the test vectors of minimp3.
-   --  @enum Lossless_Sample A WavPack or TTA file of FFmpeg's test collection.
+   --  @enum Lossless_Sample A WavPack, TTA, MLP or TrueHD file of FFmpeg's test collection.
    type Group_Kind is
      (Subset, Uncommon, Faulty, Opus_Vector, AAC_Conformance, AC3_Sample, DTS_Sample, MPEG_Vector,
       Lossless_Sample);
@@ -1756,6 +1756,21 @@ package Audiolib_Fixtures.External is
        1_048_576, "93f6f66bd13c93c5677aa534683f0fe429980d40aff4714e1155d68e8d7a824d"),
       (Lossless_Sample,
        new String'("wavpack/speed_modes/vhigh-partial.wv"),
-       1_048_576, "a6c8a3238f2763986d0b5262c52d97c900b7e206ce696aeb58605daeb76db4f4")];
+       1_048_576, "a6c8a3238f2763986d0b5262c52d97c900b7e206ce696aeb58605daeb76db4f4"),
+      (Lossless_Sample,
+       new String'("lossless-audio/luckynight-partial.mlp"),
+       1_048_576, "977d51f8526dc14bd9465a6b72b5d2336c6aa8fbc9e7e867870def4ba49520b5"),
+      (Lossless_Sample,
+       new String'("lossless-audio/truehd_5.1.raw"),
+       655_360, "f00a67adeec561c8bb9e98da06e38f5d3f204778ff931c592f81db54ce428127"),
+      (Lossless_Sample,
+       new String'("truehd/atmos.thd"),
+       58_738, "020c9b9e67f80de105663af191740f8b60f550107c9f765b632f4cd5efb1c6ab"),
+      (Lossless_Sample,
+       new String'("truehd/ticket-1726-monocut.thd"),
+       16_384, "ca1f6a3deb550fa17f50c9fa8e54904413b75c972a4cb6583735db8672fe7833"),
+      (Lossless_Sample,
+       new String'("truehd/spdifenc-branch-padding.thd"),
+       622, "2a8df7a4e02641a76f3d43c32d992666c137700c30933905e655421b43b53c05")];
 
 end Audiolib_Fixtures.External;

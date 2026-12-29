@@ -144,6 +144,12 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `amr_bad_packet` | `malformed` (that packet) | An AMR packet with a frame of a reserved kind, one that is cut, or more than five seconds; it gives no samples. |
 | `amr_lost_sync` | warning | Bytes that are not AMR frames were skipped; reading goes on at the next four frames in a row. |
 | `amr_truncated_frame` | warning | The file ends within an AMR frame, which is ignored. |
+| `mlp_bad_configuration` | `malformed`, `truncated` | The first unit of an MLP or TrueHD stream has no valid major sync (`malformed`), or the stream has no complete unit (`truncated`). |
+| `mlp_unsupported` | `unsupported_feature` | An MLP or TrueHD stream with a rate, a kind of samples or channels that are not decoded, or one whose rate, bits or channels change. |
+| `mlp_bad_unit` | `malformed`, `truncated` (that packet); warning in raw streams | A damaged MLP or TrueHD unit, with the reason in the text. A packet gives no samples; a raw stream delivers silence up to the next major sync. |
+| `mlp_lost_sync` | warning | Bytes that are not MLP or TrueHD units were skipped. |
+| `mlp_truncated_unit` | warning | The source ends inside an MLP or TrueHD unit, which is ignored. |
+| `mlp_check_failed` | warning | The decoded sound does not have the checksum that the encoder sent. |
 | `aiff_bad_chunk` | `malformed`, `truncated` | An AIFF file without `COMM` or `SSND`, or a chunk that is too short. |
 | `aiff_chunk_overflow` | warning | An AIFF chunk reaches beyond the file; it is cut there. |
 | `aiff_bad_format` | `malformed` | No channels, a sample size out of range, or a sampling rate that is no positive number. |

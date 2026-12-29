@@ -5,7 +5,8 @@ package body Audiolib.Capabilities is
    function Container_Support (Kind : Container_Kind) return Support_Level is
      (case Kind is
          when WAV | FLAC_Stream | Ogg | ADTS | AC3_Stream | MP3_Stream | CAF | DTS_Stream
-            | MP4_File | RF64 | Wave64 | AIFF | AU | TTA_File | WavPack_File | AMR_File => Verified,
+            | MP4_File | RF64 | Wave64 | AIFF | AU | TTA_File | WavPack_File | AMR_File
+            | MLP_Stream => Verified,
          when Unknown_Container           => Unsupported);
 
    function Binding_Support (Kind : Container_Kind; Codec : Codec_Id) return Support_Level is
@@ -15,7 +16,7 @@ package body Audiolib.Capabilities is
                when PCM            => Verified,
                when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
                when AAC | AC3 | MPEG_Audio | ADPCM | DTS => Verified,
-               when Vorbis | Opus | EAC3 | ALAC | TTA | WavPack | Speex | AMR_NB | AMR_WB =>
+               when Vorbis | Opus | EAC3 | ALAC | TTA | WavPack | Speex | AMR_NB | AMR_WB | TrueHD | MLP =>
                  (if Kind = Unknown_Container then Verified else Unsupported),
                when others         => Unsupported),
          when FLAC_Stream => (if Codec = FLAC then Verified else Unsupported),
@@ -29,6 +30,7 @@ package body Audiolib.Capabilities is
          when MP3_Stream  => (if Codec = MPEG_Audio then Verified else Unsupported),
          when AU          => (if Codec = PCM then Verified else Unsupported),
          when AIFF        => (if Codec in PCM | ADPCM then Verified else Unsupported),
+         when MLP_Stream  => (if Codec in TrueHD | MLP then Verified else Unsupported),
          when TTA_File    => (if Codec = TTA then Verified else Unsupported),
          when WavPack_File => (if Codec = WavPack then Verified else Unsupported));
 
@@ -51,6 +53,13 @@ package body Audiolib.Capabilities is
          "AIFF-C ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768"
       elsif Kind = AU and then Codec = PCM then
          "signed 8, 16, 24 and 32-bit integers, float 32 and 64-bit, A-law and mu-law"
+      elsif Codec = TrueHD then
+         "lossless, 44.1 to 192 kHz, 24 bits, 1 to 8 channels of the fullest presentation; of Dolby Atmos the channels,"
+         & " not the sound objects; checksums"
+         & (if Kind = MLP_Stream then "; exact length and seeking" else "; Matroska A_TRUEHD and ISO BMFF mlpa")
+      elsif Codec = MLP then
+         "lossless, 44.1 to 192 kHz, 16, 20 and 24 bits, 1 to 6 channels, two substreams; checksums"
+         & (if Kind = MLP_Stream then "; exact length and seeking" else "; Matroska A_MLP")
       elsif Codec = TTA then
          (if Kind = TTA_File then "8 to 24 bits, exact length and seeking, checksums; APE and ID3v1 tags"
           else "Matroska A_TTA1: 8 to 24 bits, checksums")

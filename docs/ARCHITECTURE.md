@@ -28,16 +28,17 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ DTS_Lossless, .._Fixed   lossless sound, and the core in the integer arithmetic it builds on
      ├─ DTS_Express, .._Tables   DTS Express
      ├─ DTS_Frames            whole frames: which of these is played, and what stands in for it
+     ├─ MLP                   units, major syncs and substreams of MLP and TrueHD, the lossless decoder
      ├─ MPEG_Audio, .._Tables frame headers, the decoder of Layers I to III and its constants
      ├─ ADPCM                 the block layouts and decoders of Microsoft and IMA ADPCM
      ├─ WavPack               WavPack blocks: headers, entropy code, predictors, float and wide integers
      ├─ Speex, Speex_Tables   the frame decoder of the three bands, stereo, and its code books
      ├─ End_Tags              APE and ID3 version 1 tags at the end of a file
      ├─ Stretch               time-stretching for Playback's speeds (WSOLA)
-     ├─ Containers            abstract container reader; WAV; native FLAC; Ogg; ADTS; AC-3; DTS; MPEG audio; CAF (AIFF and AU on it);
+     ├─ Containers            abstract container reader; WAV; native FLAC; Ogg; ADTS; AC-3; DTS; MLP; MPEG audio; CAF (AIFF and AU on it);
      │                        MP4; TTA and WavPack (on Packet_Files)
      └─ Codecs                abstract packet decoder; PCM; FLAC; Vorbis; Opus; AAC; AC-3; ALAC;
-                              MPEG audio; ADPCM; DTS; TTA; WavPack; Speex; AMR
+                              MPEG audio; ADPCM; DTS; MLP; TTA; WavPack; Speex; AMR
      ├─ AMR_Narrowband, AMR_Wideband (and _Tables), Speech_Arithmetic   the two AMR decoders and their saturating arithmetic
 ```
 
@@ -99,6 +100,10 @@ integer arithmetic of the specification, and `DTS_Express` the low bit rate ones
 what the stream gives and decodes each frame to that; where a lossless part is missing or damaged, the core stands in, brought to
 the rate and resolution of the stream. `Codecs.DTS` is the
 packet decoder over it and `Containers.DTS` the reader of raw streams and DTS-HD files, which indexes the frames when it opens.
+
+**MLP and TrueHD.** `Internal.MLP` measures units, reads major syncs and decodes the substreams: restart headers and parameters, the prefix
+codes, the two filters of each channel, then the matrices and the noise that turn the coded channels into those of the loudspeakers.
+`Codecs.MLP` is the packet decoder over it and `Containers.MLP` the reader of raw streams, which indexes the major syncs when it opens.
 
 **Opus.** `Internal.Opus.Ranges` is the range decoder of RFC 6716 §4.1 and `Opus.Packets` the TOC, frame
 packing and self-delimited framing with rules R1 to R7. `Opus.SILK` decodes SILK frames in the fixed-point

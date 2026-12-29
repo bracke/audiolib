@@ -342,8 +342,13 @@ package body Audiolib.Internal.Codecs.Streams is
                      Item.Cored := True;
                   end if;
                end if;
-               Units.Append (Found);
-               Total := Total + Found.Samples;
+               if Found.Samples > 0 then
+                  Units.Append (Found);
+                  Total := Total + Found.Samples;
+               else
+                  --  A damaged first frame of DTS Express: nothing tells its length.
+                  Lost := True;
+               end if;
                exit when Total > Item.Max_Frames;
                Next := Next + Found.Size;
                Item.Synced := True;

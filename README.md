@@ -43,6 +43,9 @@ packet-level decoder interface, and neither crate depends on the other.
 - **DTS** (ETSI TS 102 114): the core, 8 to 48 kHz and up to 5.1 channels, in raw streams (`.dts`), DTS-HD files
   (`.dtshd`) and as Matroska `A_DTS` and ISO BMFF `dtsc`, `dtsh`, `dtsl` and `dtse` packets, exact seeking. DTS-ES, DTS
   96/24, DTS-HD High Resolution, DTS-HD Master Audio (bit-exact) and DTS Express play in full. No patent licence comes with it.
+- **Dolby TrueHD** and **MLP** (Meridian Lossless Packing) in raw streams (`.thd`, `.mlp`) and as Matroska `A_TRUEHD`, `A_MLP` and
+  ISO BMFF `mlpa` packets: 16, 20 and 24 bits, 44.1 to 192 kHz, up to 7.1 channels, bit-exact, exact seeking. The sound objects
+  of Dolby Atmos are not used; its channels play. No patent licence comes with it.
 - **MP3, MP2 and MP1** (MPEG-1 and MPEG-2 audio Layers I to III, MPEG-2.5 Layer III) in raw streams (`.mp3`, `.mp2`)
   and as Matroska `A_MPEG/L1` to `A_MPEG/L3` and QuickTime `.mp3` packets: 8 to 48 kHz, constant, variable and free
   bit rates, ID3 and APE tags skipped, the encoder's delay removed, exact length and seeking.

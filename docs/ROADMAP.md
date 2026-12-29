@@ -22,6 +22,7 @@
 | M17 Speex | complete |
 | M18 AMR | complete |
 | M19 DTS-HD: extensions, lossless sound and DTS Express | complete |
+| M20 Dolby TrueHD and MLP | complete |
 
 ## Known limits
 
@@ -42,6 +43,10 @@
   play), and DTS Express with other speakers than 5.1 has or with a band limit of 2/3, 1/3 or 1/8 are refused or left out. No
   published DTS Express stream with audible sound was found to test with. WAVE files that
   hold DTS under the format tag of PCM (as DTS audio CDs do) are read as PCM, which is noise.
+- Dolby TrueHD: the sound objects of Dolby Atmos are not used (the channels play), nor are the metadata on loudness and dynamic range.
+  A file that has AC-3 frames between the TrueHD units (`.thd+ac3`) loses sync at each of them. The second low frequency channel, the wide
+  and the direct surround channels have no name among the `Speaker_Position` values and are `Unassigned`. The box `dmlp` of ISO BMFF
+  is not read; a first unit tells the same.
 - A DTS stream that keeps its predictors from frame to frame returns after a seek to the samples of the linear decode only
   within about 10^-6 of full scale.
 - MPEG audio: checksums are not checked. A stream whose version, layer or sampling rate changes is read only as far

@@ -8,6 +8,7 @@ with Audiolib.Testing.Test_DTS;
 with Audiolib.Testing.Test_DTS_HD;
 with Audiolib.Testing.Test_ALAC;
 with Audiolib.Testing.Test_Lossless;
+with Audiolib.Testing.Test_MLP;
 with Audiolib.Testing.Test_Speex;
 with Audiolib.Testing.Test_AMR;
 with Audiolib.Testing.Test_CAF;
@@ -48,6 +49,7 @@ package body Audiolib.Testing.Suite is
       Add (Result, new Audiolib.Testing.Test_DTS.Test);
       Add (Result, new Audiolib.Testing.Test_DTS_HD.Test);
       Add (Result, new Audiolib.Testing.Test_Lossless.Test);
+      Add (Result, new Audiolib.Testing.Test_MLP.Test);
       Add (Result, new Audiolib.Testing.Test_Speex.Test);
       Add (Result, new Audiolib.Testing.Test_AMR.Test);
       return Result;

@@ -36,7 +36,7 @@ procedure Check_All is
    Pending  : Natural := 0;
 
    --  The milestones whose acceptance criteria are implemented and evidenced by named tests or lanes.
-   Completed : constant String := "M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19";
+   Completed : constant String := "M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20";
 
    --  The remaining milestones of the first release (docs/ROADMAP.md).
    Open_Milestones : constant array (Positive range <>) of Unbounded_String :=
@@ -171,8 +171,8 @@ procedure Check_All is
                  A ("-XHOSTKIT_LIBRARY_TYPE=relocatable")]);
       Alr_Lane ("M0-01 test suite builds", Root & "/tests", [A ("-n"), A ("build")]);
       Run_Lanes
-        ([Lane ("M2-01 M5-02 M6-02 M7-02 M10-02 M13-02 M19-01 the FLAC, Opus, AAC, AC-3, DTS and MPEG files match "
-                & "their digests", Tool ("fetch_vectors"), [1 .. 0 => <>]),
+        ([Lane ("M2-01 M5-02 M6-02 M7-02 M10-02 M13-02 M19-01 M20-02 the FLAC, Opus, AAC, AC-3, DTS, TrueHD and "
+                & "MPEG files match their digests", Tool ("fetch_vectors"), [1 .. 0 => <>]),
           Lane ("M3-02 M3-03 the Vorbis oracle files match their pinned digests", Tool ("make_vorbis_oracle"),
                 [A ("--check")]),
           Lane ("M5-03 the Opus oracle files match their pinned digests", Tool ("make_opus_oracle"), [A ("--check")]),
@@ -180,6 +180,8 @@ procedure Check_All is
           Lane ("M7-03 the AC-3 oracle files match their pinned digests", Tool ("make_ac3_oracle"), [A ("--check")]),
           Lane ("M13-03 M19-02 the DTS oracle files match their pinned digests", Tool ("make_dts_oracle"),
                 [A ("--check")]),
+          Lane ("M20-01 the MLP and TrueHD streams that FFmpeg confirmed match their pinned digests",
+                Tool ("make_mlp_oracle"), [A ("--check")]),
           Lane ("M9-03 the ALAC files match their pinned digests", Tool ("make_alac_oracle"), [A ("--check")]),
           Lane ("M12-01 the ADPCM blocks that FFmpeg confirmed match their pinned digests",
                 Tool ("make_adpcm_oracle"), [A ("--check")]),

@@ -27,6 +27,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | tta | verified |
 | wavpack | verified |
 | amr | verified |
+| mlp | verified |
 
 ### Codecs
 
@@ -48,6 +49,8 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | speex | verified | narrowband, wideband and ultra-wideband, every bit rate and variable ones, silence, intensity stereo |
 | packets | amr-nb | verified | 8 kHz, 4.75 to 12.2 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; ISO BMFF samr, and WAVEFORMATEX with tag 0x0057 |
 | packets | amr-wb | verified | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; ISO BMFF sawb, and WAVEFORMATEX with tag 0x0058 |
+| packets | truehd | verified | lossless, 44.1 to 192 kHz, 24 bits, 1 to 8 channels of the fullest presentation; of Dolby Atmos the channels, not the sound objects; checksums; Matroska A_TRUEHD and ISO BMFF mlpa |
+| packets | mlp | verified | lossless, 44.1 to 192 kHz, 16, 20 and 24 bits, 1 to 6 channels, two substreams; checksums; Matroska A_MLP |
 | wav | pcm | verified | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit; A-law and mu-law |
 | wav | aac | verified | format tags 0x00FF, 0x1600 and their like: AAC-LC, Main, SSR, LTP and HE-AAC in ADTS frames in the data chunk, exact seeking |
 | wav | ac3 | verified | format tag 0x2000: AC-3 frames in the data chunk, exact seeking |
@@ -89,6 +92,8 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | wavpack | wavpack | verified | 8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction file; checksums; exact seeking; APE and ID3v1 tags; no one-bit sound (DSD) |
 | amr | amr-nb | verified | 8 kHz, 4.75 to 12.2 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; 1 to 6 channels, exact length and seeking |
 | amr | amr-wb | verified | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; 1 to 6 channels, exact length and seeking |
+| mlp | truehd | verified | lossless, 44.1 to 192 kHz, 24 bits, 1 to 8 channels of the fullest presentation; of Dolby Atmos the channels, not the sound objects; checksums; exact length and seeking |
+| mlp | mlp | verified | lossless, 44.1 to 192 kHz, 16, 20 and 24 bits, 1 to 6 channels, two substreams; checksums; exact length and seeking |
 
 ### Features
 
@@ -233,6 +238,9 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 - **Speex** (M17): Ogg files (`.spx`) and packets with or without the header; narrow, wide and ultra-wide band at every quality, constant
   and variable rate, detected silence, stereo, several frames in a packet; exact length and seeking. 16 streams of libspeex
   equal its decoder within 4 of 32768, the rounding of its single precision and of its 16-bit output.
+- **Dolby TrueHD and MLP** (M20): raw streams (`.thd`, `.mlp`) and packets of `A_TRUEHD`, `A_MLP` and `mlpa`, one or more units in each; one
+  to three substreams, every filter, matrix and code of the format, 1 to 8 channels, 16, 20 and 24 bits, 44.1 to 192 kHz; exact length and
+  seeking. 31 random streams and 5 published ones give FFmpeg's samples bit for bit. The objects of Dolby Atmos are ignored.
 - **AMR** (M18): files (`.amr`, `.awb`) with one to six channels, `samr` and `sawb` tracks of 3GP files, and packets of them and of wave
   formats; the eight rates of AMR and the nine of AMR-WB, comfort noise, concealment of frames marked as damaged; exact length. The
   573 narrowband and 231 wideband test sequences of 3GPP that have reference samples were decoded bit for bit while the decoder was

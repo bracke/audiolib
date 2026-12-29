@@ -42,6 +42,9 @@ is
    --  The index of the byte holding the next bit (after Align: the next whole byte).
    function Byte_Position (Item : Reader) return Byte_Offset;
 
+   --  The index of the next bit, counted from the first bit of the byte with index 0.
+   function Bit_Position (Item : Reader) return Long_Long_Integer;
+
    --  Whether a read went beyond the data.
    function Overrun (Item : Reader) return Boolean;
 
@@ -56,6 +59,9 @@ private
    end record;
 
    function Aligned (Item : Reader) return Boolean is (Item.Count mod 8 = 0);
+
+   function Bit_Position (Item : Reader) return Long_Long_Integer is
+     (8 * Long_Long_Integer (Item.Next) - Long_Long_Integer (Item.Count));
 
    function Overrun (Item : Reader) return Boolean is (Item.Overrun);
 

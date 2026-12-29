@@ -23,6 +23,7 @@ package body Audiolib is
          when TTA_File          => "tta",
          when WavPack_File      => "wavpack",
          when AMR_File          => "amr",
+         when MLP_Stream        => "mlp",
          when MP3_Stream        => "mpeg-audio");
 
    function Codec_Image (Codec : Codec_Id) return String is
@@ -44,6 +45,8 @@ package body Audiolib is
          when WavPack       => "wavpack",
          when AMR_NB        => "amr-nb",
          when AMR_WB        => "amr-wb",
+         when TrueHD        => "truehd",
+         when MLP           => "mlp",
          when Other_Codec   => "other");
 
 end Audiolib;

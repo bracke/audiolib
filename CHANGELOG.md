@@ -88,6 +88,12 @@
   packets (now also `dtse`). Streams that played as their core now give all their channels, their full rate and, when lossless,
   integer samples. `.dtshd` files start without the delay of their encoder. 21 published files, 10 random DTS Express
   streams (`make_dts_oracle`) and fuzzing.
+- M20: Dolby TrueHD and MLP: raw streams (`.thd`, `.mlp`) with exact length and seeking, and packets of `A_TRUEHD`, `A_MLP` and
+  `mlpa`; 1 to 8 channels of 16, 20 or 24 bits up to 192 kHz; every sample equal to FFmpeg's on 31 random streams that use every
+  coding tool and on 5 published ones; the encoder's checksums; fuzzing. `Audiolib.TrueHD`, `Audiolib.MLP`, `MLP_Stream` and the
+  diagnostics `mlp_*` are new enumeration values.
+- DTS Express in a byte stream (AVI) that only its container describes: a damaged first frame no longer raises `Assertion_Error`; it
+  is passed over with a warning.
 - M15: HE-AAC and HE-AAC v2: spectral band replication and parametric stereo in ADTS, WAVE and MP4 files and in packets,
   announced in any of the ways of the standard or found in the first block; output at twice the coded rate or at the coded
   one; 1024 and 960-sample frames. `Decoders.Examine` learns from a packet what a configuration leaves unsaid.

@@ -104,6 +104,12 @@ is
    --  @enum Dts_Bad_Frame A damaged DTS frame; it gives no samples (a stream reader delivers silence).
    --  @enum Dts_Lost_Sync Bytes between DTS frames were skipped.
    --  @enum Dts_Truncated_Frame The source ends inside a DTS frame, which is ignored.
+   --  @enum Mlp_Bad_Configuration The first major sync of an MLP or TrueHD stream is invalid, or it has no whole unit.
+   --  @enum Mlp_Unsupported A rate, kind of samples or channels of MLP or TrueHD that is not supported, or changes.
+   --  @enum Mlp_Bad_Unit A damaged MLP or TrueHD unit; it gives no samples (a stream reader delivers silence).
+   --  @enum Mlp_Lost_Sync Bytes between MLP or TrueHD units were skipped.
+   --  @enum Mlp_Truncated_Unit The source ends inside an MLP or TrueHD unit, which is ignored.
+   --  @enum Mlp_Check_Failed The decoded sound does not have the checksum that the encoder stored (warning).
    --  @enum Alac_Bad_Configuration An invalid ALAC configuration (magic cookie).
    --  @enum Alac_Unsupported An ALAC version, bit depth or channel count that is not supported.
    --  @enum Alac_Bad_Packet A damaged ALAC packet; it gives no samples.
@@ -186,6 +192,8 @@ is
       Ac3_Bad_Configuration, Ac3_Unsupported, Ac3_Bad_Frame, Ac3_Lost_Sync, Ac3_Truncated_Frame,
       --  DTS.
       Dts_Bad_Configuration, Dts_Unsupported, Dts_Bad_Frame, Dts_Lost_Sync, Dts_Truncated_Frame,
+      --  MLP and TrueHD.
+      Mlp_Bad_Configuration, Mlp_Unsupported, Mlp_Bad_Unit, Mlp_Lost_Sync, Mlp_Truncated_Unit, Mlp_Check_Failed,
       --  ALAC.
       Alac_Bad_Configuration, Alac_Unsupported, Alac_Bad_Packet,
       --  MPEG audio.

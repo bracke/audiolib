@@ -68,8 +68,12 @@ package Audiolib.Decoders is
    --  AMR: samr and sawb (Private_Data is not used; there is one channel, whatever the container says), and A_MS/ACM or
    --  WAVEFORMATEX with format tag 0057 (narrowband) or 0058 (wideband) and one to six channels. A packet holds frames
    --  with the byte that states their kind, as in files; it gives Integer_Samples of 16 bits at 8 or 16 kHz.
-   --  Other identifiers of known codecs (A_TRUEHD and more) are
-   --  recognised and reported with Unsupported_Codec until the codec is supported.
+   --  TrueHD and MLP: A_TRUEHD, A_MLP and mlpa (Private_Data is the first packet, or anything else when Sample_Rate and
+   --  Channels are given; Examine corrects these, which containers often state wrongly). A packet holds one or more
+   --  access units and gives Integer_Samples of all channels. Decoding starts at a unit with a major sync, which there
+   --  is at least every 128 units; up to it packets give silence.
+   --  Other identifiers of known codecs (A_REAL/COOK and more) are recognised and reported with Unsupported_Codec until
+   --  the codec is supported.
 
    --  Codec configuration bytes.
    package Byte_Holders is new Ada.Containers.Indefinite_Holders (Byte_Array, Ada.Streams."=");
@@ -116,7 +120,7 @@ package Audiolib.Decoders is
    --  Learn from one of the first packets what the configuration leaves unsaid: whether AAC comes with spectral band
    --  replication, which mostly doubles the sample rate, and with parametric stereo, which makes two channels of one.
    --  Without this, a decoder plays such a stream at the coded rate, without its upper frequencies. WavPack tells here
-   --  the kind and the bits of its samples, and DTS everything, when the packet starts with a frame.
+   --  the kind and the bits of its samples, and DTS, TrueHD and MLP everything, when the packet starts with a frame.
    --  @param Config The configuration; its Sample_Rate, Channels and Setup may change.
    --  @param Packet The packet. A damaged one changes nothing.
    procedure Examine (Config : in out Configuration; Packet : Byte_Array);
