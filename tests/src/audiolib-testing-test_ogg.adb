@@ -2,6 +2,8 @@ with Ada.Containers.Vectors;
 with Interfaces;
 with Ada.Strings.Unbounded;
 with Audiolib.Ogg_Tags;
+with Audiolib.Pictures;
+with Audiolib.Sources;
 with Audiolib.Flac_Tags;
 with Audiolib.Buffers;
 with Audiolib.Descriptions;
@@ -679,6 +681,22 @@ package body Audiolib.Testing.Test_Ogg is
          Ogg_Tags.Rewrite (Source, Flac_Tags.Front_Cover, PNG, Header, Used, Status, Diags);
          Check (Status = Ok and then Used = Source'Length and then Index (Header, Back) > 0,
                 "three comment pages preserve back cover");
+         declare
+            Stream : constant String := To_String (Header);
+            Octets : Byte_Array (1 .. Stream'Length) with Import, Address => Stream'Address;
+            File : Sources.Memory_Source;
+            Found : Boolean := False;
+            procedure Receive (Image : Byte_Array; Accepted : out Boolean) is
+               Bytes : String (1 .. Image'Length) with Import, Address => Image'Address;
+            begin
+               Found := Bytes = PNG;
+               Accepted := True;
+            end Receive;
+         begin
+            File.Set (Octets);
+            Pictures.Embedded (File, Receive'Access);
+            Check (Found, "exact front picture across three pages");
+         end;
          Ogg_Tags.Rewrite (To_String (Header), Flac_Tags.Front_Cover, "", Restored, Used, Status, Diags);
          Check (Status = Ok and then Used = Length (Header) and then To_String (Restored) = Source,
                 "renumbering and checksums round trip through two audio pages");

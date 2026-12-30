@@ -161,13 +161,21 @@ package body Audiolib.Pictures is
       --  Reassemble packets in place, stripping page headers and lacing tables.
       procedure Ogg is
          Page, Pos, Segments, N, Used : Natural := 0;
+         Lacing : array (1 .. 255) of Natural;
       begin
          Page := 1;
          while Tag (Page, "OggS") loop
             Segments := Num (Page + 26, 1);
             Pos := Page + 27 + Segments;
+            --  In-place packet assembly can overwrite later entries of this page's table.
+            if Pos > Natural (Last) + 1 then
+               return;
+            end if;
             for I in 1 .. Segments loop
-               N := Num (Page + 26 + I, 1);
+               Lacing (I) := Num (Page + 26 + I, 1);
+            end loop;
+            for I in 1 .. Segments loop
+               N := Lacing (I);
                if Pos + N > Natural (Last) + 1 then
                   return;
                end if;
