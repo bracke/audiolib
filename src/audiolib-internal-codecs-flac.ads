@@ -24,6 +24,8 @@ package Audiolib.Internal.Codecs.FLAC is
 
    overriding procedure Reset (Item : in out FLAC_Decoder);
 
+   overriding function Frames_Of (Item : FLAC_Decoder; Packet : Byte_Array) return Natural;
+
    --  Find STREAMINFO in metadata blocks (a "fLaC" stream without the signature): the first block must be it.
    --  Comment_At and Comment_Length locate a Vorbis comment block (Comment_Length 0 without one).
    procedure Find_Streaminfo

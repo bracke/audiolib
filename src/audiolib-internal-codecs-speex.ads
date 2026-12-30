@@ -66,6 +66,8 @@ package Audiolib.Internal.Codecs.Speex is
 
    overriding procedure Reset (Item : in out Speex_Decoder);
 
+   overriding function Frames_Of (Item : Speex_Decoder; Packet : Byte_Array) return Natural;
+
 private
 
    type Samples_Access is access Buffers.Float_Samples;

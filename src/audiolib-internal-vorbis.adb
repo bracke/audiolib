@@ -391,14 +391,12 @@ package body Audiolib.Internal.Vorbis is
                   Used := Used + 1;
                end if;
             end loop;
-            if Used = 0 then
-               Fail (D.Vorbis_Bad_Codebook, "a codebook without a used entry");
-               return;
-            end if;
             --  The decision tree (§3.2.1): every used entry, in order, takes the lowest unused codeword of its
             --  length. A node records the shallowest relative depth at which its subtree has a free position
             --  (kept in Scratch), so the leftmost position of a given depth is found by one walk from the root.
-            if Used = 1 then
+            if Used = 0 then
+               Book.Empty := True;
+            elsif Used = 1 then
                for E in Lengths'Range loop
                   if Lengths (E) > 0 then
                      if Lengths (E) /= 1 then
@@ -958,7 +956,8 @@ package body Audiolib.Internal.Vorbis is
    function Output (Item : Decoder; Channel : Positive; Index : Natural) return Long_Float is
      (Item.Finished ((Channel - 1) * Item.Half + Index));
 
-   --  Read a codeword with Book in scalar context; Entry_Number is -1 at the end of the packet.
+   --  Read a codeword with Book in scalar context; Entry_Number is -1 at the end of the packet, and always for a book
+   --  without a used entry, which has no codewords.
    procedure Read_Scalar
      (Book : Codebook; R : in out Bits.Reader; Packet : Byte_Array; Entry_Number : out Integer)
      with Inline
@@ -969,6 +968,9 @@ package body Audiolib.Internal.Vorbis is
       if Book.Single >= 0 then
          Bits.Read (R, Packet, 1, Bit);
          Entry_Number := (if Bits.Overrun (R) then -1 else Book.Single);
+         return;
+      elsif Book.Empty then
+         Entry_Number := -1;
          return;
       end if;
       loop

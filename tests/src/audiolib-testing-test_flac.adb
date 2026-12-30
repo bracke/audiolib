@@ -469,7 +469,7 @@ package body Audiolib.Testing.Test_FLAC is
                            else Data'First + Byte_Offset (Starts.Element (F + 1)) - 1);
                      begin
                         Dec.Decode (Data (First .. Last), B, St);
-                        Same := Same and then St = Ok;
+                        Same := Same and then St = Ok and then Dec.Packet_Frames (Data (First .. Last)) = B.Frames;
                         exit when St /= Ok;
                         for C in 1 .. Spec.Channels loop
                            for N in 0 .. B.Frames - 1 loop

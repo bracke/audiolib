@@ -1049,7 +1049,7 @@ package body Audiolib.Testing.Test_Opus is
             --  The decoder returns every sample: the container drops the pre-skip and trims the end.
             for K in 2 .. Natural (Packets.Length) - 1 loop
                Dec.Decode (Packets.Element (K), B, St);
-               Same := Same and then St = Ok;
+               Same := Same and then St = Ok and then Dec.Packet_Frames (Packets.Element (K)) = B.Frames;
                for C in 1 .. Item.Channels loop
                   for N in 0 .. B.Frames - 1 loop
                      declare

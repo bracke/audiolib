@@ -111,6 +111,7 @@ private
       Entries     : Natural := 0;
       Lookup_Type : Natural := 0;
       Single      : Integer := -1;     --  the entry of a single-entry codebook, else -1
+      Empty       : Boolean := False;  --  no entry is used: some encoders write such books and use none of them
       Zero_Child  : Int_Access;
       One_Child   : Int_Access;
       Values      : Real_Access;

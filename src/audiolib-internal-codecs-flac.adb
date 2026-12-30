@@ -194,6 +194,19 @@ package body Audiolib.Internal.Codecs.FLAC is
       null;  --  FLAC frames are independent.
    end Reset;
 
+   overriding function Frames_Of (Item : FLAC_Decoder; Packet : Byte_Array) return Natural is
+      pragma Unreferenced (Item);
+      Header : F.Frame_Header;
+      Code   : D.Diagnostic_Code;
+      Status : Status_Code;
+   begin
+      if Packet'Length = 0 then
+         return 0;
+      end if;
+      F.Parse_Header (Packet, Packet'First, Header, Code, Status);
+      return (if Status = Ok then Header.Block_Size else 0);
+   end Frames_Of;
+
    overriding procedure Finalize (Item : in out FLAC_Decoder) is
    begin
       Free (Item.Scratch);

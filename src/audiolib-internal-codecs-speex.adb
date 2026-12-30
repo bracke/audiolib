@@ -177,4 +177,9 @@ package body Audiolib.Internal.Codecs.Speex is
       Internal.Speex.Start (Item.State, Item.Stream.Mode);
    end Reset;
 
+   --  Without a header nobody says how many frames a packet has.
+   overriding function Frames_Of (Item : Speex_Decoder; Packet : Byte_Array) return Natural is
+     (if Packet'Length = 0 then 0
+      else Item.Stream.Frames_Per_Packet * Internal.Speex.Frame_Size (Item.Stream.Mode));
+
 end Audiolib.Internal.Codecs.Speex;

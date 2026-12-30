@@ -343,7 +343,7 @@ package body Audiolib_Fixtures.Vorbis is
          end if;
       end;
       Append_Run (Result (Single_Book).Lengths, 1, 0);
-      Append_Run (Result (Single_Book).Lengths, 1, 1);
+      Append_Run (Result (Single_Book).Lengths, 1, (if Spec.Fault = Empty_Book then 0 else 1));
       Append_Run (Result (Single_Book).Lengths, 1, 0);
       return Result;
    end Books;

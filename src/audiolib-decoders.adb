@@ -778,6 +778,9 @@ package body Audiolib.Decoders is
 
    function Diagnostics (Item : Decoder) return Audiolib.Diagnostics.Diagnostic_List is (Item.Diags);
 
+   function Packet_Frames (Item : Decoder; Packet : Byte_Array) return Natural is
+     (if Item.Impl = null then 0 else Item.Impl.Frames_Of (Packet));
+
    function Last_Placement (Item : Decoder) return Placement is
      (if Item.Impl = null then (others => <>)
       else (First_Byte => Item.Impl.Place.First_Byte, Unsettled => Item.Impl.Place.Unsettled));

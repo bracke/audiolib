@@ -416,7 +416,10 @@ package body Audiolib.Testing.Test_Vorbis is
                 What & " description");
          for K in First_Audio .. Natural (Audio.Length) - 1 loop
             Dec.Decode (Audio.Element (K), B, St);
-            Same := Same and then St = Ok and then (K > First_Audio or else B.Frames = 0);
+            Same := Same and then St = Ok and then (K > First_Audio or else B.Frames = 0)
+              and then (K = First_Audio
+                        or else B.Frames = (Dec.Packet_Frames (Audio.Element (K - 1))
+                                            + Dec.Packet_Frames (Audio.Element (K))) / 2);
             for C in 1 .. Channels loop
                for N in 0 .. B.Frames - 1 loop
                   if Pos + N < Total then
@@ -429,6 +432,7 @@ package body Audiolib.Testing.Test_Vorbis is
          Check (Same, What & " packets decode as the Ogg stream");
          Check ((if Whole then Pos = Total else Pos >= Total), What & " packet frames" & Pos'Image & Total'Image);
          --  A header given as audio is refused, and decoding goes on.
+         Check (Dec.Packet_Frames (Audio.Element (0)) = 0, What & " a header packet has no length");
          Dec.Decode (Audio.Element (0), B, St);
          Check_Status (St, Malformed, What & " a header packet as audio");
          Check (B.Frames = 0, What & " no frames from a refused packet");
@@ -557,6 +561,21 @@ package body Audiolib.Testing.Test_Vorbis is
          Check_Status (St, End_Of_Stream, "a residue that ends before it begins");
          Support.Check (Channels = 2 and then Count (Samples (1)) > 0, "a stream with an empty residue has frames");
          Support.Check ((for all C in 1 .. 2 => (for all X of Samples (C) => X = 0.0)), "an empty residue is silence");
+      end;
+      --  Nor is a codebook without a used entry that nothing uses.
+      declare
+         Plain, Samples : Channel_Floats;
+         Channels       : Natural;
+         St             : Status_Code;
+      begin
+         Decode (V.Ogg_File ((Channels => 2, Packets => 6, others => <>)), Plain, Channels, St);
+         Check_Status (St, End_Of_Stream, "the stream without the empty codebook");
+         Decode (V.Ogg_File ((Channels => 2, Packets => 6, Fault => V.Empty_Book, others => <>)),
+                 Samples, Channels, St);
+         Check_Status (St, End_Of_Stream, "a codebook without a used entry");
+         Support.Check (Count (Plain (1)) > 0
+                          and then (for all C in 1 .. 2 => Float_Vectors."=" (Samples (C), Plain (C))),
+                        "an empty codebook that is not used changes nothing");
       end;
       --  Limits on the setup.
       declare

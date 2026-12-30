@@ -110,3 +110,5 @@
 - M22: mixing down to stereo and mono with the gains of ITU-R BS.775 and channels in channel-mask order (`Audiolib.Mixing`);
   names for the direct surround, wide, upper side, lower front and second low-frequency channels; the channel mask of
   an extensible WAVEFORMATEX for PCM packets.
+- `Decoders.Packet_Frames` tells how many sample frames a packet of FLAC, Opus, Speex or Vorbis stands for without decoding it.
+- Vorbis: streams with a codebook that has no used entry, which some encoders write, are decoded instead of refused.

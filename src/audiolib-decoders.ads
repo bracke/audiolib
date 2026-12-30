@@ -187,6 +187,15 @@ package Audiolib.Decoders is
    --  @param Item The decoder.
    procedure Reset (Item : in out Decoder);
 
+   --  How many sample frames a packet of FLAC, Opus, Speex or Vorbis stands for, found without decoding it: what a
+   --  container without the lengths of its packets, such as Ogg, needs for their times. For Vorbis it is half the
+   --  length of the block: a packet gives the mean of its number and that of the packet before. For Speex it is what
+   --  the header of the stream says; the last packet may give fewer.
+   --  @param Item The decoder.
+   --  @param Packet The packet.
+   --  @return The number; 0 for another codec, for a packet that cannot be read and when not configured.
+   function Packet_Frames (Item : Decoder; Packet : Byte_Array) return Natural;
+
    --  Where the samples of a packet of a Byte_Stream lie.
    --  @field First_Byte Where the first decoded frame starts, counted from the start of the packet: negative when it
    --  started in an earlier one.

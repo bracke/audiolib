@@ -247,6 +247,9 @@ package body Audiolib.Testing.Test_Speex is
          for K in Items.First_Index + 2 .. Items.Last_Index loop
             D.Decode (Items (K), B, S);
             Check_Status (S, Ok, Label & " packet" & K'Image);
+            Check (D.Packet_Frames (Items (K)) in B.Frames | 0 or else K = Items.Last_Index,
+                   Label & " tells the length of packet" & K'Image & " of" & Items.Last_Index'Image & ":"
+                   & D.Packet_Frames (Items (K))'Image & " for" & B.Frames'Image);
             Append (B, Got);
          end loop;
          declare

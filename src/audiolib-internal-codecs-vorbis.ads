@@ -47,6 +47,9 @@ package Audiolib.Internal.Codecs.Vorbis is
    --  @return The block size.
    function Block_Size (Item : Vorbis_Decoder; Packet : Byte_Array) return Natural;
 
+   overriding function Frames_Of (Item : Vorbis_Decoder; Packet : Byte_Array) return Natural is
+     (Block_Size (Item, Packet) / 2);
+
    --  The identification of the configured stream.
    --  @param Item The decoder.
    --  @return The identification header values.

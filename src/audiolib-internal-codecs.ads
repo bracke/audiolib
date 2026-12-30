@@ -54,6 +54,9 @@ package Audiolib.Internal.Codecs is
    --  numbers at a steady pace has use for it.
    procedure Pass (Item : in out Packet_Decoder; Frames : Frame_Count) is null;
 
+   --  How many sample frames a packet stands for (see Audiolib.Decoders.Packet_Frames); 0 when that is not known.
+   function Frames_Of (Item : Packet_Decoder; Packet : Byte_Array) return Natural is (0);
+
    --  Where the samples of the last packet lie. Only a stream of frames cut anywhere has more to say than nothing.
    function Place (Item : Packet_Decoder) return Output_Place is (others => <>);
 

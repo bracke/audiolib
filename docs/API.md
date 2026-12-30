@@ -70,7 +70,8 @@ pre-skip (Matroska CodecDelay) and DiscardPadding are the container's to apply. 
 CodecPrivate); each packet is one raw data block of 1024 frames, or 2048 with band replication (HE-AAC), and the encoder's delay is the
 container's to remove. Many HE-AAC files do not announce it: call `Examine` with one of the first packets before `Configure`,
 and `Sample_Rate` and `Channels` of the configuration become those of the decoded sound. `Latency` tells how many sample frames that
-sound lags behind the times of its packets: take them off. Extended HE-AAC (object type 42)
+sound lags behind the times of its packets: take them off. `Packet_Frames` tells how many sample frames a packet of FLAC, Opus,
+Speex or Vorbis stands for without decoding it, for containers that do not store the lengths of packets. Extended HE-AAC (object type 42)
 states everything itself and gives 768 to 4096 frames per packet, but decoding cannot start at every one: until a packet that
 `Can_Start` accepts, the decoder gives silence, so go back to such a packet when seeking. `Opus` takes the `dOps` payload. `A_MPEG/L1`, `A_MPEG/L2`, `A_MPEG/L3` and `.mp3` take no configuration, only
 the rate and 1 or 2 channels; a packet holds one or more whole frames, and after `Reset` some packets are silent until

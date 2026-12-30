@@ -20,7 +20,7 @@ package Audiolib_Fixtures.Vorbis is
       Under_Specified, Reserved_Lookup, Nonzero_Time, Reserved_Floor, Repeated_X, Absent_Floor_Book,
       Reserved_Residue, Wide_Classbook, Valueless_Residue_Book, Same_Coupling, Reserved_Mapping, Absent_Submap,
       Mapping_Reserved_Bits, Absent_Mapping, Nonzero_Window, No_Setup_Framing,
-      Reversed_Residue);
+      Reversed_Residue, Empty_Book);
 
    --  A stream to write.
    --  @field Channels The channel count.
