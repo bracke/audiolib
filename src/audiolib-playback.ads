@@ -3,6 +3,7 @@ with Audiolib.Buffers;
 with Audiolib.Limits;
 private with Ada.Strings.Unbounded;
 private with Hostkit.Audio_Output;
+private with Audiolib.Internal.Stretch;
 
 package Audiolib.Playback is
 
@@ -29,7 +30,16 @@ package Audiolib.Playback is
    --  @return False where opening always answers Unsupported_Feature.
    function Output_Available return Boolean;
 
-   --  Open the default sound output.
+   --  Supported time stretching and linear gain for decoded samples.
+   subtype Speed_Range is Long_Float range 0.25 .. 4.0;
+   subtype Gain_Range is Long_Float range 0.0 .. 1.0;
+
+   --  Open a sound output. Write_16 always accepts already processed device samples.
+   --  @param Device_Id Native sink name, empty for system default.
+   --  @param Balance Attenuate left towards +1 or right towards -1. Mono is unchanged.
+   --  @param Preserve_Pitch Use waveform overlap instead of variable-pitch interpolation.
+   --  @param Speed Playback speed for Write. Heard always counts output frames.
+   --  @param Volume Linear gain applied after stretching, zero for mute.
    --  @param Item The output; an open output is closed first.
    --  @param Sample_Rate Frames per second, 8 000 to 192 000.
    --  @param Channels Channels, 1 to 8.
@@ -41,7 +51,17 @@ package Audiolib.Playback is
       Sample_Rate : Positive;
       Channels    : Channel_Count;
       Name        : String;
-      Status      : out Status_Code);
+      Status      : out Status_Code;
+      Device_Id   : String := "";
+      Speed       : Speed_Range := 1.0;
+      Volume      : Gain_Range := 1.0;
+      Balance     : Long_Float := 0.0;
+      Preserve_Pitch : Boolean := True);
+
+   --  Adjust the gain of subsequent decoded buffers without resetting the device clock.
+   --  @param Item The output.
+   --  @param Volume Linear gain from zero to one.
+   procedure Set_Gain (Item : in out Output; Volume : Gain_Range);
 
    --  Whether the output is open.
    --  @param Item The output.
@@ -147,9 +167,6 @@ package Audiolib.Playback is
    --  @param Frame The frame; past the end means the end.
    procedure Seek (Item : in out Player; Frame : Frame_Count);
 
-   --  The speeds Set_Speed takes: half to twice the stream's own.
-   subtype Speed_Range is Long_Float range 0.5 .. 2.0;
-
    --  Play faster or slower at the sound's own pitch, now and in later plays. At 1.0 (the default) every sample
    --  is heard as decoded; at any other speed the sound is time-stretched (overlap-add of 30 ms frames, each moved
    --  to where it best joins the one before). Position goes on counting the stream's own frames.
@@ -201,6 +218,9 @@ private
 
    type Output is new Ada.Finalization.Limited_Controlled with record
       Device   : Hostkit.Audio_Output.Device;
+      Stretch  : Internal.Stretch.Stretcher;
+      Pan      : Long_Float := 0.0;
+      Gain     : Gain_Range := 1.0;
       Rate     : Natural := 0;
       Channels : Natural := 0;
       Why      : Ada.Strings.Unbounded.Unbounded_String;

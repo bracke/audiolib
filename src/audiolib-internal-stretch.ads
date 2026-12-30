@@ -9,12 +9,13 @@ with Audiolib.Buffers;
 package Audiolib.Internal.Stretch is
 
    --  The speeds a stretcher takes.
-   subtype Speed_Range is Long_Float range 0.5 .. 2.0;
+   subtype Speed_Range is Long_Float range 0.25 .. 4.0;
 
    type Stretcher is tagged limited private;
 
    --  Start afresh for a stream of Rate frames a second and Channels channels, played at Speed.
-   procedure Configure (Item : in out Stretcher; Rate : Positive; Channels : Channel_Count; Speed : Speed_Range);
+   procedure Configure (Item : in out Stretcher; Rate : Positive; Channels : Channel_Count;
+                        Speed : Speed_Range; Preserve_Pitch : Boolean := True);
 
    --  Drop what is held, keeping the configuration: after a seek.
    procedure Reset (Item : in out Stretcher);
@@ -43,6 +44,7 @@ private
    type Stretcher is new Ada.Finalization.Limited_Controlled with record
       Count    : Channel_Count := 1;
       Rate     : Positive := 48_000;
+      Preserve : Boolean := True;
       Ratio    : Speed_Range := 1.0;
       Window   : Positive := 2;           --  frames of a window, even
       Half     : Positive := 1;           --  the synthesis step: half a window

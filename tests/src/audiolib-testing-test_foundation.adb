@@ -2,6 +2,7 @@ with Audiolib.Diagnostics;
 with Audiolib.Formats;
 with Audiolib.Limits;
 with Audiolib.Readers;
+with Audiolib.Pictures;
 with Audiolib.Sources;
 with Audiolib.Testing.Support;
 with Audiolib_Fixtures;
@@ -14,6 +15,26 @@ package body Audiolib.Testing.Test_Foundation is
    use type Audiolib.Diagnostics.Diagnostic_Code;
 
    function Name (T : Test) return AUnit.Message_String is (AUnit.Format ("M0 foundation"));
+
+   procedure Pictures (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      M : Audiolib.Sources.Memory_Source;
+      Tag : constant Byte_Array (1 .. 26) :=
+        [73, 68, 51, 3, 0, 0, 0, 0, 0, 16, 65, 80, 73, 67, 0, 0, 0, 6, 0, 0, 0, 0, 3, 0, 42, 43];
+      Calls : Natural := 0;
+      procedure Read (Data : Byte_Array; Accepted : out Boolean) is
+      begin
+         Calls := Calls + 1;
+         Check (Data = [42, 43], "only encoded image bytes");
+         Accepted := True;
+      end Read;
+   begin
+      for I in 0 .. Tag'Last loop
+         M.Set (Tag (1 .. I));
+         Audiolib.Pictures.Embedded (M, Read'Access);
+         Check (Calls = (if I = Tag'Last then 1 else 0), "reject every truncated APIC");
+      end loop;
+   end Pictures;
 
    procedure Memory_Sources (T : in out AUnit.Test_Cases.Test_Case'Class) is
       pragma Unreferenced (T);
@@ -199,6 +220,7 @@ package body Audiolib.Testing.Test_Foundation is
    overriding procedure Register_Tests (T : in out Test) is
       use AUnit.Test_Cases.Registration;
    begin
+      Register_Routine (T, Pictures'Access, "Embedded image bytes and truncated ID3 frames");
       Register_Routine (T, Memory_Sources'Access, "M0-05 memory sources: whole, short and out-of-range reads");
       Register_Routine (T, File_Sources'Access, "M0-05 file sources: open, read, close, missing file");
       Register_Routine (T, Failing_Sources'Access, "M0-05 failing sources and sources of unknown size");

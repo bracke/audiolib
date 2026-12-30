@@ -1,6 +1,5 @@
 with Ada.Unchecked_Deallocation;
 with Audiolib.Descriptions;
-with Audiolib.Internal.Stretch;
 with Audiolib.Readers;
 
 package body Audiolib.Playback is
@@ -20,20 +19,32 @@ package body Audiolib.Playback is
       Sample_Rate : Positive;
       Channels    : Channel_Count;
       Name        : String;
-      Status      : out Status_Code)
+      Status      : out Status_Code;
+      Device_Id   : String := "";
+      Speed       : Speed_Range := 1.0;
+      Volume      : Gain_Range := 1.0;
+      Balance     : Long_Float := 0.0;
+      Preserve_Pitch : Boolean := True)
    is
       Result : Hostkit.Audio_Output.Outcome;
    begin
       Close (Item);
       Item.Why := Null_Unbounded_String;
+      if Balance not in -1.0 .. 1.0 then
+         Status := Invalid_Argument;
+         return;
+      end if;
       if Sample_Rate not in Hostkit.Audio_Output.Sample_Rate or else Channels not in Hostkit.Audio_Output.Channel_Count
       then
          Status := Invalid_Argument;
          return;
       end if;
-      Hostkit.Audio_Output.Open (Item.Device, Sample_Rate, Channels, Name, Result, Item.Why);
+      Hostkit.Audio_Output.Open (Item.Device, Sample_Rate, Channels, Name, Result, Item.Why, Device_Id);
       case Result is
          when Hostkit.Audio_Output.Done =>
+            Item.Stretch.Configure (Sample_Rate, Channels, Speed, Preserve_Pitch);
+            Item.Pan := Balance;
+            Item.Gain := Volume;
             Item.Rate := Sample_Rate;
             Item.Channels := Channels;
             Status := Ok;
@@ -65,7 +76,12 @@ package body Audiolib.Playback is
       end if;
    end Write_16;
 
-   procedure Write (Item : in out Output; Samples : Buffers.Buffer; Status : out Status_Code) is
+   procedure Set_Gain (Item : in out Output; Volume : Gain_Range) is
+   begin
+      Item.Gain := Volume;
+   end Set_Gain;
+
+   procedure Write_Raw (Item : in out Output; Samples : Buffers.Buffer; Status : out Status_Code) is
    begin
       if not Is_Open (Item) then
          Status := Invalid_State;
@@ -80,6 +96,51 @@ package body Audiolib.Playback is
             Write_16 (Item, Data, Status);
          end;
       end if;
+   end Write_Raw;
+
+   procedure Apply_Gain (Shaped : in out Buffers.Buffer; Gain : Gain_Range; Pan : Long_Float := 0.0) is
+      Plane : Buffers.Float_Samples (0 .. Shaped.Frames - 1);
+   begin
+      for C in 1 .. Shaped.Channels loop
+         for K in Plane'Range loop
+            Plane (K) := Buffers.Float_Sample (Shaped, C, K) * Gain *
+              (if Shaped.Channels < 2 then 1.0
+               elsif C = 1 and Pan > 0.0 then 1.0 - Pan
+               elsif C = 2 and Pan < 0.0 then 1.0 + Pan else 1.0);
+         end loop;
+         Shaped.Put (C, 0, Plane);
+      end loop;
+   end Apply_Gain;
+
+   procedure Deliver (Item : in out Output; Status : out Status_Code) is
+      Block : Buffers.Buffer;
+   begin
+      Status := Ok;
+      loop
+         Item.Stretch.Pull (Block, 4_096);
+         exit when Block.Frames = 0;
+         if Item.Gain /= 1.0 or Item.Pan /= 0.0 then
+            Apply_Gain (Block, Item.Gain, Item.Pan);
+         end if;
+         Write_Raw (Item, Block, Status);
+         exit when Status /= Ok;
+      end loop;
+   end Deliver;
+
+   procedure Write (Item : in out Output; Samples : Buffers.Buffer; Status : out Status_Code) is
+   begin
+      if not Item.Is_Open then
+         Status := Invalid_State;
+      elsif Samples.Channels /= Item.Channels then
+         Status := Invalid_Argument;
+      elsif Item.Stretch.Speed = 1.0 and then Item.Gain = 1.0 and then Item.Pan = 0.0 then
+         Write_Raw (Item, Samples, Status);
+      elsif Samples.Frames > 262_144 then
+         Status := Over_Limit;
+      else
+         Item.Stretch.Push (Samples);
+         Deliver (Item, Status);
+      end if;
    end Write;
 
    function Heard (Item : Output) return Frame_Count is (Frames_Of (Hostkit.Audio_Output.Played (Item.Device)));
@@ -88,6 +149,7 @@ package body Audiolib.Playback is
 
    procedure Flush (Item : in out Output) is
    begin
+      Item.Stretch.Reset;
       Hostkit.Audio_Output.Flush (Item.Device);
    end Flush;
 
@@ -97,6 +159,14 @@ package body Audiolib.Playback is
       if not Is_Open (Item) then
          Status := Invalid_State;
          return;
+      end if;
+      if Item.Stretch.Speed /= 1.0 then
+         Item.Stretch.Finish;
+         Deliver (Item, Status);
+         Item.Stretch.Reset;
+         if Status /= Ok then
+            return;
+         end if;
       end if;
       Hostkit.Audio_Output.Drain (Item.Device, Result);
       if Result = Hostkit.Audio_Output.Done then
@@ -263,16 +333,7 @@ package body Audiolib.Playback is
             Stretch.Pull (Shaped, 4_096);
             exit when Shaped.Frames = 0;
             if Gain /= 1.0 then
-               declare
-                  Plane : Buffers.Float_Samples (0 .. Shaped.Frames - 1);
-               begin
-                  for C in 1 .. Shaped.Channels loop
-                     for K in Plane'Range loop
-                        Plane (K) := Buffers.Float_Sample (Shaped, C, K) * Gain;
-                     end loop;
-                     Shaped.Put (C, 0, Plane);
-                  end loop;
-               end;
+               Apply_Gain (Shaped, Gain);
             end if;
             Sound.Write (Shaped, Status);
             exit when Status /= Ok;

@@ -83,6 +83,12 @@ package body Audiolib.Testing.Test_Playback is
       Item.Flush;
       Check (Item.Written = Item.Heard and then Item.Heard >= 14_400 and then Item.Heard < 19_200,
              "a flush drops what is queued and keeps what was heard");
+      Item.Open (48_000, 2, "audiolib_tests", Status, Speed => 2.0, Volume => 0.0);
+      Check_Status (Status, Ok, "adjustable output");
+      Item.Set_Gain (0.25);
+      Item.Write (Samples, Status);
+      Item.Drain (Status);
+      Check (Status = Ok and then Item.Written in 1 .. 4_799, "double speed writes fewer frames");
       Item.Close;
       Item.Close;
       Check (not Item.Is_Open and then Item.Sample_Rate = 0, "closing twice closes");
@@ -141,7 +147,7 @@ package body Audiolib.Testing.Test_Playback is
    --  A sine of Frequency at Rate, two channels (the second at half the level), Frames long, in buffers of 1000.
    procedure Stretched
      (Speed : Long_Float; Rate : Positive; Frequency : Long_Float; Frames : Positive; Got : out Natural;
-      Crossings : out Natural; Peak : out Long_Float; Exact : out Boolean)
+      Crossings : out Natural; Peak : out Long_Float; Exact : out Boolean; Preserve : Boolean := True)
    is
       use Ada.Numerics.Long_Elementary_Functions;
       Item   : Audiolib.Internal.Stretch.Stretcher;
@@ -181,7 +187,7 @@ package body Audiolib.Testing.Test_Playback is
       Crossings := 0;
       Peak := 0.0;
       Exact := True;
-      Item.Configure (Rate, 2, Audiolib.Internal.Stretch.Speed_Range (Speed));
+      Item.Configure (Rate, 2, Audiolib.Internal.Stretch.Speed_Range (Speed), Preserve);
       while Done < Frames loop
          declare
             Count : constant Positive := Positive'Min (1_000, Frames - Done);
@@ -213,7 +219,7 @@ package body Audiolib.Testing.Test_Playback is
    begin
       Stretched (1.0, Rate, 440.0, 3 * Rate, Got, Crossings, Peak, Exact);
       Check (Got = 3 * Rate and then Exact, "at speed 1 every sample passes unchanged:" & Got'Image);
-      for Speed of Speed_List'[0.5, 0.75, 1.5, 2.0] loop
+      for Speed of Speed_List'[0.25, 0.5, 0.75, 1.5, 2.0, 4.0] loop
          Stretched (Speed, Rate, 440.0, 3 * Rate, Got, Crossings, Peak, Exact);
          declare
             Want : constant Long_Float := 3.0 * Long_Float (Rate) / Speed;
@@ -227,6 +233,8 @@ package body Audiolib.Testing.Test_Playback is
             Check (Peak <= 0.8 + 1.0E-6, "at" & Speed'Image & " no sample louder than the input's:" & Peak'Image);
          end;
       end loop;
+      Stretched (2.0, Rate, 440.0, 3 * Rate, Got, Crossings, Peak, Exact, False);
+      Check (Got = 24_000 and Crossings in 1_230 .. 1_234, "double pitch across buffer boundaries");
    end Speeds;
 
    procedure Player_Speed (T : in out AUnit.Test_Cases.Test_Case'Class) is

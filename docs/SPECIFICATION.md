@@ -543,3 +543,11 @@ Microsoft has published no description: the format was learnt from FFmpeg's deco
 - **Lossless** without the lengths of frames cannot pass over a frame that it cannot decode yet; decoding then goes on at the next packet.
 - **Voice**: its last filter (Wiener) is done with the magnitudes alone. FFmpeg gives it a phase whose computation is inconsistent, and the
   published references are nearest without one. Which filter Microsoft's decoder has is not known.
+
+## Encoded artwork
+
+`Audiolib.Pictures.Embedded` accepts a random-access source and a callback. The callback
+borrows the original encoded image bytes for the duration of its call. It can copy or decode
+them and set Accepted to stop the search. The scanner uses a bounded 4 MiB scratch buffer
+and skips MP4 media payloads. Application code owns image decoding and image dimension limits.
+The foundation suite checks an APIC frame at every truncation boundary.

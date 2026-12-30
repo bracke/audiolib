@@ -19,12 +19,14 @@ package body Audiolib.Internal.Stretch is
 
    function Speed (Item : Stretcher) return Speed_Range is (Item.Ratio);
 
-   procedure Configure (Item : in out Stretcher; Rate : Positive; Channels : Channel_Count; Speed : Speed_Range) is
+   procedure Configure (Item : in out Stretcher; Rate : Positive; Channels : Channel_Count;
+                        Speed : Speed_Range; Preserve_Pitch : Boolean := True) is
    begin
       Item.Finalize;
       Item.Count := Channels;
       Item.Rate := Rate;
       Item.Ratio := Speed;
+      Item.Preserve := Preserve_Pitch;
       Item.Window := Positive'Max (2, 2 * (Rate * 30 / 1_000 / 2));
       Item.Half := Item.Window / 2;
       Item.Seek := Rate / 100;
@@ -130,6 +132,31 @@ package body Audiolib.Internal.Stretch is
       end loop;
    end Process;
 
+   --  Linear interpolation across buffer boundaries for the variable-pitch mode.
+   procedure Resample (Item : in out Stretcher; Final : Boolean) is
+      Count : constant Natural := Natural (Item.Input (1).Length);
+      Drop : Natural;
+   begin
+      while Item.Place < Long_Float (Count - Boolean'Pos (not Final)) loop
+         declare
+            I : constant Natural := Natural (Long_Float'Floor (Item.Place));
+            J : constant Natural := Natural'Min (I + 1, Count - 1);
+            Fraction : constant Long_Float := Item.Place - Long_Float (I);
+         begin
+            for C in 1 .. Item.Count loop
+               Item.Ready (C).Append
+                 ((1.0 - Fraction) * Item.Input (C) (I) + Fraction * Item.Input (C) (J));
+            end loop;
+            Item.Place := Item.Place + Item.Ratio;
+         end;
+      end loop;
+      Drop := Natural'Min (Count, Natural (Long_Float'Floor (Item.Place)));
+      for C in 1 .. Item.Count loop
+         Item.Input (C).Delete_First (Ada.Containers.Count_Type (Drop));
+      end loop;
+      Item.Place := Item.Place - Long_Float (Drop);
+   end Resample;
+
    procedure Push (Item : in out Stretcher; Input : Buffers.Buffer) is
    begin
       for C in 1 .. Item.Count loop
@@ -142,13 +169,19 @@ package body Audiolib.Internal.Stretch is
          end loop;
       end loop;
       if Item.Ratio /= 1.0 then
-         Process (Item);
+         if Item.Preserve then
+            Process (Item);
+         else
+            Resample (Item, False);
+         end if;
       end if;
    end Push;
 
    procedure Finish (Item : in out Stretcher) is
    begin
-      if not Item.Ended and then Item.Ratio /= 1.0 and then Item.Started then
+      if not Item.Ended and then not Item.Preserve and then Item.Ratio /= 1.0 then
+         Resample (Item, True);
+      elsif not Item.Ended and then Item.Ratio /= 1.0 and then Item.Started then
          for C in 1 .. Item.Count loop
             Item.Ready (C).Append_Vector (Item.Tail (C));
          end loop;
