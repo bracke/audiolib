@@ -16,6 +16,8 @@ package Audiolib.Internal.Encoders.ALAC is
    --  The configuration of 24 bytes.
    overriding function Setup (Item : ALAC_Encoder) return Byte_Array;
 
+   overriding function Packet_Frames (Item : ALAC_Encoder) return Natural;
+
 private
 
    --  The orders of prediction to choose from.
@@ -43,5 +45,7 @@ private
    end record;
 
    overriding procedure Finalize (Item : in out ALAC_Encoder);
+
+   overriding function Packet_Frames (Item : ALAC_Encoder) return Natural is (Item.Want.Block_Frames);
 
 end Audiolib.Internal.Encoders.ALAC;

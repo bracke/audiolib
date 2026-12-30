@@ -6,13 +6,6 @@ package body Audiolib.Internal.Opus.CELT_Bands is
 
    Pi : constant := Ada.Numerics.Pi;
 
-   --  Arithmetic shift right, as C's >> on a signed value.
-   function Shr (X : Integer; N : Natural) return Integer is
-     (if X >= 0 then X / 2 ** N else -((-X - 1) / 2 ** N) - 1);
-
-   --  Q15 multiplication with rounding of two 16-bit values (FRAC_MUL16).
-   function Frac_Mul_16 (A, B : Integer) return Integer is (Shr (16_384 + A * B, 15));
-
    function Bitexact_Cos (X : Integer) return Integer is
       X2 : constant Integer := Shr (4_096 + X * X, 13);
       R  : constant Integer :=
@@ -58,7 +51,6 @@ package body Audiolib.Internal.Opus.CELT_Bands is
 
    Max_K : constant := 128;
    type U32_Array is array (0 .. Max_K + 1) of Unsigned_32;
-   type Int_Vector is array (Natural range <>) of Integer;
 
    procedure Decode_Pulses (Y : out Int_Vector; N, K : Positive; Dec : in out Ranges.Decoder) is
       U   : U32_Array := [others => 0];
@@ -131,222 +123,232 @@ package body Audiolib.Internal.Opus.CELT_Bands is
 
    function Width (I : Natural) return Natural is (E_Bands (I + 1) - E_Bands (I));
 
-   procedure Interp_Bits_To_Pulses
-     (Start, Stop, Skip_Start : Natural;
-      Bits1, Bits2, Thresh, Cap : Band_Integers;
-      Total_In      : Integer;
-      Balance_Out   : out Integer;
-      Skip_Rsv      : Integer;
-      Intensity     : out Natural;
-      Intensity_Rsv_In : Integer;
-      Dual_Stereo   : out Boolean;
-      Dual_Stereo_Rsv_In : Integer;
-      Bits          : out Band_Integers;
-      E_Bits        : out Band_Integers;
-      Fine_Priority : out Band_Integers;
-      C, LM         : Natural;
-      Dec           : in out Ranges.Decoder;
-      Coded_Bands   : out Natural)
-   is
-      Alloc_Floor : constant Integer := C * 2 ** Bit_Res;
-      Stereo      : constant Natural := (if C > 1 then 1 else 0);
-      Log_M       : constant Integer := LM * 2 ** Bit_Res;
-      Total       : Integer := Total_In;
-      Intensity_Rsv : Integer := Intensity_Rsv_In;
-      Dual_Stereo_Rsv : Integer := Dual_Stereo_Rsv_In;
-      Lo          : Integer := 0;
-      Hi          : Integer := 2 ** Alloc_Steps;
-      Psum        : Integer;
-      Done        : Boolean;
-      Left, Per_Coeff : Integer;
-      Balance     : Integer;
-      J           : Integer;
-      Coded       : Integer;
-   begin
-      Bits := [others => 0];
-      E_Bits := [others => 0];
-      Fine_Priority := [others => 0];
-      for Step in 1 .. Alloc_Steps loop
-         pragma Unreferenced (Step);
-         declare
-            Mid : constant Integer := (Lo + Hi) / 2;
-         begin
-            Psum := 0;
-            Done := False;
-            for Jj in reverse Start .. Stop - 1 loop
-               declare
-                  Tmp : constant Integer := Bits1 (Jj) + Shr (Mid * Bits2 (Jj), Alloc_Steps);
-               begin
-                  if Tmp >= Thresh (Jj) or else Done then
-                     Done := True;
-                     Psum := Psum + Integer'Min (Tmp, Cap (Jj));
-                  elsif Tmp >= Alloc_Floor then
-                     Psum := Psum + Alloc_Floor;
-                  end if;
-               end;
-            end loop;
-            if Psum > Total then
-               Hi := Mid;
-            else
-               Lo := Mid;
-            end if;
-         end;
-      end loop;
-      Psum := 0;
-      Done := False;
-      for Jj in reverse Start .. Stop - 1 loop
-         declare
-            Tmp : Integer := Bits1 (Jj) + Shr (Lo * Bits2 (Jj), Alloc_Steps);
-         begin
-            if Tmp < Thresh (Jj) and then not Done then
-               Tmp := (if Tmp >= Alloc_Floor then Alloc_Floor else 0);
-            else
-               Done := True;
-            end if;
-            Tmp := Integer'Min (Tmp, Cap (Jj));
-            Bits (Jj) := Tmp;
-            Psum := Psum + Tmp;
-         end;
-      end loop;
-      --  Skipping, from the end.
-      Coded := Stop;
-      loop
-         J := Coded - 1;
-         if J <= Skip_Start then
-            Total := Total + Skip_Rsv;
-            exit;
-         end if;
-         declare
-            Band_Width : constant Integer := E_Bands (Coded) - E_Bands (J);
-            Band_Bits  : Integer;
-            Rem_Bits   : Integer;
-         begin
-            Left := Total - Psum;
-            Per_Coeff := Left / (E_Bands (Coded) - E_Bands (Start));
-            Left := Left - (E_Bands (Coded) - E_Bands (Start)) * Per_Coeff;
-            Rem_Bits := Integer'Max (Left - (E_Bands (J) - E_Bands (Start)), 0);
-            Band_Bits := Bits (J) + Per_Coeff * Band_Width + Rem_Bits;
-            if Band_Bits >= Integer'Max (Thresh (J), Alloc_Floor + 2 ** Bit_Res) then
-               exit when Ranges.Bit_Log_P (Dec, 1);
-               Psum := Psum + 2 ** Bit_Res;
-               Band_Bits := Band_Bits - 2 ** Bit_Res;
-            end if;
-            Psum := Psum - (Bits (J) + Intensity_Rsv);
-            if Intensity_Rsv > 0 then
-               Intensity_Rsv := Log2_Frac_Table (J - Start);
-            end if;
-            Psum := Psum + Intensity_Rsv;
-            if Band_Bits >= Alloc_Floor then
-               Psum := Psum + Alloc_Floor;
-               Bits (J) := Alloc_Floor;
-            else
-               Bits (J) := 0;
-            end if;
-         end;
-         Coded := Coded - 1;
-      end loop;
-      --  Intensity and dual stereo.
-      if Intensity_Rsv > 0 then
-         Intensity := Start + Natural (Ranges.Uniform (Dec, Unsigned_32 (Coded + 1 - Start)));
-      else
-         Intensity := 0;
-      end if;
-      if Intensity <= Start then
-         Total := Total + Dual_Stereo_Rsv;
-         Dual_Stereo_Rsv := 0;
-      end if;
-      Dual_Stereo := (if Dual_Stereo_Rsv > 0 then Ranges.Bit_Log_P (Dec, 1) else False);
-      --  The remaining bits.
-      Left := Total - Psum;
-      Per_Coeff := Left / (E_Bands (Coded) - E_Bands (Start));
-      Left := Left - (E_Bands (Coded) - E_Bands (Start)) * Per_Coeff;
-      for Jj in Start .. Coded - 1 loop
-         Bits (Jj) := Bits (Jj) + Per_Coeff * Width (Jj);
-      end loop;
-      for Jj in Start .. Coded - 1 loop
-         declare
-            Tmp : constant Integer := Integer'Min (Left, Width (Jj));
-         begin
-            Bits (Jj) := Bits (Jj) + Tmp;
-            Left := Left - Tmp;
-         end;
-      end loop;
-      Balance := 0;
-      J := Start;
-      while J < Coded loop
-         declare
-            N0     : constant Natural := Width (J);
-            N      : constant Natural := N0 * 2 ** LM;
-            Den, Offset, NC_Log_N, Excess : Integer;
-         begin
-            Bits (J) := Bits (J) + Balance;
-            if N > 1 then
-               Excess := Integer'Max (Bits (J) - Cap (J), 0);
-               Bits (J) := Bits (J) - Excess;
-               Den := C * N + (if C = 2 and then N > 2 and then not Dual_Stereo and then J < Intensity then 1 else 0);
-               NC_Log_N := Den * (Log_N (J) + Log_M);
-               Offset := Shr (NC_Log_N, 1) - Den * Fine_Offset;
-               if N = 2 then
-                  Offset := Offset + Den * 2 ** Bit_Res / 4;
-               end if;
-               if Bits (J) + Offset < Den * 2 * 2 ** Bit_Res then
-                  Offset := Offset + Shr (NC_Log_N, 2);
-               elsif Bits (J) + Offset < Den * 3 * 2 ** Bit_Res then
-                  Offset := Offset + Shr (NC_Log_N, 3);
-               end if;
-               E_Bits (J) := Integer'Max (0, (Bits (J) + Offset + Den * 2 ** (Bit_Res - 1)) / (Den * 2 ** Bit_Res));
-               if C * E_Bits (J) > Shr (Bits (J), Bit_Res) then
-                  E_Bits (J) := Shr (Shr (Bits (J), Stereo), Bit_Res);
-               end if;
-               E_Bits (J) := Integer'Min (E_Bits (J), Max_Fine);
-               Fine_Priority (J) := (if E_Bits (J) * (Den * 2 ** Bit_Res) >= Bits (J) + Offset then 1 else 0);
-               Bits (J) := Bits (J) - C * E_Bits (J) * 2 ** Bit_Res;
-            else
-               Excess := Integer'Max (0, Bits (J) - C * 2 ** Bit_Res);
-               Bits (J) := Bits (J) - Excess;
-               E_Bits (J) := 0;
-               Fine_Priority (J) := 1;
-            end if;
-            if Excess > 0 then
-               declare
-                  Extra_Fine : constant Integer :=
-                    Integer'Min (Shr (Excess, Stereo + Bit_Res), Max_Fine - E_Bits (J));
-                  Extra_Bits : constant Integer := Extra_Fine * C * 2 ** Bit_Res;
-               begin
-                  E_Bits (J) := E_Bits (J) + Extra_Fine;
-                  Fine_Priority (J) := (if Extra_Bits >= Excess - Balance then 1 else 0);
-                  Excess := Excess - Extra_Bits;
-               end;
-            end if;
-            Balance := Excess;
-         end;
-         J := J + 1;
-      end loop;
-      Balance_Out := Balance;
-      while J < Stop loop
-         E_Bits (J) := Shr (Shr (Bits (J), Stereo), Bit_Res);
-         Bits (J) := 0;
-         Fine_Priority (J) := (if E_Bits (J) < 1 then 1 else 0);
-         J := J + 1;
-      end loop;
-      Coded_Bands := Coded;
-   end Interp_Bits_To_Pulses;
-
-   procedure Compute_Allocation
+   procedure Allocate
      (Start, Stop    : Natural;
       Offsets, Cap   : Band_Integers;
       Alloc_Trim     : Natural;
-      Intensity      : out Natural;
-      Dual_Stereo    : out Boolean;
+      Intensity      : in out Natural;
+      Dual_Stereo    : in out Boolean;
       Total          : Integer;
       Balance        : out Integer;
       Pulses         : out Band_Integers;
       Fine_Quant     : out Band_Integers;
       Fine_Priority  : out Band_Integers;
       C, LM          : Natural;
-      Dec            : in out Ranges.Decoder;
+      Dec            : in out Coder;
       Coded_Bands    : out Natural)
    is
+      procedure Interp_Bits_To_Pulses
+        (Start, Stop, Skip_Start : Natural;
+         Bits1, Bits2, Thresh, Cap : Band_Integers;
+         Total_In      : Integer;
+         Balance_Out   : out Integer;
+         Skip_Rsv      : Integer;
+         Intensity     : in out Natural;
+         Intensity_Rsv_In : Integer;
+         Dual_Stereo   : in out Boolean;
+         Dual_Stereo_Rsv_In : Integer;
+         Bits          : out Band_Integers;
+         E_Bits        : out Band_Integers;
+         Fine_Priority : out Band_Integers;
+         C, LM         : Natural;
+         Dec           : in out Coder;
+         Coded_Bands   : out Natural)
+      is
+         Alloc_Floor : constant Integer := C * 2 ** Bit_Res;
+         Stereo      : constant Natural := (if C > 1 then 1 else 0);
+         Log_M       : constant Integer := LM * 2 ** Bit_Res;
+         Total       : Integer := Total_In;
+         Intensity_Rsv : Integer := Intensity_Rsv_In;
+         Dual_Stereo_Rsv : Integer := Dual_Stereo_Rsv_In;
+         Lo          : Integer := 0;
+         Hi          : Integer := 2 ** Alloc_Steps;
+         Psum        : Integer;
+         Done        : Boolean;
+         Left, Per_Coeff : Integer;
+         Balance     : Integer;
+         J           : Integer;
+         Coded       : Integer;
+         Kept        : Boolean;
+         Number      : Natural;
+      begin
+         Bits := [others => 0];
+         E_Bits := [others => 0];
+         Fine_Priority := [others => 0];
+         for Step in 1 .. Alloc_Steps loop
+            pragma Unreferenced (Step);
+            declare
+               Mid : constant Integer := (Lo + Hi) / 2;
+            begin
+               Psum := 0;
+               Done := False;
+               for Jj in reverse Start .. Stop - 1 loop
+                  declare
+                     Tmp : constant Integer := Bits1 (Jj) + Shr (Mid * Bits2 (Jj), Alloc_Steps);
+                  begin
+                     if Tmp >= Thresh (Jj) or else Done then
+                        Done := True;
+                        Psum := Psum + Integer'Min (Tmp, Cap (Jj));
+                     elsif Tmp >= Alloc_Floor then
+                        Psum := Psum + Alloc_Floor;
+                     end if;
+                  end;
+               end loop;
+               if Psum > Total then
+                  Hi := Mid;
+               else
+                  Lo := Mid;
+               end if;
+            end;
+         end loop;
+         Psum := 0;
+         Done := False;
+         for Jj in reverse Start .. Stop - 1 loop
+            declare
+               Tmp : Integer := Bits1 (Jj) + Shr (Lo * Bits2 (Jj), Alloc_Steps);
+            begin
+               if Tmp < Thresh (Jj) and then not Done then
+                  Tmp := (if Tmp >= Alloc_Floor then Alloc_Floor else 0);
+               else
+                  Done := True;
+               end if;
+               Tmp := Integer'Min (Tmp, Cap (Jj));
+               Bits (Jj) := Tmp;
+               Psum := Psum + Tmp;
+            end;
+         end loop;
+         --  Skipping, from the end.
+         Coded := Stop;
+         loop
+            J := Coded - 1;
+            if J <= Skip_Start then
+               Total := Total + Skip_Rsv;
+               exit;
+            end if;
+            declare
+               Band_Width : constant Integer := E_Bands (Coded) - E_Bands (J);
+               Band_Bits  : Integer;
+               Rem_Bits   : Integer;
+            begin
+               Left := Total - Psum;
+               Per_Coeff := Left / (E_Bands (Coded) - E_Bands (Start));
+               Left := Left - (E_Bands (Coded) - E_Bands (Start)) * Per_Coeff;
+               Rem_Bits := Integer'Max (Left - (E_Bands (J) - E_Bands (Start)), 0);
+               Band_Bits := Bits (J) + Per_Coeff * Band_Width + Rem_Bits;
+               if Band_Bits >= Integer'Max (Thresh (J), Alloc_Floor + 2 ** Bit_Res) then
+                  Keep_Band (Dec, J, Band_Bits, Kept);
+                  exit when Kept;
+                  Psum := Psum + 2 ** Bit_Res;
+                  Band_Bits := Band_Bits - 2 ** Bit_Res;
+               end if;
+               Psum := Psum - (Bits (J) + Intensity_Rsv);
+               if Intensity_Rsv > 0 then
+                  Intensity_Rsv := Log2_Frac_Table (J - Start);
+               end if;
+               Psum := Psum + Intensity_Rsv;
+               if Band_Bits >= Alloc_Floor then
+                  Psum := Psum + Alloc_Floor;
+                  Bits (J) := Alloc_Floor;
+               else
+                  Bits (J) := 0;
+               end if;
+            end;
+            Coded := Coded - 1;
+         end loop;
+         --  Intensity and dual stereo.
+         if Intensity_Rsv > 0 then
+            Number := Integer'Max (0, Integer'Min (Intensity, Coded) - Start);
+            Code_Number (Dec, Unsigned_32 (Coded + 1 - Start), Number);
+            Intensity := Start + Number;
+         else
+            Intensity := 0;
+         end if;
+         if Intensity <= Start then
+            Total := Total + Dual_Stereo_Rsv;
+            Dual_Stereo_Rsv := 0;
+         end if;
+         if Dual_Stereo_Rsv > 0 then
+            Code_Flag (Dec, Dual_Stereo);
+         else
+            Dual_Stereo := False;
+         end if;
+         --  The remaining bits.
+         Left := Total - Psum;
+         Per_Coeff := Left / (E_Bands (Coded) - E_Bands (Start));
+         Left := Left - (E_Bands (Coded) - E_Bands (Start)) * Per_Coeff;
+         for Jj in Start .. Coded - 1 loop
+            Bits (Jj) := Bits (Jj) + Per_Coeff * Width (Jj);
+         end loop;
+         for Jj in Start .. Coded - 1 loop
+            declare
+               Tmp : constant Integer := Integer'Min (Left, Width (Jj));
+            begin
+               Bits (Jj) := Bits (Jj) + Tmp;
+               Left := Left - Tmp;
+            end;
+         end loop;
+         Balance := 0;
+         J := Start;
+         while J < Coded loop
+            declare
+               N0     : constant Natural := Width (J);
+               N      : constant Natural := N0 * 2 ** LM;
+               Den, Offset, NC_Log_N, Excess : Integer;
+            begin
+               Bits (J) := Bits (J) + Balance;
+               if N > 1 then
+                  Excess := Integer'Max (Bits (J) - Cap (J), 0);
+                  Bits (J) := Bits (J) - Excess;
+                  Den := C * N
+                    + (if C = 2 and then N > 2 and then not Dual_Stereo and then J < Intensity then 1 else 0);
+                  NC_Log_N := Den * (Log_N (J) + Log_M);
+                  Offset := Shr (NC_Log_N, 1) - Den * Fine_Offset;
+                  if N = 2 then
+                     Offset := Offset + Den * 2 ** Bit_Res / 4;
+                  end if;
+                  if Bits (J) + Offset < Den * 2 * 2 ** Bit_Res then
+                     Offset := Offset + Shr (NC_Log_N, 2);
+                  elsif Bits (J) + Offset < Den * 3 * 2 ** Bit_Res then
+                     Offset := Offset + Shr (NC_Log_N, 3);
+                  end if;
+                  E_Bits (J) := Integer'Max (0, (Bits (J) + Offset + Den * 2 ** (Bit_Res - 1)) / (Den * 2 ** Bit_Res));
+                  if C * E_Bits (J) > Shr (Bits (J), Bit_Res) then
+                     E_Bits (J) := Shr (Shr (Bits (J), Stereo), Bit_Res);
+                  end if;
+                  E_Bits (J) := Integer'Min (E_Bits (J), Max_Fine);
+                  Fine_Priority (J) := (if E_Bits (J) * (Den * 2 ** Bit_Res) >= Bits (J) + Offset then 1 else 0);
+                  Bits (J) := Bits (J) - C * E_Bits (J) * 2 ** Bit_Res;
+               else
+                  Excess := Integer'Max (0, Bits (J) - C * 2 ** Bit_Res);
+                  Bits (J) := Bits (J) - Excess;
+                  E_Bits (J) := 0;
+                  Fine_Priority (J) := 1;
+               end if;
+               if Excess > 0 then
+                  declare
+                     Extra_Fine : constant Integer :=
+                       Integer'Min (Shr (Excess, Stereo + Bit_Res), Max_Fine - E_Bits (J));
+                     Extra_Bits : constant Integer := Extra_Fine * C * 2 ** Bit_Res;
+                  begin
+                     E_Bits (J) := E_Bits (J) + Extra_Fine;
+                     Fine_Priority (J) := (if Extra_Bits >= Excess - Balance then 1 else 0);
+                     Excess := Excess - Extra_Bits;
+                  end;
+               end if;
+               Balance := Excess;
+            end;
+            J := J + 1;
+         end loop;
+         Balance_Out := Balance;
+         while J < Stop loop
+            E_Bits (J) := Shr (Shr (Bits (J), Stereo), Bit_Res);
+            Bits (J) := 0;
+            Fine_Priority (J) := (if E_Bits (J) < 1 then 1 else 0);
+            J := J + 1;
+         end loop;
+         Coded_Bands := Coded;
+      end Interp_Bits_To_Pulses;
+
       Budget          : Integer := Integer'Max (Total, 0);
       Skip_Start      : Natural := Start;
       Skip_Rsv        : Integer;
@@ -437,6 +439,47 @@ package body Audiolib.Internal.Opus.CELT_Bands is
       Interp_Bits_To_Pulses
         (Start, Stop, Skip_Start, Bits1, Bits2, Thresh, Cap, Budget, Balance, Skip_Rsv, Intensity, Intensity_Rsv,
          Dual_Stereo, Dual_Stereo_Rsv, Pulses, Fine_Quant, Fine_Priority, C, LM, Dec, Coded_Bands);
+   end Allocate;
+
+   procedure Read_Keep (Dec : in out Ranges.Decoder; Band, Bits : Integer; Kept : out Boolean) is
+      pragma Unreferenced (Band, Bits);
+   begin
+      Kept := Ranges.Bit_Log_P (Dec, 1);
+   end Read_Keep;
+
+   procedure Read_Number (Dec : in out Ranges.Decoder; Total : Unsigned_32; Value : in out Natural) is
+   begin
+      Value := Natural (Ranges.Uniform (Dec, Total));
+   end Read_Number;
+
+   procedure Read_Flag (Dec : in out Ranges.Decoder; Value : in out Boolean) is
+   begin
+      Value := Ranges.Bit_Log_P (Dec, 1);
+   end Read_Flag;
+
+   procedure Read_Allocation is new Allocate (Ranges.Decoder, Read_Keep, Read_Number, Read_Flag);
+
+   procedure Compute_Allocation
+     (Start, Stop    : Natural;
+      Offsets, Cap   : Band_Integers;
+      Alloc_Trim     : Natural;
+      Intensity      : out Natural;
+      Dual_Stereo    : out Boolean;
+      Total          : Integer;
+      Balance        : out Integer;
+      Pulses         : out Band_Integers;
+      Fine_Quant     : out Band_Integers;
+      Fine_Priority  : out Band_Integers;
+      C, LM          : Natural;
+      Dec            : in out Ranges.Decoder;
+      Coded_Bands    : out Natural)
+   is
+   begin
+      Intensity := 0;
+      Dual_Stereo := False;
+      Read_Allocation
+        (Start, Stop, Offsets, Cap, Alloc_Trim, Intensity, Dual_Stereo, Total, Balance, Pulses, Fine_Quant,
+         Fine_Priority, C, LM, Dec, Coded_Bands);
    end Compute_Allocation;
 
    ------------------------------------------------------------------
@@ -661,7 +704,9 @@ package body Audiolib.Internal.Opus.CELT_Bands is
       end loop;
    end Exp_Rotation_1;
 
-   procedure Exp_Rotation (W : in out Float_Array; X : Natural; Len_In, Stride, K, Spread : Natural) is
+   procedure Exp_Rotation
+     (W : in out Float_Array; X : Natural; Len_In, Stride, K, Spread : Natural; Forward : Boolean := False)
+   is
       Spread_Factor : constant Natural_Array (1 .. 3) := [15, 10, 5];
       Len     : Natural := Len_In;
       Gain, Theta, C, S : Float;
@@ -682,10 +727,17 @@ package body Audiolib.Internal.Opus.CELT_Bands is
       end if;
       Len := Len / Stride;
       for I in 0 .. Stride - 1 loop
-         if Stride2 /= 0 then
-            Exp_Rotation_1 (W, X + I * Len, Len, Stride2, S, C);
+         if Forward then
+            Exp_Rotation_1 (W, X + I * Len, Len, 1, C, -S);
+            if Stride2 /= 0 then
+               Exp_Rotation_1 (W, X + I * Len, Len, Stride2, S, -C);
+            end if;
+         else
+            if Stride2 /= 0 then
+               Exp_Rotation_1 (W, X + I * Len, Len, Stride2, S, C);
+            end if;
+            Exp_Rotation_1 (W, X + I * Len, Len, 1, C, S);
          end if;
-         Exp_Rotation_1 (W, X + I * Len, Len, 1, C, S);
       end loop;
    end Exp_Rotation;
 

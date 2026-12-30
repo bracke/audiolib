@@ -9,7 +9,7 @@
 
 ## 1. Purpose and permanent rules
 
-Implement a portable library that reads, inspects, decodes, seeks and (M25) losslessly encodes audio. It does not write containers. It is the audio
+Implement a portable library that reads, inspects, decodes, seeks and encodes audio: without loss (M25), and to AAC, Vorbis and Opus (M26). It does not write containers. It is the audio
 counterpart of videolib and imagelib: a file manager, a media player, a headless analysis tool or a test
 harness uses it, and it has no application-specific behaviour. The first release decodes uncompressed PCM
 (WAV and packet-level PCM), FLAC and Ogg Vorbis.
@@ -135,7 +135,7 @@ in `docs/SPECIFICATION.md` for owner review.
 | FLAC | Native streams (`fLaC`) and Ogg FLAC; every metadata block type parsed or skipped within limits; all subframe types, orders, partitions, wasted bits and stereo decorrelations; bit depths 4 to 32; CRC-8, CRC-16 and the STREAMINFO MD5 verified; seek table and bisection seeking |
 | Vorbis | Ogg Vorbis I; all codebook lookup types, floor 0 and floor 1, residue 0, 1 and 2, every mapping and mode; chained streams are reported, the first logical Vorbis stream is decoded; granule-exact seeking with pre-skip and end trimming |
 | Opus | SILK, CELT and hybrid packets of every configuration, code 0 to 3 framing, mono and stereo streams, decoded at 48 kHz; Ogg Opus with channel mapping families 0, 1 and 255 (multistream), pre-skip, output gain, end trimming and exact seeking with pre-roll |
-| AAC | The Low Complexity, Main, Scalable Sampling Rate and Long Term Prediction profiles with blocks of 1024 or 960 samples, 7.35 to 96 kHz, channel configurations 1 to 7 and program configurations; ADTS files with exact length and seeking (M6); High Efficiency AAC with band replication and parametric stereo (M15); Extended High Efficiency AAC (M21) |
+| AAC | The Low Complexity, Main, Scalable Sampling Rate and Long Term Prediction profiles with blocks of 1024 or 960 samples, 7.35 to 96 kHz, channel configurations 1 to 7, 11, 12 and 14 and program configurations; ADTS files with exact length and seeking (M6); High Efficiency AAC with band replication and parametric stereo (M15); Extended High Efficiency AAC (M21) |
 | AC-3 | AC-3 and Enhanced AC-3 at 32, 44.1 and 48 kHz with every coding mode, dependent substreams; raw streams with exact length and seeking (M7) |
 | ALAC | Packets of 16, 20, 24 and 32 bits with 1 to 8 channels (M9) |
 | MPEG audio | MPEG-1 and MPEG-2 Layers I, II and III and MPEG-2.5 Layer III, 1 and 2 channels, every bit rate and free format; raw streams with exact length and seeking (M10) |
@@ -144,11 +144,11 @@ in `docs/SPECIFICATION.md` for owner review.
 | Dolby TrueHD and MLP | 1 to 8 channels of 16, 20 and 24 bits, 44.1 to 192 kHz; raw streams with exact length and seeking, packets (M20) |
 | Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, TrueHD, MLP, ALAC, ADPCM, TTA, WavPack, Speex, AMR, WMA and MPEG audio from container codec identifiers and configuration bytes |
 | Windows Media Audio | Packets of versions 1 and 2, Pro, Lossless and Voice (M24) |
-| Encoding | PCM in every layout that is decoded, FLAC and ALAC, to packets for a container (M25) |
+| Encoding | PCM in every layout that is decoded, FLAC and ALAC (M25), AAC-LC, Vorbis and Opus (M26), to packets for a container |
 
 ### 3.2 Non-goals
 
-Lossy encoding, writing containers, editing, resampling (beyond none), mixing beyond a documented down-mix helper, device output,
+Writing containers, editing, resampling (but for the Opus encoder, M26), mixing beyond a documented down-mix helper, device output,
 network protocols, DRM, playlists, embedded-picture decoding, ReplayGain application, lossy codecs other than
 Vorbis, Opus, AAC, AC-3, DTS, MPEG audio and lossy WavPack, Opus output at rates other than 48 kHz, Opus packet loss concealment beyond a documented
 reset, Opus Custom.
@@ -606,6 +606,17 @@ container stores, for videolib's writers (M36 there). `encode_audio` writes a FL
   and G.711 give back what was decoded.
 - M25-02: Setup and packets are a FLAC file with a right checksum; streams that FFmpeg decoded to the source keep their digests.
 - M25-03: effort, blocks of any length, channel orders, limits; what cannot be encoded is refused.
+
+### M26 — Lossy sound encoders
+
+Tasks: AAC Low Complexity, Vorbis and Opus in `Audiolib.Encoders`, for whole files that videolib converts (M37 there): a model of hearing
+that all three share, average bit rates, every rate and layout that the codecs have, the encoder's delay (`Lead_In`).
+
+- M26-01: every rate, layout and effort comes back from the decoder with the channels in place; FFmpeg decodes the same from the streams
+  (`confirm_lossy_encoders`, by hand); Opus converts sound of other rates.
+- M26-02: the bit rate is kept within 5 % over 8 seconds, more bits come closer to the sound, silence takes next to nothing, and the
+  same settings give the same stream whatever the buffers.
+- M26-03: sound of 0 to 2049 frames, noise, extremes and silence with clicks; what cannot be encoded is refused.
 
 ## 10. Definition of done
 

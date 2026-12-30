@@ -32,6 +32,7 @@
   the ISO/IEC 14496-26 streams of these profiles. A seek decodes 128 (LTP) or 360 (Main) blocks before its target, so
   that it stays exact.
 - AAC at 64, 88.2 and 96 kHz, and packets with 960-sample frames.
+- AAC: the channel configurations 11, 12 (7.1) and 14 are read.
 - The Scalable Sampling Rate (SSR) profile of AAC.
 - A-law and mu-law (ITU-T G.711) in WAVE and Core Audio files and as packets of `alaw`, `ulaw` and WAVEFORMATEX, decoded
   to 16-bit integers. `PCM_Layouts.A_Law` and `Mu_Law` are new enumeration values.
@@ -122,3 +123,6 @@
   times a slow input three times before it counts it as a failure.
 - M25: sound encoders (`Audiolib.Encoders`): PCM, FLAC and Apple Lossless to packets, confirmed by FFmpeg; the example `encode_audio`; the
   FLAC decoder no longer refuses the longest unary code.
+- M26: encoders of AAC (Low Complexity), Vorbis and Opus with an average bit rate (`Settings.Bit_Rate`), confirmed by FFmpeg
+  (`confirm_lossy_encoders`). `Encoders.Lossy` and `Lead_In` are new; the callback of `Encode` and `Finish` gets `Frames : Natural`
+  instead of `Positive`, as a packet may stand for no frames of its own. `encode_audio` also writes AAC files.

@@ -157,6 +157,53 @@ package body Audiolib.Internal.Opus.CELT_MDCT is
       end;
    end Backward;
 
+   procedure Forward
+     (Input  : Float_Array;
+      First  : Natural;
+      Output : in out Float_Array;
+      Base   : Natural;
+      Stride : Positive;
+      Shift  : Natural)
+   is
+      M      : constant Natural := Full / 2 ** Shift / 2;
+      Half   : constant Natural := M / 2;
+      Silent : constant Natural := (M - Overlap) / 2;      --  what the window leaves out at each end
+      Folded : Float_Array (0 .. M - 1);
+      Z, F   : Complex_Array (0 .. Half - 1);
+
+      --  Sample N of the 2 * M that the window covers.
+      function X (N : Natural) return Float is
+        (if N < Silent or else N >= 2 * M - Silent then 0.0
+         elsif N < Silent + Overlap then Input (First + N - Silent) * Window (N - Silent)
+         elsif N >= 2 * M - Silent - Overlap then Input (First + N - Silent) * Window (2 * M - Silent - 1 - N)
+         else Input (First + N - Silent));
+
+      --  The turn by an eighth of a line more than N lines.
+      function Turn (N : Natural) return Complex is
+         Angle : constant Float := Pi * Float (4 * N + 1) / Float (4 * M);
+      begin
+         return (Cos (Angle), Sin (Angle));
+      end Turn;
+   begin
+      for N in 0 .. Half - 1 loop
+         Folded (N) := -X (3 * Half - 1 - N) - X (3 * Half + N);
+         Folded (Half + N) := X (N) - X (M - 1 - N);
+      end loop;
+      --  A cosine transform of the fourth kind by a complex one of half the size, all conjugated.
+      for N in Z'Range loop
+         Z (N) := Complex'(Folded (2 * N), -Folded (M - 1 - 2 * N)) * Turn (N);
+      end loop;
+      Inverse_DFT (Z, 0, 1, Half, F, 0);
+      for K in F'Range loop
+         declare
+            Y : constant Complex := F (K) * Turn (K);
+         begin
+            Output (Base + Stride * 2 * K) := Y.Re / Float (Half);
+            Output (Base + Stride * (M - 1 - 2 * K)) := Y.Im / Float (Half);
+         end;
+      end loop;
+   end Forward;
+
 begin
    for J in Twiddle'Range loop
       Twiddle (J) := (Cos (2.0 * Pi * Float (J) / Float (Base_FFT)), Sin (2.0 * Pi * Float (J) / Float (Base_FFT)));

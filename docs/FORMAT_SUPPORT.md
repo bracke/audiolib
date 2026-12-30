@@ -167,7 +167,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
   families 0, 1 and 255, 1 to 8 channels); see `tests/fixtures/MANIFEST.md`.
 - **Opus packets** (M5): Matroska `A_OPUS` with an OpusHead as CodecPrivate, one packet per packet, every
   decoded sample returned (CodecDelay and DiscardPadding are the container's).
-- **AAC-LC** (M6): blocks of 1024 samples, 7.35 to 96 kHz, channel configurations 1 to 7 and program
+- **AAC-LC** (M6): blocks of 1024 samples, 7.35 to 96 kHz, channel configurations 1 to 7, 11, 12 and 14 and program
   configurations, 1 to 8 channels by default; long, start, short and stop windows, sine and Kaiser-Bessel;
   pulses, mid/side and intensity stereo, noise substitution, temporal noise shaping. Equal to the reference
   waveforms of 20 ISO/IEC 14496-26 streams (8 to 48 kHz) within 2^-22, and to FFmpeg on 4 ADTS streams of 1, 2,
@@ -278,17 +278,21 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 ## Encoding
 
 `Audiolib.Encoders` (M25) gives packets and the configuration a container stores for them; audiolib writes no containers, but
-`Setup` and the packets of FLAC are a FLAC file. Every codec gives back exactly the samples that went in, in audiolib and in FFmpeg.
+`Setup` and the packets of FLAC are a FLAC file. PCM, FLAC and
+ALAC give back exactly the samples that went in, in audiolib and in FFmpeg; AAC, Vorbis and Opus (M26) change them.
 
 | Codec | What is encoded |
 |---|---|
 | PCM | every layout that is decoded: 8 to 32-bit integers, 32 and 64-bit floating point, A-law and mu-law (which round) |
 | FLAC | 4 to 32 bits, 1 to 8 channels, blocks of 16 to 65535 frames; fixed and linear prediction up to order 12, stereo decorrelation, MD5 |
 | ALAC | 16, 20, 24 and 32 bits, 1 to 8 channels in Apple's layouts; adaptive prediction of order 4 or 8 |
+| AAC | Low Complexity; 8 to 96 kHz, 1 to 6 or 8 channels, and other layouts of up to 8 channels whose loudspeakers are named; 8 to 288 kbit/s for each channel at 48 kHz; long and short windows, temporal noise shaping, middle/side stereo, noise substitution |
+| Vorbis | 8 to 192 kHz, 1 to 8 channels in the layouts of Vorbis; 12 to 288 kbit/s for each channel at 48 kHz; long and short blocks, square polar coupling |
+| Opus | 1 to 8 channels in the layouts of Vorbis, 8 to 250 kbit/s for each; sound of 8 to 192 kHz, converted to 48 kHz; CELT with packets of 20 ms, no speech mode (SILK) |
 
 ## Not supported
 
-Lossy encoding, resampling, AC-3 at halved sampling
+Resampling (but for the Opus encoder), AC-3 at halved sampling
 rates, WavPack with one-bit sound (DSD) and its
 correction files, encrypted TTA, and other codecs; Opus forward error correction (LBRR data is
 skipped, as the reference does when FEC is off); FLAC streams whose properties change mid-stream; chained Ogg

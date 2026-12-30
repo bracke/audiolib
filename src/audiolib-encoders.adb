@@ -1,10 +1,15 @@
 with Ada.Unchecked_Deallocation;
+with Audiolib.Internal.AAC;
 with Audiolib.Internal.Bit_Writers;
 with Audiolib.Internal.Codecs.ALAC;
 with Audiolib.Internal.Containers.FLAC;
+with Audiolib.Internal.Encoders.AAC;
 with Audiolib.Internal.Encoders.ALAC;
 with Audiolib.Internal.Encoders.FLAC;
+with Audiolib.Internal.Codecs.Vorbis;
+with Audiolib.Internal.Encoders.Opus;
 with Audiolib.Internal.Encoders.PCM;
+with Audiolib.Internal.Encoders.Vorbis;
 
 package body Audiolib.Encoders is
 
@@ -20,7 +25,6 @@ package body Audiolib.Encoders is
 
    procedure Free is new Ada.Unchecked_Deallocation (Parts.Channel_Rooms, Rooms_Access);
    procedure Free is new Ada.Unchecked_Deallocation (Buffers.Integer_Samples, Parts.Samples_Access);
-   procedure Free is new Ada.Unchecked_Deallocation (Buffers.Float_Samples, Parts.Values_Access);
 
    overriding procedure Finalize (Item : in out Encoder) is
    begin
@@ -28,12 +32,13 @@ package body Audiolib.Encoders is
       if Item.Rooms /= null then
          for R of Item.Rooms.all loop
             Free (R.Integers);
-            Free (R.Values);
+            Parts.Free (R.Values);
          end loop;
          Free (Item.Rooms);
       end if;
       Item.Filled := 0;
       Item.Total := 0;
+      Item.Told := 0;
       Item.Ended := False;
    end Finalize;
 
@@ -75,6 +80,10 @@ package body Audiolib.Encoders is
       end loop;
    end Match;
 
+   --  The bit rate asked for, or the usual one, within what a codec can do.
+   function Fitting_Rate (Wanted, Usual, Least, Most : Natural) return Natural is
+     (Natural'Max (Least, Natural'Min (Most, (if Wanted = 0 then Usual else Wanted))));
+
    procedure Configure
      (Item   : in out Encoder;
       Want   : Settings;
@@ -84,6 +93,7 @@ package body Audiolib.Encoders is
       Plan  : Parts.Plan;
       Found : Boolean;
       Named : Boolean := False;
+      Next  : Natural := 0;
 
       procedure Refuse (Code : D.Diagnostic_Code; Why : String; Result : Status_Code) is
       begin
@@ -176,6 +186,105 @@ package body Audiolib.Encoders is
                end if;
             end if;
             Item.Coder := new Parts.ALAC.ALAC_Encoder;
+         when Audiolib.AAC =>
+            if Named then
+               for C in 1 .. Want.Channels loop
+                  if Want.Positions (C) <= Descriptions.Side_Right
+                    and then Plan.Mask / 2 ** Descriptions.Speaker_Position'Pos (Want.Positions (C)) mod 2 = 0
+                  then
+                     Plan.Mask := Plan.Mask + 2 ** Descriptions.Speaker_Position'Pos (Want.Positions (C));
+                     Next := Next + 1;
+                  end if;
+               end loop;
+               if Next < Want.Channels or else not Parts.AAC.Can_State (Plan.Mask) then
+                  Plan.Mask := 0;
+               end if;
+            end if;
+            if not Parts.AAC.Known_Rate (Want.Sample_Rate)
+              or else (Parts.AAC.Layout_Number (Want.Channels) = 0 and then Plan.Mask = 0)
+            then
+               Refuse (D.Aac_Unsupported,
+                       "AAC has twelve rates from 8000 to 96000 and 1 to 6 or 8 channels, or named loudspeakers",
+                       Unsupported_Feature);
+               return;
+            elsif Want.Block_Frames not in 0 | Internal.AAC.Frame_Length then
+               Refuse (D.Aac_Unsupported, "a packet of AAC stands for 1024 frames", Unsupported_Feature);
+               return;
+            end if;
+            Plan.Block_Frames := Internal.AAC.Frame_Length;
+            if Named then
+               declare
+                  Config : Internal.AAC.Configuration;
+                  Result : Internal.AAC.Problem;
+               begin
+                  Found := False;
+                  if Parts.AAC.Layout_Number (Want.Channels) > 0 then
+                     Internal.AAC.Make_Configuration
+                       (Want.Sample_Rate, Parts.AAC.Layout_Number (Want.Channels), Config, Result);
+                     Match (Want.Positions, Config.Positions, Want.Channels, Item.Order, Found);
+                  end if;
+                  if not Found and then Plan.Mask > 0 then
+                     Internal.AAC.Parse_Configuration
+                       (Parts.AAC.Configured (Want.Sample_Rate, Want.Channels, Plan.Mask), Config, Result);
+                     Match (Want.Positions, Config.Positions, Want.Channels, Item.Order, Found);
+                     Plan.Mask_Known := Found;
+                  end if;
+               end;
+               if not Found then
+                  Refuse (D.Aac_Unsupported, "AAC has no order for these loudspeakers", Unsupported_Feature);
+                  return;
+               end if;
+            end if;
+            --  The usual rate is 64 kbit/s for each channel at 44.1 kHz and above, less at lower rates. More than
+            --  288 kbit/s at 48 kHz does not fit into the packets.
+            Plan.Bit_Rate := Fitting_Rate
+              (Want.Bit_Rate, Usual => Natural'Min (64_000, 8_000 + Want.Sample_Rate * 5 / 4) * Want.Channels,
+               Least => 8_000 * Want.Channels, Most => Want.Sample_Rate * 6 * Want.Channels);
+            Item.Coder := new Parts.AAC.AAC_Encoder;
+         when Audiolib.Vorbis =>
+            if Want.Sample_Rate not in 8_000 .. 192_000 or else Want.Channels > 8
+              or else Want.Block_Frames /= 0
+            then
+               Refuse (D.Generic_Unsupported,
+                       "the Vorbis encoder has rates from 8000 to 192000, up to 8 channels and its own blocks",
+                       Unsupported_Feature);
+               return;
+            end if;
+            Plan.Block_Frames := Parts.Vorbis.Portion;
+            if Named then
+               Match (Want.Positions, Internal.Codecs.Vorbis.Positions (Want.Channels), Want.Channels, Item.Order,
+                      Found);
+               if not Found then
+                  Refuse (D.Generic_Unsupported, "Vorbis has no order for these loudspeakers", Unsupported_Feature);
+                  return;
+               end if;
+            end if;
+            Plan.Bit_Rate := Fitting_Rate
+              (Want.Bit_Rate, Usual => Natural'Min (64_000, 8_000 + Want.Sample_Rate * 5 / 4) * Want.Channels,
+               Least => 12_000 * Want.Channels, Most => Want.Sample_Rate * 6 * Want.Channels);
+            Item.Coder := new Parts.Vorbis.Vorbis_Encoder;
+         when Audiolib.Opus =>
+            if Want.Sample_Rate not in 8_000 .. 192_000 or else Want.Channels > 8
+              or else Want.Block_Frames not in 0 | 960
+            then
+               Refuse (D.Generic_Unsupported,
+                       "the Opus encoder has rates from 8000 to 192000, up to 8 channels and packets of 20 ms",
+                       Unsupported_Feature);
+               return;
+            end if;
+            Plan.Block_Frames := Parts.Opus.Portion;
+            if Named then
+               Match (Want.Positions, Internal.Codecs.Vorbis.Positions (Want.Channels), Want.Channels, Item.Order,
+                      Found);
+               if not Found then
+                  Refuse (D.Generic_Unsupported, "Opus has no order for these loudspeakers", Unsupported_Feature);
+                  return;
+               end if;
+            end if;
+            Plan.Bit_Rate := Fitting_Rate
+              (Want.Bit_Rate, Usual => (if Want.Channels = 1 then 64_000 else 48_000 * Want.Channels),
+               Least => 8_000 * Want.Channels, Most => 250_000 * Want.Channels);
+            Item.Coder := new Parts.Opus.Opus_Encoder;
          when others =>
             Item.Coder := new Parts.PCM.PCM_Encoder;
       end case;
@@ -184,7 +293,8 @@ package body Audiolib.Encoders is
          Refuse (D.Generic_Limit, "the encoder would need more than Max_Decoder_Memory", Over_Limit);
          return;
       end if;
-      Item.Float := Want.Codec = Audiolib.PCM and then Want.Layout.Kind = PCM_Layouts.IEEE_Float;
+      Item.Float := Lossy (Want.Codec)
+        or else (Want.Codec = Audiolib.PCM and then Want.Layout.Kind = PCM_Layouts.IEEE_Float);
       Item.Want := Plan;
       Item.Rooms := new Parts.Channel_Rooms (1 .. Want.Channels);
       for R of Item.Rooms.all loop
@@ -202,9 +312,40 @@ package body Audiolib.Encoders is
          Refuse (D.Out_Of_Memory_Condition, "the encoder", Out_Of_Memory);
    end Configure;
 
+   --  Give a packet away. The last one stands only for the sound that is left.
+   procedure Hand_Over
+     (Item : in out Encoder; Packet : Byte_Array;
+      Receive : not null access procedure (Packet : Byte_Array; Frames : Natural))
+   is
+      Left   : constant Frame_Count :=
+        Item.Coder.Coded_Frames (Item.Total) + Frame_Count (Item.Coder.Lead_In) - Item.Told;
+      Frames : constant Natural := Natural (Frame_Count'Min (Left, Frame_Count (Item.Coder.Packet_Frames)));
+   begin
+      Item.Told := Item.Told + Frame_Count (Frames);
+      Receive (Packet, Frames);
+   end Hand_Over;
+
+   --  Give away the packets that the encoder still has.
+   procedure Give_Rest
+     (Item : in out Encoder; Final : Boolean;
+      Receive : not null access procedure (Packet : Byte_Array; Frames : Natural)) is
+   begin
+      loop
+         declare
+            Output : Internal.Bit_Writers.Writer;
+            Done   : Boolean;
+         begin
+            Output.Start;
+            Item.Coder.Continue (Final, Output, Done);
+            exit when Done;
+            Hand_Over (Item, Output.Data, Receive);
+         end;
+      end loop;
+   end Give_Rest;
+
    --  Encode the samples that have been collected.
    procedure Encode_Block
-     (Item : in out Encoder; Receive : not null access procedure (Packet : Byte_Array; Frames : Positive))
+     (Item : in out Encoder; Receive : not null access procedure (Packet : Byte_Array; Frames : Natural))
    is
       Output : Internal.Bit_Writers.Writer;
       Frames : constant Positive := Item.Filled;
@@ -212,13 +353,16 @@ package body Audiolib.Encoders is
       Output.Start;
       Item.Coder.Encode (Item.Rooms.all, Frames, Output);
       Item.Filled := 0;
-      Receive (Output.Data, Frames);
+      if Output.Length_In_Bits > 0 then
+         Hand_Over (Item, Output.Data, Receive);
+      end if;
+      Give_Rest (Item, Final => False, Receive => Receive);
    end Encode_Block;
 
    procedure Encode
      (Item    : in out Encoder;
       Sound   : Buffers.Buffer;
-      Receive : not null access procedure (Packet : Byte_Array; Frames : Positive);
+      Receive : not null access procedure (Packet : Byte_Array; Frames : Natural);
       Status  : out Status_Code)
    is
       Count : constant Natural := Sound.Frames;
@@ -265,7 +409,7 @@ package body Audiolib.Encoders is
 
    procedure Finish
      (Item    : in out Encoder;
-      Receive : not null access procedure (Packet : Byte_Array; Frames : Positive);
+      Receive : not null access procedure (Packet : Byte_Array; Frames : Natural);
       Status  : out Status_Code) is
    begin
       if Item.Coder = null or else Item.Ended then
@@ -275,6 +419,7 @@ package body Audiolib.Encoders is
       if Item.Filled > 0 then
          Encode_Block (Item, Receive);
       end if;
+      Give_Rest (Item, Final => True, Receive => Receive);
       Item.Ended := True;
       Status := Ok;
    end Finish;
@@ -283,7 +428,9 @@ package body Audiolib.Encoders is
      (if Item.Coder = null then [1 .. 0 => 0] else Item.Coder.Setup);
 
    function Packet_Frames (Item : Encoder) return Natural is
-     (if Item.Coder = null then 0 else Item.Want.Block_Frames);
+     (if Item.Coder = null then 0 else Item.Coder.Packet_Frames);
+
+   function Lead_In (Item : Encoder) return Natural is (if Item.Coder = null then 0 else Item.Coder.Lead_In);
 
    function Total_Frames (Item : Encoder) return Frame_Count is (Item.Total);
 

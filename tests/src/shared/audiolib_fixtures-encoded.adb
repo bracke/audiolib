@@ -90,7 +90,7 @@ package body Audiolib_Fixtures.Encoded is
          Last := Last + Data'Length;
       end Add;
 
-      procedure Receive (Packet : Byte_Array; Frames : Positive) is
+      procedure Receive (Packet : Byte_Array; Frames : Natural) is
          pragma Unreferenced (Frames);
       begin
          Add (Packet);

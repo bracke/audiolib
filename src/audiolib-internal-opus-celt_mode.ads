@@ -84,6 +84,14 @@ package Audiolib.Internal.Opus.CELT_Mode is
    Tapset_ICDF       : constant Ranges.Unsigned_8_Array (0 .. 2) := [2, 1, 0];
    Small_Energy_ICDF : constant Ranges.Unsigned_8_Array (0 .. 2) := [2, 1, 0];
 
+   --  What a band changes between resolution in time and in frequency (§4.3.4.5): by LM, then 4 for short blocks, 2
+   --  for the second pair and 1 for the flag of the band.
+   Tf_Select_Table : constant array (0 .. 3, 0 .. 7) of Integer :=
+     [[0, -1, 0, -1, 0, -1, 0, -1],
+      [0, -1, 0, -2, 1, 0, 1, -1],
+      [0, -2, 0, -3, 2, 0, 1, -1],
+      [0, -2, 0, -3, 3, 0, 1, -1]];
+
    --  log2 of the band widths in eighths of a bit (logN).
    function Log_N (Band : Natural) return Natural;
 

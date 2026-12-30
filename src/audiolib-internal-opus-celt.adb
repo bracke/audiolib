@@ -9,12 +9,6 @@ package body Audiolib.Internal.Opus.CELT is
    Min_Period : constant := 15;
    Coef_0     : constant := 0.850_006_103_5;   --  pre-emphasis of the 48 kHz mode
 
-   Tf_Select_Table : constant array (0 .. 3, 0 .. 7) of Integer :=
-     [[0, -1, 0, -1, 0, -1, 0, -1],
-      [0, -1, 0, -2, 1, 0, 1, -1],
-      [0, -2, 0, -3, 2, 0, 1, -1],
-      [0, -2, 0, -3, 3, 0, 1, -1]];
-
    Gains : constant array (0 .. 2, 0 .. 2) of Float :=
      [[0.306_640_625_0, 0.217_041_015_6, 0.129_638_671_9],
       [0.463_867_187_5, 0.268_066_406_2, 0.0],

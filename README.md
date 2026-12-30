@@ -1,6 +1,6 @@
 # audiolib
 
-A native Ada 2022 audio library: it reads, inspects, decodes, seeks and losslessly encodes audio without foreign code,
+A native Ada 2022 audio library: it reads, inspects, decodes, seeks and encodes audio without foreign code,
 bindings or external decoders. It is the audio counterpart of videolib: a player joins the two through the
 packet-level decoder interface, and neither crate depends on the other.
 
@@ -83,7 +83,7 @@ See `docs/API.md`. Two headless examples show the whole path:
 alr --chdir=examples build
 examples/bin/inspect_audio song.ogg            # description, tags, and a decode to the end
 examples/bin/decode_audio song.ogg song.wav    # any supported input to a WAV file
-examples/bin/encode_audio song.wav song.flac   # any input with integer samples to a FLAC file
+examples/bin/encode_audio song.wav song.flac   # any input with integer samples to a FLAC file, any to .aac
 ```
 
 `decode_audio` writes integer samples at 16, 24 or 32 bits and float samples as 32-bit float, with

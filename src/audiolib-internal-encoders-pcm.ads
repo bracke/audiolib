@@ -13,6 +13,8 @@ package Audiolib.Internal.Encoders.PCM is
 
    overriding function Setup (Item : PCM_Encoder) return Byte_Array;
 
+   overriding function Packet_Frames (Item : PCM_Encoder) return Natural;
+
 private
 
    --  The codes of G.711 in the order of the samples they stand for.
@@ -24,5 +26,7 @@ private
       Codes  : Code_Array := [others => 0];
       Levels : Level_Array := [others => 0];
    end record;
+
+   overriding function Packet_Frames (Item : PCM_Encoder) return Natural is (Item.Want.Block_Frames);
 
 end Audiolib.Internal.Encoders.PCM;

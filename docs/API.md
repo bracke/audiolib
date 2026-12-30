@@ -53,7 +53,7 @@ or IEEE doubles nominally in -1.0 .. 1.0. `Normalised_Sample` divides an integer
 ## Encoding
 
 ```ada
-procedure Keep (Packet : Audiolib.Byte_Array; Frames : Positive);   --  yours: store the packet
+procedure Keep (Packet : Audiolib.Byte_Array; Frames : Natural);    --  yours: store the packet
 
 Encoder.Configure ((Codec => Audiolib.FLAC, Sample_Rate => 48_000, Channels => 2, Bits => 16, others => <>), Status);
 Encoder.Encode (Buffer, Keep'Access, Status);     --  buffers of any length; whole packets come at once
@@ -62,7 +62,9 @@ Encoder.Setup                                     --  what the container stores;
 ```
 
 `Positions` names the loudspeaker of each channel, so that they are put into the codec's order; without it they are taken to be in it.
-`Effort` trades time for size and never changes the sound. `examples/src/encode_audio.adb` writes a FLAC file.
+`Effort` trades time for size; PCM, FLAC and ALAC never change the sound. For AAC, Vorbis and Opus (`Lossy`) `Bit_Rate` sets the average
+size. Their decoders give `Lead_In` frames before the sound, which the container must tell to leave out, and the last packet may go beyond its end.
+`examples/src/encode_audio.adb` writes FLAC and AAC files.
 
 ## Packet decoding
 

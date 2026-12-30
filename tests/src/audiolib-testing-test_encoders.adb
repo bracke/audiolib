@@ -67,7 +67,7 @@ package body Audiolib.Testing.Test_Encoders is
       Heard   : Natural := 0;
       Part    : Positive := 1;
 
-      procedure Receive (Packet : Byte_Array; Frames : Positive) is
+      procedure Receive (Packet : Byte_Array; Frames : Natural) is
          Result : Status_Code;
       begin
          Bytes := Bytes + Packet'Length;
@@ -178,7 +178,7 @@ package body Audiolib.Testing.Test_Encoders is
          Status  : Status_Code;
          First   : Natural := 0;
 
-         procedure Receive (Packet : Byte_Array; Frames : Positive) is
+         procedure Receive (Packet : Byte_Array; Frames : Natural) is
             Result : Status_Code;
          begin
             Decoder.Decode (Packet, Second, Result);
@@ -281,7 +281,7 @@ package body Audiolib.Testing.Test_Encoders is
       Sound  : Audiolib.Buffers.Buffer;
       Status : Status_Code;
 
-      procedure Nothing (Packet : Byte_Array; Frames : Positive) is null;
+      procedure Nothing (Packet : Byte_Array; Frames : Natural) is null;
 
       procedure Refused (Want : Enc.Settings; Expected : Status_Code; What : String) is
       begin
@@ -311,7 +311,8 @@ package body Audiolib.Testing.Test_Encoders is
       Check_Status (Status, Ok, "the usual settings");
       Check (Audiolib.Capabilities.Feature_Support (Audiolib.Capabilities.Encoding) = Audiolib.Capabilities.Verified,
              "the capability table");
-      Check ((for all C in Codec_Id => Enc.Can_Encode (C) = (C in Audiolib.PCM | Audiolib.FLAC | Audiolib.ALAC)),
+      Check ((for all C in Codec_Id =>
+                Enc.Can_Encode (C) = (Enc.Lossy (C) or else C in Audiolib.PCM | Audiolib.FLAC | Audiolib.ALAC)),
              "what can be encoded");
       for Wrong in 1 .. 3 loop
          case Wrong is
@@ -345,7 +346,7 @@ package body Audiolib.Testing.Test_Encoders is
          Sound   : Audiolib.Buffers.Buffer;
          Result  : Status_Code;
 
-         procedure Receive (Packet : Byte_Array; Frames : Positive) is
+         procedure Receive (Packet : Byte_Array; Frames : Natural) is
             Back : Audiolib.Buffers.Buffer;
          begin
             Decoder.Decode (Packet, Back, Result);

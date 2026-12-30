@@ -232,6 +232,8 @@ stays normative; this file records how its open points were read.
   reference waveforms there; audiolib equals them.
 - **Channel configuration 7** is read as the standard defines it: a centre pair, a left/right pair and a back
   pair. FFmpeg by default assumes mislabelled 7.1 with side channels instead.
+- **Channel configurations 11, 12 and 14** are 6.1, 7.1 with side and back pairs, and 5.1 with a pair above the front. 13 (22.2) has more
+  channels than the library handles.
 - **Program configurations**: elements are matched by tag. A single element is the centre of its area unless the
   area has several, whose positions are then `Unassigned`.
 - **Noise substitution** uses random numbers derived from the block's own bytes, so a seek gives exactly the
@@ -565,3 +567,23 @@ The foundation suite checks an APIC frame at every truncation boundary.
 - **PCM** in floating point takes integers as well, divided by the full scale. A-law and mu-law give the nearest code.
 - **A mistake of the FLAC decoder, found by this milestone**: a residual with the longest unary part the format allows (its quotient equal to the limit) was
   refused as damaged. It occurs only with samples of about 31 bits at full scale.
+
+## Lossy sound encoders (M26)
+
+- **Hearing**: one model serves all three. The spectrum is summed over the codec's own bands; each hides noise below its own energy (more
+  below noise than below tones, by the flatness of the band) and spreads to its neighbours; the threshold in quiet is the least.
+  Steps are chosen so that the noise in every band is about the same number of decibels away from what is hidden.
+- **Bit rate**: an average. A stream may borrow from and lend to its later packets (about a packet's room for AAC, some seconds for Vorbis
+  and Opus). In its first second the Vorbis encoder repeats a packet until it is near its share, as no earlier one tells the right step.
+- **AAC**: Low Complexity. Scale factors and code books are chosen together, by the price of noise in bits. Lines are predicted from
+  those below them (temporal noise shaping) only where the sound itself is uneven in time and the gain is not beyond that: pure tones can be
+  predicted as well, but the noise would then drown them. Noise substitution is used up to 56 kbit/s for each channel. 7.1 with side and back
+  channels is stated by channel configuration 12, layouts that have no number by a program configuration element in the configuration. Configuration 7
+  itself is written as the standard means it, with a pair beside the centre, which FFmpeg by default takes for side channels.
+- **Vorbis**: blocks of 2048 and 256 samples (smaller at low rates). The floor (type 1) is the curve of steps, so that the residue is small
+  integers. The code books were trained by the project on its own output for recordings of `flac-test-files` (CC0-1.0)
+  (`Audiolib.Internal.Encoders.Vorbis_Books`). A value that would be too large for them raises the steps of its packet.
+- **Opus**: CELT frames of 20 ms; surround sound follows RFC 7845 with one step for all streams. Sound at another rate than 48 kHz is
+  converted with a windowed sinc (Kaiser), whose delay is taken out. The first 120 frames are the pre-skip.
+- **Other machines**: these encoders compute in floating point, so that another processor may choose differently. On one machine the same
+  settings and sound give the same stream, whatever the sizes of the buffers.

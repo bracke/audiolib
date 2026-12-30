@@ -174,7 +174,10 @@ package body Audiolib.Internal.AAC is
       end if;
    end Append;
 
-   --  Set the layout of channel configuration Number (1 .. 7).
+   --  The channel configurations that say where the loudspeakers are, but for 22.2 with its 24 channels (13).
+   function Is_Fixed (Number : Natural) return Boolean is (Number in 1 .. 7 | 11 | 12 | 14);
+
+   --  Set the layout of a channel configuration.
    procedure Fixed_Layout (Config : in out Configuration; Number : Positive) is
       use Descriptions;
    begin
@@ -190,11 +193,20 @@ package body Audiolib.Internal.AAC is
          Append (Config, Pair, 0, Front_Left, Front_Right);
          if Number = 4 then
             Append (Config, Single, 0, Back_Center, Unassigned);
+         elsif Number = 12 then
+            Append (Config, Pair, 0, Side_Left, Side_Right);
+            Append (Config, Pair, 0, Back_Left, Back_Right);
          elsif Number >= 5 then
             Append (Config, Pair, 0, Back_Left, Back_Right);
          end if;
+         if Number = 11 then
+            Append (Config, Single, 0, Back_Center, Unassigned);
+         end if;
          if Number >= 6 then
             Append (Config, Low_Frequency, 0, Descriptions.Low_Frequency, Unassigned);
+         end if;
+         if Number = 14 then
+            Append (Config, Pair, 0, Top_Front_Left, Top_Front_Right);
          end if;
       end if;
       Config.Layout_Known := True;
@@ -242,18 +254,22 @@ package body Audiolib.Internal.AAC is
                declare
                   Outermost : constant Boolean := Seen = Pairs;
                   Next      : constant Boolean := Seen = Pairs - 1;
+                  --  Of two pairs in the back the first stands at the sides, unless others do.
+                  Around    : constant Boolean := Next and then Counts (Side) = 0;
                begin
                   Append (Config, Pair, List (Where, K).Tag,
                           (case Where is
                               when Front => (if Outermost then Front_Left elsif Next then Front_Left_Of_Center
                                              else Unassigned),
                               when Side  => (if Seen = 1 then Side_Left else Unassigned),
-                              when Back  => (if Seen = 1 then Back_Left else Unassigned)),
+                              when Back  => (if Outermost then Back_Left elsif Around then Side_Left
+                                             else Unassigned)),
                           (case Where is
                               when Front => (if Outermost then Front_Right elsif Next then Front_Right_Of_Center
                                              else Unassigned),
                               when Side  => (if Seen = 1 then Side_Right else Unassigned),
-                              when Back  => (if Seen = 1 then Back_Right else Unassigned)));
+                              when Back  => (if Outermost then Back_Right elsif Around then Side_Right
+                                             else Unassigned)));
                end;
             else
                --  A single element is the centre of its area, unless there are several.
@@ -421,7 +437,7 @@ package body Audiolib.Internal.AAC is
          if Result /= No_Problem then
             return;
          end if;
-      elsif Number <= 7 then
+      elsif Is_Fixed (Number) then
          Fixed_Layout (Config, Number);
       else
          Result := Unsupported_Layout;
@@ -523,7 +539,7 @@ package body Audiolib.Internal.AAC is
       Classify (Config, Result);
       if Result /= No_Problem then
          return;
-      elsif Channel_Configuration in 1 .. 7 then
+      elsif Is_Fixed (Channel_Configuration) then
          Fixed_Layout (Config, Channel_Configuration);
       elsif Channel_Configuration > 7 then
          Result := Unsupported_Layout;

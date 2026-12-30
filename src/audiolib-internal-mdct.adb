@@ -140,14 +140,13 @@ package body Audiolib.Internal.MDCT is
       end;
    end FFT;
 
-   procedure Inverse (Item : Plan; Spectrum : Real_Array; Output : out Real_Array) is
+   --  The DCT-IV of X, M values: u (n) = sum over k of X (k) * cos (pi / M * (n + 1/2) * (k + 1/2)).
+   procedure Cosine (Item : Plan; X : Real_Array; U : out Real_Array) is
       M  : constant Positive := Item.N / 2;
       Q  : constant Positive := M / 2;
-      X  : Real_Array renames Spectrum;
-      F  : constant Natural := X'First;
+      F  : constant Integer := X'First;
       Re : Real_Array (0 .. Q - 1);
       Im : Real_Array (0 .. Q - 1);
-      U  : Real_Array (0 .. M - 1);   --  the DCT-IV of the spectrum
    begin
       --  z (k) = (X (2k) + i X (M - 1 - 2k)) * exp (-i pi (k + 1/8) / M).
       for K in 0 .. Q - 1 loop
@@ -166,10 +165,17 @@ package body Audiolib.Internal.MDCT is
             Z_Re : constant Long_Float := Re (N) * Item.Twiddle_Re (N) - Im (N) * Item.Twiddle_Im (N);
             Z_Im : constant Long_Float := Re (N) * Item.Twiddle_Im (N) + Im (N) * Item.Twiddle_Re (N);
          begin
-            U (2 * N) := Z_Re;
-            U (M - 1 - 2 * N) := -Z_Im;
+            U (U'First + 2 * N) := Z_Re;
+            U (U'First + M - 1 - 2 * N) := -Z_Im;
          end;
       end loop;
+   end Cosine;
+
+   procedure Inverse (Item : Plan; Spectrum : Real_Array; Output : out Real_Array) is
+      M : constant Positive := Item.N / 2;
+      U : Real_Array (0 .. M - 1);
+   begin
+      Cosine (Item, Spectrum, U);
       --  y (n) = u (n + M/2) for n < M/2, -u (3M/2 - 1 - n) for n < 3M/2, -u (n - 3M/2) beyond.
       for N in 0 .. 2 * M - 1 loop
          Output (Output'First + N) :=
@@ -178,6 +184,19 @@ package body Audiolib.Internal.MDCT is
             else -U (N - 3 * M / 2));
       end loop;
    end Inverse;
+
+   procedure Forward (Item : Plan; Input : Real_Array; Spectrum : out Real_Array) is
+      M : constant Positive := Item.N / 2;
+      F : constant Integer := Input'First;
+      U : Real_Array (0 .. M - 1);
+   begin
+      --  The transpose of what Inverse does after its DCT-IV, which is symmetric.
+      for K in 0 .. M / 2 - 1 loop
+         U (K) := -Input (F + 3 * M / 2 - 1 - K) - Input (F + 3 * M / 2 + K);
+         U (M / 2 + K) := Input (F + K) - Input (F + M - 1 - K);
+      end loop;
+      Cosine (Item, U, Spectrum);
+   end Forward;
 
    procedure Direct (Spectrum : Real_Array; Output : out Real_Array) is
       M : constant Natural := Spectrum'Length;

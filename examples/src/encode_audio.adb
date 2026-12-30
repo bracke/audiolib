@@ -8,23 +8,28 @@ with Audiolib.Descriptions;
 with Audiolib.Encoders;
 with Audiolib.Readers;
 
---  Encode any supported input that has integer samples to a FLAC file.
+--  Encode any supported input to a FLAC file (without loss, from integer samples) or an AAC file.
 --
 --     encode_audio INPUT OUTPUT.flac [fast|normal|best]
+--     encode_audio INPUT OUTPUT.aac [fast|normal|best]
 --     encode_audio --self-test               encode a generated sound, read the file back and compare
 procedure Encode_Audio is
    use Ada.Text_IO;
    use type Audiolib.Status_Code;
    use type Audiolib.Frame_Count;
+   use type Audiolib.Byte;
    use type Audiolib.Byte_Offset;
+   use type Audiolib.Codec_Id;
    use type Audiolib.Descriptions.Sample_Kind;
 
    package Encoders renames Audiolib.Encoders;
    package Files renames Ada.Streams.Stream_IO;
 
-   --  A FLAC file under way: Setup, then every packet. Setup is written again at the end, when it is complete.
+   --  A file under way. FLAC: Setup, then every packet; Setup is written again at the end, when it is complete. AAC:
+   --  every packet behind a header of its own (ADTS), which repeats what Setup says.
    type Output is limited record
       File  : Files.File_Type;
+      Codec : Audiolib.Codec_Id := Audiolib.FLAC;
       Coder : Encoders.Encoder;
    end record;
 
@@ -32,36 +37,59 @@ procedure Encode_Audio is
    is
    begin
       Item.Coder.Configure (Want, Status);
+      Item.Codec := Want.Codec;
       if Status = Audiolib.Ok then
          Files.Create (Item.File, Files.Out_File, Path);
-         Files.Write (Item.File, Item.Coder.Setup);
+         if Want.Codec = Audiolib.FLAC then
+            Files.Write (Item.File, Item.Coder.Setup);
+         end if;
       end if;
    end Start;
 
+   procedure Write_Packet (Item : in out Output; Packet : Audiolib.Byte_Array) is
+   begin
+      if Item.Codec = Audiolib.AAC then
+         declare
+            Setup : constant Audiolib.Byte_Array := Item.Coder.Setup;
+            Size  : constant Natural := Packet'Length + 7;
+            Rate  : constant Audiolib.Byte :=
+              (Setup (Setup'First) and 7) * 2 + Setup (Setup'First + 1) / 128;
+            Form  : constant Audiolib.Byte := (Setup (Setup'First + 1) / 8) and 15;
+         begin
+            Files.Write (Item.File,
+                         [16#FF#, 16#F1#, 64 + Rate * 4 + Form / 4, (Form and 3) * 64 + Audiolib.Byte (Size / 2_048),
+                          Audiolib.Byte (Size / 8 mod 256), Audiolib.Byte (Size mod 8 * 32 + 31), 16#FC#]);
+         end;
+      end if;
+      Files.Write (Item.File, Packet);
+   end Write_Packet;
+
    procedure Add (Item : in out Output; Sound : Audiolib.Buffers.Buffer; Status : out Audiolib.Status_Code) is
-      procedure Write (Packet : Audiolib.Byte_Array; Frames : Positive) is
+      procedure Write (Packet : Audiolib.Byte_Array; Frames : Natural) is
          pragma Unreferenced (Frames);
       begin
-         Files.Write (Item.File, Packet);
+         Write_Packet (Item, Packet);
       end Write;
    begin
       Item.Coder.Encode (Sound, Write'Access, Status);
    end Add;
 
    procedure Complete (Item : in out Output; Status : out Audiolib.Status_Code) is
-      procedure Write (Packet : Audiolib.Byte_Array; Frames : Positive) is
+      procedure Write (Packet : Audiolib.Byte_Array; Frames : Natural) is
          pragma Unreferenced (Frames);
       begin
-         Files.Write (Item.File, Packet);
+         Write_Packet (Item, Packet);
       end Write;
    begin
       Item.Coder.Finish (Write'Access, Status);
-      Files.Set_Index (Item.File, 1);
-      Files.Write (Item.File, Item.Coder.Setup);
+      if Item.Codec = Audiolib.FLAC then
+         Files.Set_Index (Item.File, 1);
+         Files.Write (Item.File, Item.Coder.Setup);
+      end if;
       Files.Close (Item.File);
    end Complete;
 
-   --  Encode Input into the FLAC file Path. Status is Ok on success.
+   --  Encode Input into the file Path, whose name says which codec. Status is Ok on success.
    procedure Convert
      (Input, Path : String; Effort : Encoders.Effort_Level; Frames : out Audiolib.Frame_Count;
       Status : out Audiolib.Status_Code)
@@ -69,6 +97,8 @@ procedure Encode_Audio is
       Reader : Audiolib.Readers.Reader;
       Buffer : Audiolib.Buffers.Buffer;
       Result : Output;
+      Codec  : constant Audiolib.Codec_Id :=
+        (if Ada.Directories.Extension (Path) = "aac" then Audiolib.AAC else Audiolib.FLAC);
    begin
       Frames := 0;
       Reader.Open_File (Input, Status);
@@ -78,12 +108,12 @@ procedure Encode_Audio is
       declare
          Info : constant Audiolib.Descriptions.Description := Reader.Description;
       begin
-         if Info.Kind /= Audiolib.Descriptions.Integer_Samples then
+         if Codec = Audiolib.FLAC and then Info.Kind /= Audiolib.Descriptions.Integer_Samples then
             Status := Audiolib.Unsupported_Feature;
             return;
          end if;
          Start (Result, Path,
-                (Codec       => Audiolib.FLAC,
+                (Codec       => Codec,
                  Sample_Rate => Info.Sample_Rate,
                  Channels    => Info.Channels,
                  Positions   => Info.Positions,
@@ -111,9 +141,10 @@ procedure Encode_Audio is
       end;
    end Convert;
 
-   --  A generated sound, written as FLAC, is read back as it was.
+   --  A generated sound, written as FLAC, is read back as it was, and as AAC with its length.
    procedure Self_Test is
       Path   : constant String := Ada.Directories.Compose (Ada.Directories.Current_Directory, "encode_audio.flac");
+      Small  : constant String := Ada.Directories.Compose (Ada.Directories.Current_Directory, "encode_audio.aac");
       Again  : constant String := Ada.Directories.Compose (Ada.Directories.Current_Directory, "encode_again.flac");
       Length : constant := 30_000;
 
@@ -168,7 +199,21 @@ procedure Encode_Audio is
          Seen := Seen + Buffer.Frames;
       end loop;
       Reader.Close;
+      Equal := Equal and then Status = Audiolib.End_Of_Stream;
       Ada.Directories.Delete_File (Path);
+      Convert (Again, Small, Encoders.Normal, Frames, Status);
+      Equal := Equal and then Status = Audiolib.Ok and then Frames = Length;
+      Reader.Open_File (Small, Status);
+      Frames := 0;
+      while Status = Audiolib.Ok loop
+         Reader.Read (Buffer, 4_096, Status);
+         exit when Status /= Audiolib.Ok;
+         Frames := Frames + Audiolib.Frame_Count (Buffer.Frames);
+      end loop;
+      Reader.Close;
+      --  Packets of 1024 frames, one of them before the sound.
+      Equal := Equal and then Frames >= Length + 1_024 and then Frames < Length + 3 * 1_024;
+      Ada.Directories.Delete_File (Small);
       Ada.Directories.Delete_File (Again);
       if Equal and then Status = Audiolib.End_Of_Stream and then Seen = Length then
          Put_Line ("encode_audio: self-test passed");

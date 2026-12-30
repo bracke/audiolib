@@ -123,6 +123,26 @@ of the range. `Audiolib_Fixtures.Encoded` lists streams with their SHA-256 which
 2026-12-30 (FLAC directly, ALAC in a CAF file made for it, big-endian PCM); G.711 differs by half a step at most. A test
 encodes them again and compares the digest. The FLAC streams use `Fast`; its choices, like those of ALAC, are made in integers.
 
+`test_lossy_encoders` decodes what the encoders of AAC, Vorbis and Opus write and measures how far it is from the source, channel by channel, for
+every rate, layout and effort. As the decoders are the project's too, `confirm_lossy_encoders` has FFmpeg decode 100 streams of tones and noise
+and compares the samples with audiolib's: with FFmpeg 6.1.1 they differ by less than -100 dB, and their number is right. It is run by hand
+when an encoder changes.
+
+The quality was compared by hand with FFmpeg's encoders on ten recordings of 8 seconds from
+`flac-test-files`: the noise is set against what the project's model of hearing says the sound hides, and the share of bands in
+which it is above that is counted. The encoders work with a similar model, so that this favours them; it is no listening test.
+
+| Codec, wanted rate | audiolib: noise to mask, bands above, real rate | FFmpeg's encoder, the same |
+|---|---|---|
+| AAC, 64 kbit/s | -3.3 dB, 6.6 %, 66.6 kbit/s | aac: 1.2 dB, 25.8 %, 67.1 kbit/s |
+| AAC, 128 kbit/s | -11.7 dB, 0.2 %, 131.2 kbit/s | aac: -3.6 dB, 6.6 %, 132.7 kbit/s |
+| Vorbis, 64 kbit/s | -0.8 dB, 21.3 %, 69.3 kbit/s | libvorbis: -1.7 dB, 24.6 %, 76.9 kbit/s |
+| Vorbis, 128 kbit/s | -8.3 dB, 1.1 %, 134.4 kbit/s | libvorbis: -6.9 dB, 1.8 %, 125.3 kbit/s |
+| Vorbis, 192 kbit/s | -15.7 dB, 0.2 %, 200.6 kbit/s | libvorbis: -10.3 dB, 0.2 %, 175.7 kbit/s |
+| Opus, 48 kbit/s | -1.1 dB, 19.5 %, 48.7 kbit/s | libopus: 1.0 dB, 30.5 %, 61.8 kbit/s |
+| Opus, 96 kbit/s | -8.2 dB, 2.5 %, 96.9 kbit/s | libopus: -6.8 dB, 3.4 %, 104.7 kbit/s |
+| Opus, 160 kbit/s | -14.5 dB, 0.0 %, 161.4 kbit/s | libopus: -11.5 dB, 0.4 %, 173.5 kbit/s |
+
 ### How Windows Media Audio is verified
 
 The samples of 32-bit floats are too many to commit. For every quarter of a stream `Audiolib_Fixtures.WMA` has the sum of FFmpeg's

@@ -59,8 +59,8 @@ The copies are not committed; the digests identify the editions read.
 ## Patents
 
 audiolib comes with no patent licence. The patents on AC-3 are described as expired by secondary sources, those
-on Enhanced AC-3 as expired or about to; sources disagree about AAC-LC. The patents
+on Enhanced AC-3 as expired or about to; sources disagree about AAC-LC, and its licensing programme names encoders as well. The patents
 on MP3 are generally considered expired since 2017, and MP2 is older. This project has not verified any of it
 for any country, the patents on DTS have not been looked at beyond the age of the core (1990s), nor those on Dolby TrueHD (2005) and Windows Media Audio (1999 to 2006) at all; Extended HE-AAC is of 2012, so that patents on it must be expected, and a licensing programme exists; and for AAC the 3GPP source carries its own notice about third-party rights. Whoever
-distributes a product with the decoder must check their own countries. The Apache licence of Apple's ALAC source
+distributes a product with the decoders or the encoders must check their own countries. The Apache licence of Apple's ALAC source
 includes a patent licence for that source; whether it extends to an independent implementation is not established. This is a note, not legal advice.

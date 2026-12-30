@@ -226,6 +226,12 @@ package body Audiolib.Testing.Test_AAC is
                            others => Unassigned], 6, "configuration 6");
       Layout (ASC (4, 7), [Front_Center, Front_Left_Of_Center, Front_Right_Of_Center, Front_Left, Front_Right,
                            Back_Left, Back_Right, Low_Frequency, others => Unassigned], 8, "configuration 7");
+      Layout (ASC (4, 11), [Front_Center, Front_Left, Front_Right, Back_Left, Back_Right, Back_Center, Low_Frequency,
+                            others => Unassigned], 7, "configuration 11");
+      Layout (ASC (4, 12), [Front_Center, Front_Left, Front_Right, Side_Left, Side_Right, Back_Left, Back_Right,
+                            Low_Frequency, others => Unassigned], 8, "configuration 12");
+      Layout (ASC (4, 14), [Front_Center, Front_Left, Front_Right, Back_Left, Back_Right, Low_Frequency,
+                            Top_Front_Left, Top_Front_Right, others => Unassigned], 8, "configuration 14");
       --  Program configurations.
       Layout (ASC (4, 0, Tail => "000" & Program (1, 0, 0, 0, "00011", Prefix_Bits => 16)),
               [Mono, others => Unassigned], 1, "a program of one channel");
@@ -233,6 +239,10 @@ package body Audiolib.Testing.Test_AAC is
                                                   Prefix_Bits => 16)),
               [Front_Center, Front_Left, Front_Right, Side_Left, Side_Right, Back_Left, Back_Right,
                Low_Frequency, others => Unassigned], 8, "a program with elements in every place");
+      Layout (ASC (4, 0, Tail => "000" & Program (2, 0, 2, 1, "00000" & "10000" & "10001" & "10010" & "0000",
+                                                  Prefix_Bits => 16)),
+              [Front_Center, Front_Left, Front_Right, Side_Left, Side_Right, Back_Left, Back_Right,
+               Low_Frequency, others => Unassigned], 8, "a program with two pairs in the back");
       Layout (ASC (4, 0, Tail => "000" & Program (1, 0, 1, 0, "10000" & "00000", Prefix_Bits => 16)),
               [Front_Left, Front_Right, Back_Center, others => Unassigned], 3, "a program with one back channel");
       Layout (ASC (4, 0, Tail => "000" & Program (2, 0, 0, 0, "00000" & "00001", Prefix_Bits => 16)),
@@ -268,7 +278,7 @@ package body Audiolib.Testing.Test_AAC is
               "a cut configuration of xHE-AAC");
       Expect (ASC (4, 2, 0), Malformed, DG.Aac_Bad_Configuration, "audio object type 0");
       Layout (ASC (4, 2, Tail => "100"), [Front_Left, Front_Right, others => Unassigned], 2, "960-sample frames");
-      Expect (ASC (4, 11), Unsupported_Feature, DG.Aac_Unsupported, "channel configuration 11");
+      Expect (ASC (4, 13), Unsupported_Feature, DG.Aac_Unsupported, "channel configuration 13");
       Expect ([16#12#], Malformed, DG.Aac_Bad_Configuration, "one byte");
       Expect (No_Bytes, Malformed, DG.Aac_Bad_Configuration, "no bytes");
       --  The container's values yield to the configuration.

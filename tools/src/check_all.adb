@@ -37,7 +37,7 @@ procedure Check_All is
 
    --  The milestones whose acceptance criteria are implemented and evidenced by named tests or lanes.
    Completed : constant String := "M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 M22 "
-     & "M23 M24 M25";
+     & "M23 M24 M25 M26";
 
    --  The remaining milestones of the first release (docs/ROADMAP.md).
    Open_Milestones : constant array (Positive range <>) of Unbounded_String :=
@@ -217,8 +217,8 @@ procedure Check_All is
                  Run ("decode_audio", Root & "/examples", Exe (Root & "/examples/bin/decode_audio"),
                       [A ("--self-test"), A (Root & "/tests/fixtures/oracle")]));
       end if;
-      if Wanted ("M25-02 encode_audio self-test: a FLAC file is read back exactly") then
-         Report ("M25-02 encode_audio self-test: a FLAC file is read back exactly",
+      if Wanted ("M25-02 encode_audio self-test: a FLAC file is read back exactly, and an AAC file") then
+         Report ("M25-02 encode_audio self-test: a FLAC file is read back exactly, and an AAC file",
                  Run ("encode_audio", Root & "/examples", Exe (Root & "/examples/bin/encode_audio"),
                       [1 .. 1 => A ("--self-test")]));
       end if;

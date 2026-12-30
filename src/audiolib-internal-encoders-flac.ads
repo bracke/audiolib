@@ -19,6 +19,8 @@ package Audiolib.Internal.Encoders.FLAC is
    --  Followed by the packets this is a FLAC file.
    overriding function Setup (Item : FLAC_Encoder) return Byte_Array;
 
+   overriding function Packet_Frames (Item : FLAC_Encoder) return Natural;
+
 private
 
    type Signal is array (Natural range <>) of Interfaces.Integer_64;
@@ -57,5 +59,7 @@ private
    end record;
 
    overriding procedure Finalize (Item : in out FLAC_Encoder);
+
+   overriding function Packet_Frames (Item : FLAC_Encoder) return Natural is (Item.Want.Block_Frames);
 
 end Audiolib.Internal.Encoders.FLAC;

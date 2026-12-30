@@ -17,4 +17,15 @@ package Audiolib.Internal.Opus.CELT_MDCT is
       Shift  : Natural)
      with Pre => Shift <= Max_LM;
 
+   --  The transform that Backward undoes, of the N / 2 + Overlap samples of Input from First, into the N / 2
+   --  coefficients Output (Base + Stride * K).
+   procedure Forward
+     (Input  : Float_Array;
+      First  : Natural;
+      Output : in out Float_Array;
+      Base   : Natural;
+      Stride : Positive;
+      Shift  : Natural)
+     with Pre => Shift <= Max_LM;
+
 end Audiolib.Internal.Opus.CELT_MDCT;

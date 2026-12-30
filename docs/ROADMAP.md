@@ -28,9 +28,14 @@
 | M23 The sound of Flash (its ADPCM, Nellymoser) | complete |
 | M24 Windows Media Audio | complete |
 | M25 Sound encoders (PCM, FLAC, ALAC) | complete |
+| M26 Lossy sound encoders (AAC, Vorbis, Opus) | complete |
 
 ## Known limits
 
+- The encoders of AAC, Vorbis and Opus were tuned and compared with a model of hearing, not in listening tests. AAC is Low
+  Complexity without intensity stereo; there is no band replication (HE-AAC). Opus uses only its music mode (CELT) with packets of
+  20 ms: speech at rates below some 24 kbit/s is better served by an encoder that has the speech mode (SILK). `Best` hardly differs from
+  `Normal` for them.
 - Windows Media Audio: no encoder but Microsoft's makes Pro, Lossless or Voice, so that these are verified only with published
   samples. Version 1 is verified only with streams that FFmpeg made, as no other was found. The filter at the end of Voice is
   not that of Microsoft's decoder: the published references are as far from it as from FFmpeg's. What is refused is

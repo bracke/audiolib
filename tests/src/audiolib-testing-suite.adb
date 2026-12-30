@@ -8,6 +8,7 @@ with Audiolib.Testing.Test_Flash;
 with Audiolib.Testing.Test_WMA;
 with Audiolib.Testing.Test_DTS;
 with Audiolib.Testing.Test_Encoders;
+with Audiolib.Testing.Test_Lossy_Encoders;
 with Audiolib.Testing.Test_DTS_HD;
 with Audiolib.Testing.Test_ALAC;
 with Audiolib.Testing.Test_Lossless;
@@ -62,6 +63,7 @@ package body Audiolib.Testing.Suite is
       Add (Result, new Audiolib.Testing.Test_Flash.Test);
       Add (Result, new Audiolib.Testing.Test_WMA.Test);
       Add (Result, new Audiolib.Testing.Test_Encoders.Test);
+      Add (Result, new Audiolib.Testing.Test_Lossy_Encoders.Test);
       return Result;
    end All_Tests;
 

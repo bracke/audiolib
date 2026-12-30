@@ -1,6 +1,6 @@
 # Agent instructions — audiolib
 
-Native Ada 2022 audio library: decoding, and lossless encoding. The normative specification is `docs/IMPLEMENTATION_PLAN.md`
+Native Ada 2022 audio library: decoding and encoding. The normative specification is `docs/IMPLEMENTATION_PLAN.md`
 (§ numbers below refer to it); `docs/SPECIFICATION.md` records the decisions taken while implementing it,
 and `docs/FORMAT_SUPPORT.md` what is verified today.
 

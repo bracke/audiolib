@@ -38,6 +38,12 @@ package Audiolib.Internal.MDCT is
      with Pre => Size (Item) > 0 and then Spectrum'Length = Size (Item) / 2
                  and then Output'Length = Size (Item);
 
+   --  The transform that Inverse undoes: X (k) = sum over n in 0 .. N - 1 of x (n) * cos (2 pi / N * (n + 1/2 + N/4)
+   --  * (k + 1/2)). Windowed blocks that overlap by half give the sound back times N / 4.
+   procedure Forward (Item : Plan; Input : Real_Array; Spectrum : out Real_Array)
+     with Pre => Size (Item) > 0 and then Spectrum'Length = Size (Item) / 2
+                 and then Input'Length = Size (Item);
+
    --  The definition, evaluated directly (O (N**2)), for tests.
    procedure Direct (Spectrum : Real_Array; Output : out Real_Array)
      with Pre => Output'Length = 2 * Spectrum'Length;

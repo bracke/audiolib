@@ -11,14 +11,14 @@ Audiolib                      common types, status codes, containers and codecs
  ├─ Buffers                   planar decoded samples, conversion and interleaving
  ├─ Readers                   file-level open, describe, read, seek
  ├─ Decoders                  packet-level decoding from container codec identifiers
- ├─ Encoders                  samples in, packets of PCM, FLAC and ALAC out
+ ├─ Encoders                  samples in, packets of PCM, FLAC, ALAC, AAC, Vorbis and Opus out
  ├─ Capabilities              the verified capability table
  └─ Internal (private)
      ├─ Text                  UTF-8 sanitising
      ├─ Reads                 exact reads and little/big-endian fields
      ├─ PCM                   PCM sample decoding into buffers
      ├─ CRC                   CRC-8, CRC-16 (FLAC) and CRC-32 (Ogg), table-driven
-     ├─ Encoders, Encoders.*  the interface of an encoder; PCM, FLAC, ALAC
+     ├─ Encoders, Encoders.*  the interface of an encoder; PCM, FLAC, ALAC, AAC, Vorbis, Opus; Hearing: what noise a sound hides
      ├─ Bit_Writers           MSB-first bit writer with CRC access
      ├─ MSB_Bits              MSB-first bit reader with an overrun flag, unary codes
      ├─ FLAC                  STREAMINFO, frame headers, subframes, residuals, decorrelation
