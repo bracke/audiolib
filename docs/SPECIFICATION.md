@@ -26,7 +26,7 @@ stays normative; this file records how its open points were read.
 
 - 2026-12-28: the owner asked for the formats left out before, HE-AAC included, and allowed open decoders to be read where a
   format has no freely available specification; nothing is copied. TTA and WavPack (M16) and Speex (M17), left out on
-  2026-12-27, follow from it, as do AMR (M18), TrueHD (M20) and Extended HE-AAC (M21).
+  2026-12-27, follow from it, as do AMR (M18), TrueHD (M20), Extended HE-AAC (M21), Nellymoser (M23) and Windows Media Audio (M24).
 
 ## WAV (M1)
 
@@ -523,3 +523,23 @@ There is no freely available description of the whole format: it was learnt from
 - **Nellymoser** has one channel, also when a file says two. A packet holds whole blocks of 64 bytes, each two transforms of
   128 lines, of which 124 are coded; what remains after the last block is reported. Samples are 32-bit floats and, for damaged
   energies, limited to 16 times full scale. The first 128 frames fade in, since there is no block before; they are kept.
+
+## Windows Media Audio (M24)
+
+Microsoft has published no description: the format was learnt from FFmpeg's decoders, by the owner's permission of 2026-12-28
+(`docs/STANDARDS.md`). Nothing is copied but the numbers of the format.
+
+- **Setup**: the whole WAVEFORMATEX, whose tag tells the version: 0x0160 and 0x0161 for 1 and 2, 0x0162 Pro, 0x0163 Lossless,
+  0x000A Voice. The block alignment is the size of a packet; a longer packet is taken as several.
+- **Samples** are 32-bit floats; those of Lossless are `Integer_Samples` of 16 or 24 bits.
+- **Frames across packets**: a frame can begin in one packet and end in the next, or in a later one. A packet then gives the sound of the
+  frames that end in it. The time of a packet belongs to the first frame that begins in it; `Placement` tells the difference.
+  FFmpeg does the same. `Drain` gives the second half of the last window.
+- **Start**: the first packet gives no sound that only fades in where FFmpeg leaves it out as well. Lossless is silent until the first
+  part of a frame that sets its filters up, which can be some packets later.
+- **Missing packets** are noticed by the number in the packet's header, where the stream has one. What was kept of a frame is dropped.
+- **Noise**: at low rates, versions 1 and 2 put noise in place of quiet lines. It goes on from a table, so that it is another after a seek.
+- **Pro**: streams of 7 and 8 channels must state how their channels are coded together, as all known ones do.
+- **Lossless** without the lengths of frames cannot pass over a frame that it cannot decode yet; decoding then goes on at the next packet.
+- **Voice**: its last filter (Wiener) is done with the magnitudes alone. FFmpeg gives it a phase whose computation is inconsistent, and the
+  published references are nearest without one. Which filter Microsoft's decoder has is not known.

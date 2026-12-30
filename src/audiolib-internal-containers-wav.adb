@@ -72,6 +72,10 @@ package body Audiolib.Internal.Containers.WAV is
          when 16#0057# | 16#0038# => AMR_NB,
          when 16#0058# => AMR_WB,
          when 16#A109# => Speex,
+         when 16#0160# | 16#0161# => WMA,
+         when 16#0162# => WMA_Pro,
+         when 16#0163# => WMA_Lossless,
+         when 16#000A# => WMA_Voice,
          when others => Other_Codec);
 
    procedure Parse_Format
@@ -136,7 +140,7 @@ package body Audiolib.Internal.Containers.WAV is
       Result.Sample_Rate := (if Rate > Unsigned_32 (Natural'Last) then Natural'Last else Natural (Rate));
       Result.Block_Align := Align;
       Result.Framed := Result.Codec in Audiolib.MPEG_Audio | Audiolib.AC3 | Audiolib.DTS | AAC;
-      if Result.Codec not in Audiolib.PCM | Audiolib.ADPCM and then not Result.Framed then
+      if Result.Codec not in Audiolib.PCM | Audiolib.ADPCM | WMA .. WMA_Voice and then not Result.Framed then
          Fail (D.Wav_Unsupported_Format, Unsupported_Codec,
                "format tag" & Sub_Tag'Image & " (" & Codec_Image (Result.Codec) & ")");
          return;
@@ -161,6 +165,10 @@ package body Audiolib.Internal.Containers.WAV is
             Result.Setup_Last :=
               Byte_Offset'Min (Data'Last, Data'First + 17 + Byte_Offset (U16_LE (Data, 16)));
          end if;
+         Status := Ok;
+         return;
+      elsif Result.Codec in WMA .. WMA_Voice then
+         --  The decoder looks at the rest.
          Status := Ok;
          return;
       elsif Result.Codec = Audiolib.ADPCM then
@@ -476,6 +484,10 @@ package body Audiolib.Internal.Containers.WAV is
                      if Format_Status in Malformed | Over_Limit then
                         Status := Format_Status;
                         return;
+                     elsif Item.Format.Codec in WMA .. WMA_Voice then
+                        D.Add (Diags, D.Wav_Unsupported_Format, D.Error, "Windows Media Audio in a WAVE file",
+                               Long_Long_Integer (Pos));
+                        Format_Status := Unsupported_Codec;
                      end if;
                   end;
                end if;

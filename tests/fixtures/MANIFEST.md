@@ -357,3 +357,20 @@ All files are MIT-licensed project material. `make_flash_oracle --check` and the
 | nellymoser_noisy | 32 random blocks with noise | generated | (in the case table) | 32768 | 1552487f810d1e98c1b2bbe626620d5dfe7bc94c24b4aad8aa65caae4ff1e343 |
 | nellymoser_8000 | the signal at 8000 Hz | 2196 | 19e0ef37a872c8d89d47c50859a9a5221335ba6e2587bb0711dd142e4327d652 | 25600 | cf98b6282fd89321728530edacb52582443dcbfa3700718a94f0cad86996c28f |
 | nellymoser_22050 | the signal at 22050 Hz | 2196 | 0459fbf05002ede0ace4b7c9ec786752c654f7e0f0a35883ded38ba55741ba33 | 25600 | d6747080af1fb068c88eb409d1739df21b3decc211284b91d4f6ca98af0da965 |
+
+## Windows Media Audio oracle
+
+Written by FFmpeg 9.1 (`wmav1`, `wmav2`) from the project-owned signal of `Audiolib_Fixtures.Oracle` (24000 frames), run by hand through
+`make_wma_oracle`. What FFmpeg decodes from them is compared through the sums in `Audiolib_Fixtures.WMA`:
+
+| Case (a WMA file) | Signal | Size | SHA-256 | Frames |
+|---|---|---|---|---|
+| wma1_mono_16000 | 16000 Hz, one channel, 24 kbit/s | 6804 | 36ee48ae6023332fbbb2c8ae2bcbd9734fb64db8397e7c788af03f0c81d1d8e3 | 24064 |
+| wma1_stereo_44100 | 44100 Hz, two channels, 64 kbit/s | 6804 | 1bb7ad5dcf5c5fa2770cb248fb650401a9044dad66c6963f163240c6e724c144 | 24576 |
+| wma1_stereo_22050 | 22050 Hz, two channels, 48 kbit/s | 10004 | 9cf7f896acfa280aa60330b34d521aa3f0939c1c9d7f932a5d665e05bab159f5 | 24576 |
+| wma2_mono_22050 | 22050 Hz, one channel, 24 kbit/s | 6844 | 25abd517406c3c1bfae14724225a3e3b2b22891b55c9b3602f7c428e794b307c | 24576 |
+| wma2_stereo_32000 | 32000 Hz, two channels, 48 kbit/s | 6844 | fc378de676e610df709938bb06bcc7c68388ee2a70c32ebafed403aebc38206c | 24576 |
+| wma2_stereo_44100 | 44100 Hz, two channels, 96 kbit/s | 10044 | baddaa94ce261892d82f6217c465d89c607d7fde57d791d6a79895483342efbb | 24576 |
+| wma2_stereo_48000 | 48000 Hz, two channels, 192 kbit/s | 16444 | c9da906d646072c5dd1c719aa23127aeaf3d3dcc450bc414654c79a5fa6e56c8 | 24576 |
+
+All files are MIT-licensed project material. `make_wma_oracle --check` and the tests verify these digests.

@@ -6,6 +6,7 @@ with Audiolib.Internal.Codecs.DTS;
 with Audiolib.Internal.Codecs.TTA;
 with Audiolib.Internal.Codecs.Speex;
 with Audiolib.Internal.Speex;
+with Audiolib.Internal.Codecs.WMA;
 with Audiolib.Internal.Codecs.WavPack;
 with Audiolib.Internal.WavPack;
 with Audiolib.Internal.Codecs.ADPCM;
@@ -526,7 +527,7 @@ package body Audiolib.Decoders is
             Result.Mask_Known := Format.Mask_Known;
             Result.Mask := Format.Mask;
             Result.Setup_Given := Format.Setup_Last - Format.Setup_First >= 1;
-            if Format.Codec = ADPCM then
+            if Format.Codec in ADPCM | WMA .. WMA_Voice then
                Result.Setup := Byte_Holders.To_Holder (Private_Data);
             elsif Format.Codec = AAC then
                Result.Setup := Byte_Holders.To_Holder
@@ -744,6 +745,8 @@ package body Audiolib.Decoders is
                end if;
             when Nellymoser =>
                Item.Impl := new Internal.Codecs.Flash.Flash_Decoder;
+            when WMA .. WMA_Voice =>
+               Item.Impl := new Internal.Codecs.WMA.WMA_Decoder;
             when MPEG_Audio =>
                Item.Impl := new Internal.Codecs.MPEG_Audio.MPEG_Decoder;
             when others =>
@@ -787,6 +790,18 @@ package body Audiolib.Decoders is
       Item.Impl.Decode (Packet, Into, Item.Diags, Status);
    end Decode;
 
+   procedure Drain (Item : in out Decoder; Into : in out Buffers.Buffer; Status : out Status_Code) is
+   begin
+      Item.Diags := D.Empty;
+      Into.Clear;
+      Status := Ok;
+      if Item.Impl = null then
+         Status := Invalid_State;
+         return;
+      end if;
+      Item.Impl.Drain (Into, Status);
+   end Drain;
+
    procedure Reset (Item : in out Decoder) is
    begin
       Item.Diags := D.Empty;
@@ -802,7 +817,9 @@ package body Audiolib.Decoders is
 
    function Last_Placement (Item : Decoder) return Placement is
      (if Item.Impl = null then (others => <>)
-      else (First_Byte => Item.Impl.Place.First_Byte, Unsettled => Item.Impl.Place.Unsettled));
+      else (First_Byte => Item.Impl.Place.First_Byte, Unsettled => Item.Impl.Place.Unsettled,
+            Timed => Item.Impl.Place.Timed, Early => Item.Impl.Place.Early,
+            Strays => Item.Impl.Place.Strays));
 
    overriding procedure Finalize (Item : in out Decoder) is
    begin

@@ -37,7 +37,7 @@ procedure Check_All is
 
    --  The milestones whose acceptance criteria are implemented and evidenced by named tests or lanes.
    Completed : constant String := "M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 M22 "
-     & "M23";
+     & "M23 M24";
 
    --  The remaining milestones of the first release (docs/ROADMAP.md).
    Open_Milestones : constant array (Positive range <>) of Unbounded_String :=
@@ -172,8 +172,8 @@ procedure Check_All is
                  A ("-XHOSTKIT_LIBRARY_TYPE=relocatable")]);
       Alr_Lane ("M0-01 test suite builds", Root & "/tests", [A ("-n"), A ("build")]);
       Run_Lanes
-        ([Lane ("M2-01 M5-02 M6-02 M7-02 M10-02 M13-02 M19-01 M20-02 the FLAC, Opus, AAC, AC-3, DTS, TrueHD and "
-                & "MPEG files match their digests", Tool ("fetch_vectors"), [1 .. 0 => <>]),
+        ([Lane ("M2-01 M5-02 M6-02 M7-02 M10-02 M13-02 M19-01 M20-02 M24-02 the FLAC, Opus, AAC, AC-3, DTS, "
+                & "TrueHD, WMA and MPEG files match their digests", Tool ("fetch_vectors"), [1 .. 0 => <>]),
           Lane ("M3-02 M3-03 the Vorbis oracle files match their pinned digests", Tool ("make_vorbis_oracle"),
                 [A ("--check")]),
           Lane ("M5-03 the Opus oracle files match their pinned digests", Tool ("make_opus_oracle"), [A ("--check")]),
@@ -193,6 +193,8 @@ procedure Check_All is
           Lane ("M18-01 the AMR oracle files match their pinned digests", Tool ("make_amr_oracle"),
                 [A ("--check")]),
           Lane ("M23-01 M23-02 the oracle files of Flash sound match their pinned digests", Tool ("make_flash_oracle"),
+                [A ("--check")]),
+          Lane ("M24-01 the Windows Media Audio oracle files match their pinned digests", Tool ("make_wma_oracle"),
                 [A ("--check")])]);
       Run_Lanes
         ([Lane ("M0-01 test suite passes (a failure exits nonzero)", Exe (Root & "/tests/bin/audiolib_tests"),

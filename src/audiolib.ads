@@ -121,12 +121,17 @@ is
    --  @enum TrueHD Dolby TrueHD, lossless.
    --  @enum MLP Meridian Lossless Packing, the lossless sound of DVD-Audio.
    --  @enum Nellymoser Nellymoser Asao, the speech format of Flash.
+   --  @enum WMA Windows Media Audio 1 and 2.
+   --  @enum WMA_Pro Windows Media Audio Pro.
+   --  @enum WMA_Lossless Windows Media Audio Lossless.
+   --  @enum WMA_Voice Windows Media Audio Voice, for speech.
    --  @enum Other_Codec Another identified format (such as a compressed WAVE format tag).
    type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, AC3, EAC3, ALAC, MPEG_Audio, ADPCM, DTS, TTA,
-                     WavPack, Speex, AMR_NB, AMR_WB, TrueHD, MLP, Nellymoser, Other_Codec);
+                     WavPack, Speex, AMR_NB, AMR_WB, TrueHD, MLP, Nellymoser, WMA, WMA_Pro,
+                     WMA_Lossless, WMA_Voice, Other_Codec);
 
    --  The codecs audiolib decodes.
-   subtype Supported_Codec is Codec_Id range PCM .. Nellymoser;
+   subtype Supported_Codec is Codec_Id range PCM .. WMA_Voice;
 
    --  The lower-case name of a container.
    --  @param Kind The container.

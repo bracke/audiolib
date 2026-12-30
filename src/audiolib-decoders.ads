@@ -78,6 +78,10 @@ package Audiolib.Decoders is
    --  nellymoser (Nellymoser Asao; Sample_Rate is needed, and there is one channel, whatever the container says). A
    --  packet is what follows the first byte of a sound tag in a Flash video file. The lines that Nellymoser leaves
    --  uncoded are noise of random signs, so that no two decoders give the same samples.
+   --  Windows Media Audio: A_MS/ACM or WAVEFORMATEX with format tag 0160 or 0161 (versions 1 and 2), 0162 (Pro), 0163
+   --  (Lossless) or 000A (Voice). Every packet has the size the WAVEFORMATEX gives; its last frame ends in the next
+   --  packet, so that Last_Placement tells where the samples lie and Drain gives the last ones. Lossless gives
+   --  Integer_Samples, the others Float_Samples.
    --  Other identifiers of known codecs (A_REAL/COOK and more) are recognised and reported with Unsupported_Codec until
    --  the codec is supported.
 
@@ -189,6 +193,13 @@ package Audiolib.Decoders is
       Into   : in out Buffers.Buffer;
       Status : out Status_Code);
 
+   --  After the last packet of a stream: decode what the decoder still holds back, and forget the history like Reset.
+   --  Only Windows Media Audio has such a rest, up to two frames of it; its samples follow the previous ones.
+   --  @param Item The decoder.
+   --  @param Into The buffer, refilled with the frames (mostly none).
+   --  @param Status Ok; Resource_Exhausted; Invalid_State when not configured.
+   procedure Drain (Item : in out Decoder; Into : in out Buffers.Buffer; Status : out Status_Code);
+
    --  Forget the decoder's history, keeping its configuration.
    --  @param Item The decoder.
    procedure Reset (Item : in out Decoder);
@@ -202,18 +213,27 @@ package Audiolib.Decoders is
    --  @return The number; 0 for another codec, for a packet that cannot be read and when not configured.
    function Packet_Frames (Item : Decoder; Packet : Byte_Array) return Natural;
 
-   --  Where the samples of a packet of a Byte_Stream lie.
+   --  Where the samples of a packet of a Byte_Stream or of Windows Media Audio lie.
    --  @field First_Byte Where the first decoded frame starts, counted from the start of the packet: negative when it
    --  started in an earlier one.
    --  @field Unsettled How many samples at the front came without the frames before them, after Configure or Reset.
+   --  @field Timed Whether Early says something: for Windows Media Audio, whose frames continue in the next packet.
+   --  Its samples follow the previous ones when this is False.
+   --  @field Early How many frames the first one lies before the time of the packet; negative: after it.
+   --  @field Strays Whether the packet is known to continue the one before. Many files give its packets the times of a
+   --  steady stream of bytes, while the sound in them comes earlier or later by up to some tenths of a second: the
+   --  samples should then follow the previous ones unless the times are far apart.
    type Placement is record
       First_Byte : Long_Long_Integer := 0;
       Unsettled  : Natural := 0;
+      Timed      : Boolean := False;
+      Early      : Integer := 0;
+      Strays     : Boolean := False;
    end record;
 
    --  Where the samples of the last packet lie.
    --  @param Item The decoder.
-   --  @return The placement; all zero unless the configuration is a Byte_Stream.
+   --  @return The placement; all zero for other configurations.
    function Last_Placement (Item : Decoder) return Placement;
 
    --  The diagnostics of the last operation.

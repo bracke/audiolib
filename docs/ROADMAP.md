@@ -26,9 +26,14 @@
 | M21 Extended HE-AAC | complete |
 | M22 Mixing down | complete |
 | M23 The sound of Flash (its ADPCM, Nellymoser) | complete |
+| M24 Windows Media Audio | complete |
 
 ## Known limits
 
+- Windows Media Audio: no encoder but Microsoft's makes Pro, Lossless or Voice, so that these are verified only with published
+  samples. Version 1 is verified only with streams that FFmpeg made, as no other was found. The filter at the end of Voice is
+  not that of Microsoft's decoder: the published references are as far from it as from FFmpeg's. What is refused is
+  listed in `docs/FORMAT_SUPPORT.md`; the dynamic range that Pro streams may state is not applied.
 - WavPack: one-bit sound (DSD) is refused; correction files (`.wvc`) are not read, so that a hybrid file plays in its lossy
   quality; samples that are not finite numbers are silent. TTA: encrypted files and more than 24 bits are refused.
 - AIFF-C with other compressions than those of `docs/FORMAT_SUPPORT.md` (MACE, QDesign and others) and AU with G.721 to G.726

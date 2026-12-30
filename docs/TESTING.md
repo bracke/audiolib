@@ -20,6 +20,7 @@ alr --chdir=tools exec -- ./bin/make_adpcm_oracle --check    # the same for the 
 alr --chdir=tools exec -- ./bin/make_alac_oracle --check     # the same for the ALAC files (FFmpeg)
 alr --chdir=tools exec -- ./bin/make_mpeg_oracle --check     # the same for the MPEG audio oracle (FFmpeg with LAME)
 alr --chdir=tools exec -- ./bin/make_flash_oracle --check    # the same for the sound of Flash
+alr --chdir=tools exec -- ./bin/make_wma_oracle --check      # the same for Windows Media Audio 1 and 2 (FFmpeg)
 alr --chdir=tools exec -- ./bin/make_speex_oracle --check    # the same for the Speex oracle (FFmpeg with libspeex)
 alr --chdir=tools exec -- ./bin/make_amr_oracle --check    # the same for the AMR oracle (FFmpeg with OpenCORE and VisualOn)
 examples/bin/inspect_audio --self-test && examples/bin/decode_audio --self-test   # M4-01, from examples/
@@ -79,6 +80,8 @@ pins and verified in every run.
 | Offline Speex oracle (the project signal encoded and decoded by FFmpeg/libspeex) | MIT inputs | the oracle approach approved for Vorbis and Opus; 16 cases in `tests/fixtures/oracle/` (0.5 MB), committed and pinned in `Audiolib_Fixtures.Speex_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_speex_oracle` |
 | Offline AMR oracle (the project signal encoded by FFmpeg/OpenCORE and VisualOn, decoded by FFmpeg/OpenCORE) | MIT inputs | the oracle approach approved for Vorbis and Opus; 19 cases in `tests/fixtures/oracle/` (0.4 MB), committed and pinned in `Audiolib_Fixtures.AMR_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_amr_oracle` |
 | Offline oracle of Flash sound (random packets, and the project signal encoded by FFmpeg, decoded by FFmpeg) | MIT inputs | 12 cases, pinned in `Audiolib_Fixtures.Flash`; the four of Nellymoser have files in `tests/fixtures/oracle/` (0.1 MB), listed in `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_flash_oracle` |
+| Offline oracle of Windows Media Audio 1 and 2 (the project signal encoded and decoded by FFmpeg) | MIT inputs | 7 streams in `tests/fixtures/oracle/` (0.1 MB), committed and pinned in `Audiolib_Fixtures.WMA` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_wma_oracle` |
+| Windows Media files of FFmpeg's test suite (fate-suite.ffmpeg.org/wmv8, /wmapro, /lossless-audio and /wmavoice) | no licence statement; never redistributed | fetched at test time by `fetch_vectors` into `tests/fixtures/external/wma-samples` (ignored by git); 15 files, pinned by size and SHA-256 in `Audiolib_Fixtures.External`; `Audiolib_Fixtures.WMA` has sums of the samples that FFmpeg decodes from them, or their SHA-256 for Lossless |
 
 ### How MPEG audio is verified
 
@@ -112,6 +115,16 @@ random blocks in which every line has a code, random blocks with noise, and the 
 therefore built with the generator of audiolib (a linear congruential one) in place of its own; that program is not part
 of the project. The first case is the same with an unchanged FFmpeg. While the decoder was written, 14000 random transforms and 13242
 of encoded sound were compared in this way: they agree within 3 x 10^-6.
+
+### How Windows Media Audio is verified
+
+The samples of 32-bit floats are too many to commit. For every quarter of a stream `Audiolib_Fixtures.WMA` has the sum of FFmpeg's
+samples, each with a sign that looks random; the tests allow a difference of 0.002 in a sum of thousands of samples, so that a single wrong
+frame is noticed. Lossless is compared by the SHA-256 of all samples. The filter at the end of Voice is switched off for the comparison, by
+one bit of the header; with it the tests only ask that the sound stays much alike. While the decoders were written, 57 streams of the versions 1 and 2, 8 of
+Pro, 6 of Lossless and 5 of Voice were compared by hand with FFmpeg 9.1, sample by sample: Pro within 5 x 10^-7 of full scale, Lossless
+bit for bit, Voice without the last filter within 4 x 10^-5. With the filter, Voice is as far from the reference samples published with three
+streams as FFmpeg is (0.02 to 0.04 of full scale).
 
 ### How Speex is verified
 

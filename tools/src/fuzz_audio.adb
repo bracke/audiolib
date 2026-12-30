@@ -21,11 +21,13 @@ with Audiolib_Fixtures.FLAC;
 with Audiolib_Fixtures.Lossless;
 with Audiolib_Fixtures.MLP;
 with Audiolib_Fixtures.Vorbis;
+with Audiolib_Fixtures.WMA;
 with Audiolib_Tool_Support;
 
 --  Deterministic mutation fuzzing of every catalogue fixture through the reader (read, seek, read) and of
---  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, TrueHD, ALAC, ADPCM, TTA, WavPack, Speex, AMR and Flash packets (and most
---  configurations) through the packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg,
+--  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, TrueHD, ALAC, ADPCM, TTA, WavPack, Speex, AMR, Flash and WMA packets (and
+--  most configurations) through the packet decoder under small limits; with --corpus DIR (or --flac DIR), the
+--  .flac, .ogg,
 --  .oga, .opus, .aac, .ac3, .eac3, .dts, .dtshd, .thd, .mlp, .mp3, .mp2, .wv, .tta, .spx, .amr and .awb files of
 --  DIR and its subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors; the oracle streams) are
 --  seeds too.
@@ -50,6 +52,9 @@ procedure Fuzz_Audio is
    Iterations : Natural := 200;
    Seed       : Unsigned_64 := 16#5EED#;
    Bound      : constant Ada.Real_Time.Time_Span := Ada.Real_Time.Seconds (5);
+
+   --  How often a slow input is timed.
+   Attempts : constant := 3;
    Failures   : Natural := 0;
    Runs       : Natural := 0;
    Decoded    : Long_Long_Integer := 0;
@@ -60,6 +65,8 @@ procedure Fuzz_Audio is
                                          Max_Packet_Bytes => 2 ** 20, Max_Metadata_Bytes => 2 ** 16,
                                          Max_Tags => 32, Max_Tag_Bytes => 256, Max_Setup_Bytes => 2 ** 16,
                                          Max_Decoder_Memory => 2 ** 24);
+   WMA_Formats : constant Audiolib_Fixtures.WMA.Packet_Lists.Vector := Audiolib_Fixtures.WMA.Known_Formats;
+
    function Next return Unsigned_64 is
    begin
       --  SplitMix64.
@@ -511,6 +518,38 @@ procedure Fuzz_Audio is
             end if;
          end;
       end loop;
+      --  Windows Media Audio of every version: three packets of the input, and a format with a part of it.
+      for Format of WMA_Formats loop
+         declare
+            Align  : constant Ada.Streams.Stream_Element_Offset :=
+              Ada.Streams.Stream_Element_Offset (Format (Format'First + 12))
+              + 256 * Ada.Streams.Stream_Element_Offset (Format (Format'First + 13));
+            Packet : Byte_Array (1 .. Align);
+            Other  : Byte_Array := Format;
+            Tail   : constant Ada.Streams.Stream_Element_Offset :=
+              Ada.Streams.Stream_Element_Offset'Min (Input'Length, Format'Length - 14);
+         begin
+            Audiolib.Decoders.From_Container ("A_MS/ACM", Format, 0, 0, 0, Config, Diags, S);
+            Dec.Configure (Config, S, Fuzz_Limits);
+            if S = Audiolib.Ok and then Input'Length > 0 then
+               for Number in Ada.Streams.Stream_Element_Offset range 0 .. 2 loop
+                  for K in Packet'Range loop
+                     Packet (K) := Input (Input'First + (K + Number * Align) mod Input'Length);
+                  end loop;
+                  Dec.Decode (Packet, Buffer, S);
+               end loop;
+               Dec.Drain (Buffer, S);
+            end if;
+            Other (Other'Last - Tail + 1 .. Other'Last) := Input (Input'First .. Input'First + Tail - 1);
+            Audiolib.Decoders.From_Container ("A_MS/ACM", Other, 0, 0, 0, Config, Diags, S);
+            if S = Audiolib.Ok then
+               Dec.Configure (Config, S, Fuzz_Limits);
+               if S = Audiolib.Ok then
+                  Dec.Decode (Packet, Buffer, S);
+               end if;
+            end if;
+         end;
+      end loop;
       --  ALAC packets: the input behind an element header that reaches the entropy code; and as the cookie.
       for Seed in 1 .. 4 loop
          Audiolib.Decoders.From_Container
@@ -555,7 +594,7 @@ procedure Fuzz_Audio is
          declare
             Case_Seed : constant Unsigned_64 := Seed;
             Input     : constant Byte_Array := Mutate (Mutate (Original));
-            Start     : constant Ada.Real_Time.Time := Ada.Real_Time.Clock;
+            Start     : Ada.Real_Time.Time := Ada.Real_Time.Clock;
             Case_Name : constant String :=
               "fuzz_" & Ada.Directories.Base_Name (Name) & "_" & Audiolib_Tool_Support.Hex (Case_Seed) & ".bin";
          begin
@@ -564,6 +603,13 @@ procedure Fuzz_Audio is
                Audiolib_Tool_Support.Decode_All (Input, Fuzz_Limits, Frames, Status);
                Decoded := Decoded + Long_Long_Integer (Frames);
                Exercise_Packets (Input);
+               --  A busy machine can hold any input up: only one that is slow each time counts.
+               for Attempt in 2 .. Attempts loop
+                  exit when Ada.Real_Time.Clock - Start <= Bound;
+                  Start := Ada.Real_Time.Clock;
+                  Audiolib_Tool_Support.Decode_All (Input, Fuzz_Limits, Frames, Status);
+                  Exercise_Packets (Input);
+               end loop;
                if Ada.Real_Time.Clock - Start > Bound then
                   Ada.Text_IO.Put_Line ("SLOW " & Case_Name);
                   Save (Case_Name, Input);

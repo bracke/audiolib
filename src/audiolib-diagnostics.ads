@@ -126,6 +126,10 @@ is
    --  @enum Adpcm_Partial_Block An ADPCM packet ends inside a block; what is there is decoded.
    --  @enum Flash_Bad_Configuration Flash ADPCM or Nellymoser without a rate, or ADPCM of other than 1 or 2 channels.
    --  @enum Flash_Bad_Packet A packet of Flash sound without a sample, or one that ends inside a block (warning).
+   --  @enum Wma_Bad_Configuration A WAVEFORMATEX that no stream of Windows Media Audio can have, or a cut off one.
+   --  @enum Wma_Bad_Packet A packet of Windows Media Audio that is damaged or too short.
+   --  @enum Wma_Missing_Packet Packets of Windows Media Audio are missing before this one (warning).
+   --  @enum Wma_Unsupported A feature of Windows Media Audio whose meaning is not known.
    --  @enum Tta_Bad_Header A TTA header or table of frame sizes that is damaged, or states more than the file holds.
    --  @enum Tta_Unsupported An encrypted TTA stream, or samples of more than 24 bits.
    --  @enum Tta_Bad_Frame A damaged TTA frame; it gives no samples.
@@ -204,7 +208,8 @@ is
       --  ADPCM.
       Adpcm_Bad_Configuration, Adpcm_Unsupported, Adpcm_Bad_Block, Adpcm_Partial_Block,
       --  The sound formats of Flash.
-      Flash_Bad_Configuration, Flash_Bad_Packet,
+      Flash_Bad_Configuration, Flash_Bad_Packet, Wma_Bad_Configuration, Wma_Bad_Packet,
+      Wma_Missing_Packet, Wma_Unsupported,
       --  TTA and WavPack.
       Tta_Bad_Header, Tta_Unsupported, Tta_Bad_Frame,
       Wavpack_Bad_Block, Wavpack_Unsupported, Wavpack_Lost_Sync, Wavpack_Truncated,

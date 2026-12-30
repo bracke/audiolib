@@ -48,6 +48,10 @@ package body Audiolib is
          when AMR_WB        => "amr-wb",
          when TrueHD        => "truehd",
          when MLP           => "mlp",
+         when WMA           => "wma",
+         when WMA_Pro       => "wma-pro",
+         when WMA_Lossless  => "wma-lossless",
+         when WMA_Voice     => "wma-voice",
          when Other_Codec   => "other");
 
 end Audiolib;

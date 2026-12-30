@@ -22,6 +22,9 @@ package Audiolib.Internal.Codecs is
    type Output_Place is record
       First_Byte : Long_Long_Integer := 0;
       Unsettled  : Natural := 0;
+      Timed      : Boolean := False;
+      Early      : Integer := 0;
+      Strays     : Boolean := False;
    end record;
 
    --  A decoder of one codec.
@@ -57,7 +60,11 @@ package Audiolib.Internal.Codecs is
    --  How many sample frames a packet stands for (see Audiolib.Decoders.Packet_Frames); 0 when that is not known.
    function Frames_Of (Item : Packet_Decoder; Packet : Byte_Array) return Natural is (0);
 
-   --  Where the samples of the last packet lie. Only a stream of frames cut anywhere has more to say than nothing.
+   --  After the last packet: put what is still held back into Into, which is empty. Status is Ok before.
+   procedure Drain (Item : in out Packet_Decoder; Into : in out Buffers.Buffer; Status : in out Status_Code) is null;
+
+   --  Where the samples of the last packet lie. Only a stream of frames cut anywhere, and frames that continue in the
+   --  next packet, have more to say than nothing.
    function Place (Item : Packet_Decoder) return Output_Place is (others => <>);
 
 end Audiolib.Internal.Codecs;

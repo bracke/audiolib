@@ -142,7 +142,8 @@ in `docs/SPECIFICATION.md` for owner review.
 | ADPCM | Microsoft ADPCM with 1 and 2 channels and IMA ADPCM (WAVE and `ima4` blocks), 4-bit codes; WAVE and Core Audio files, packets (M12) |
 | DTS | The core, 8 to 48 kHz, 1 to 5.1 channels (M13); DTS-ES, DTS 96/24, DTS-HD High Resolution and Master Audio, up to 192 kHz and 12 channels, and DTS Express (M19); raw streams and DTS-HD files with exact length and seeking, WAVE files, packets |
 | Dolby TrueHD and MLP | 1 to 8 channels of 16, 20 and 24 bits, 44.1 to 192 kHz; raw streams with exact length and seeking, packets (M20) |
-| Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, TrueHD, MLP, ALAC, ADPCM, TTA, WavPack, Speex, AMR and MPEG audio from container codec identifiers and configuration bytes |
+| Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, TrueHD, MLP, ALAC, ADPCM, TTA, WavPack, Speex, AMR, WMA and MPEG audio from container codec identifiers and configuration bytes |
+| Windows Media Audio | Packets of versions 1 and 2, Pro, Lossless and Voice (M24) |
 
 ### 3.2 Non-goals
 
@@ -234,7 +235,7 @@ stereo.
 ### 8.1 Tools
 
 `check_all` (the gate), `generate_fixtures`, `check_fixtures`, `check_support`, `fetch_vectors`,
-`fuzz_audio`, `make_vorbis_oracle`, `make_opus_oracle`, `make_aac_oracle`, `make_ac3_oracle`, `make_dts_oracle`, `make_mlp_oracle`, `make_alac_oracle`, `make_mpeg_oracle`, `make_speex_oracle`, `make_amr_oracle`. `fetch_vectors` also fetches the Opus test vectors. Every gate lane is
+`fuzz_audio`, `make_vorbis_oracle`, `make_opus_oracle`, `make_aac_oracle`, `make_ac3_oracle`, `make_dts_oracle`, `make_mlp_oracle`, `make_alac_oracle`, `make_mpeg_oracle`, `make_speex_oracle`, `make_amr_oracle`, `make_flash_oracle`, `make_adpcm_oracle`, `make_wma_oracle`. `fetch_vectors` also fetches the Opus test vectors. Every gate lane is
 named by the acceptance IDs it evidences.
 
 ### 8.2 Offline oracle
@@ -582,6 +583,18 @@ Nellymoser Asao.
 - M23-01: ADPCM with codes of 2, 3, 4 and 5 bits, mono and stereo, packets of more than 4096 frames; equal to FFmpeg bit for bit.
 - M23-02: Nellymoser blocks, random and encoded, within single precision of FFmpeg.
 - M23-03: damaged packets and configurations give their status; limits; fuzzing.
+
+### M24 — Windows Media Audio
+
+Tasks: packets of all versions of Windows Media Audio, for videolib's reader of ASF files (`.wma`, `.wmv`; M29 there): 1 and 2, Pro,
+Lossless and Voice, with frames that run across packets.
+
+- M24-01: versions 1 and 2, streams that FFmpeg encoded and a published one, within single precision of FFmpeg.
+- M24-02: Pro, 2 to 8 channels, up to 96 kHz, within single precision of FFmpeg.
+- M24-03: Lossless, 16 and 24 bits, equal to FFmpeg bit for bit.
+- M24-04: Voice, within single precision of FFmpeg up to its last filter.
+- M24-05: decoding from a later packet and across a missing one.
+- M24-06: damaged packets and configurations give their status; limits; fuzzing.
 
 ## 10. Definition of done
 

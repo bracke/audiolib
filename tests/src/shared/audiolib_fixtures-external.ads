@@ -22,9 +22,10 @@ package Audiolib_Fixtures.External is
    --  @enum DTS_Sample A DTS or DTS-HD stream, or its reference samples, of FFmpeg's test collection.
    --  @enum MPEG_Vector An MPEG audio stream, or its reference samples, of the test vectors of minimp3.
    --  @enum Lossless_Sample A WavPack, TTA, MLP or TrueHD file of FFmpeg's test collection.
+   --  @enum WMA_Sample A Windows Media Audio file of FFmpeg's test collection.
    type Group_Kind is
      (Subset, Uncommon, Faulty, Opus_Vector, AAC_Conformance, USAC_Conformance, AC3_Sample, DTS_Sample,
-      MPEG_Vector, Lossless_Sample);
+      MPEG_Vector, Lossless_Sample, WMA_Sample);
 
    --  One file of a corpus.
    --  @field Group Its group.
@@ -1999,5 +2000,59 @@ package Audiolib_Fixtures.External is
       (Lossless_Sample,
        new String'("truehd/spdifenc-branch-padding.thd"),
        622, "2a8df7a4e02641a76f3d43c32d992666c137700c30933905e655421b43b53c05")];
+
+   --  Where the samples of Windows Media Audio are.
+   WMA_URL : constant String := "https://fate-suite.ffmpeg.org/";
+
+   --  The directory below tests/fixtures/external they are fetched into.
+   WMA_Directory : constant String := "wma-samples";
+
+   --  The samples of Windows Media Audio: a video file with version 2, and those of Pro, Lossless and Voice.
+   WMA_Files : constant Corpus_Files :=
+     [(WMA_Sample,
+       new String'("wmv8/wmv8_x8intra.wmv"),
+       449_508, "0694e4140214044fbae14116038779dbfb5d96bf82594f00ef30b4578f7ea51e"),
+      (WMA_Sample,
+       new String'("wmapro/8ch_nolfe.wma"),
+       98_410, "6acc6cce82010964d302905a1487f07f1636aa245df7aacccc623fc85f39cc5c"),
+      (WMA_Sample,
+       new String'("wmapro/Beethovens_9th-1_small.wma"),
+       100_000, "1d5a3b307d485ec47a6469591f3bc9900ff4576378695d3b777b0ea6f8d40665"),
+      (WMA_Sample,
+       new String'("wmapro/Classical_96_24_6_Q75_2_13_cut.wma"),
+       35_569, "6737edc3b114a653d99093ab737b09ef4207feb962bb763a995c6a31c0cf8caa"),
+      (WMA_Sample,
+       new String'("wmapro/last_frame.wma"),
+       136_227, "fca07fb059a9fdd20fd9834caff86bce5e3b7c5f465efdf8ca8a45a654e0c92d"),
+      (WMA_Sample,
+       new String'("wmapro/latin_192_mulitchannel_cut.wma"),
+       16_190, "f12262e72eb8918774847d2d2701fb9db0383f915bca4442b8488604776faa55"),
+      (WMA_Sample,
+       new String'("wmapro/phantom_center.wma"),
+       10_536, "2e5321771f5578b68dc6c6beabc620c54538bad7fedc3895fa24779d9637a402"),
+      (WMA_Sample,
+       new String'("wmapro/silent_packet.wma"),
+       11_297, "98005b68e27352b670d8258566add47f86a2beb1e78de4f0ad89d22d708d4ea4"),
+      (WMA_Sample,
+       new String'("lossless-audio/Mega_Weird_Audio_Test_24bit.wma"),
+       26_447, "1ce71dcd98db91d23896e84c602c774fc93eeb6afc94fd762382744d680d2bbd"),
+      (WMA_Sample,
+       new String'("lossless-audio/g2_24bit.wma"),
+       72_187, "0dbe31e8b7bc8b589df5109cf6e2a1a782cdf8491ecbc1cc1fee887648ff45b7"),
+      (WMA_Sample,
+       new String'("lossless-audio/luckynight-partial.wma"),
+       1_048_576, "33d7dc28f717abcc8ef7f35c1c836840503e2d888c3dec833c53314eba81aa1b"),
+      (WMA_Sample,
+       new String'("lossless-audio/master_audio_2.0_24bit.wma"),
+       79_077, "a4d6a181944cc53e60a9b7e41e2e399ead9d58947b1285e81b1182bf0d9d121f"),
+      (WMA_Sample,
+       new String'("wmavoice/streaming_CBR-7K.wma"),
+       13_651, "049a5a4c758b07b874af9a8a2473ff2a3cc8234f79e387dfd6daf6780a58c6d5"),
+      (WMA_Sample,
+       new String'("wmavoice/streaming_CBR-11K.wma"),
+       22_706, "cf0eb21fb98a5b07bb4db6f46c23224c3c8ed48e361b8baab0b3bdf901715dc6"),
+      (WMA_Sample,
+       new String'("wmavoice/streaming_CBR-19K.wma"),
+       41_006, "8c27217adb15e65da49502ddd0b7188b71011fd4cc23b548d8576e4fa80764e1")];
 
 end Audiolib_Fixtures.External;

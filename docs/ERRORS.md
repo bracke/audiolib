@@ -132,6 +132,10 @@ most 32 diagnostics and counts the ones it dropped. A reader's list describes it
 | `adpcm_partial_block` | `malformed`, warning | An ADPCM packet shorter than the header of a block (malformed), or one that ends inside a block, which is decoded as far as it goes (warning). |
 | `flash_bad_configuration` | `invalid_argument` | Flash ADPCM or Nellymoser without a sample rate, or ADPCM of other than one or two channels. |
 | `flash_bad_packet` | `malformed`, warning | A packet of Flash sound without a sample (malformed), or a Nellymoser packet that ends inside a block, whose whole blocks are decoded (warning). |
+| `wma_bad_configuration` | `malformed` | A WAVEFORMATEX that no stream of Windows Media Audio can have, or one that is cut off. |
+| `wma_bad_packet` | `malformed`, `truncated` (that packet) | A packet of Windows Media Audio that is damaged or shorter than the packets of its stream. |
+| `wma_missing_packet` | warning | The number of a packet of Windows Media Audio shows that others are missing before it; its own frames are decoded. |
+| `wma_unsupported` | `unsupported_feature` | A feature of Windows Media Audio that is not known or not supported: more than 8 channels, frames of 16384 samples, arithmetic coding or the last linear filter in Lossless, music inside Voice. |
 | `tta_bad_header` | `malformed`, `integrity_error`; warning | A TTA header with a field out of range, or whose checksum or that of the frame sizes is wrong; as a warning, a file that ends before its frames do, which is read up to its last whole one. |
 | `tta_unsupported` | `unsupported_feature` | An encrypted TTA file, or one of more than 24 bits. |
 | `tta_bad_frame` | `malformed`, `integrity_error` (that packet) | A TTA frame that is damaged or whose checksum is wrong; it gives no samples. |

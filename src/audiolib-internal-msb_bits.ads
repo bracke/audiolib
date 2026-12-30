@@ -19,6 +19,13 @@ is
    procedure Read (Item : in out Reader; Data : Byte_Array; Count : Natural; Value : out Interfaces.Unsigned_32)
      with Pre => Count <= 32, Inline;
 
+   --  The next Count (0 .. 32) bits, which stay unread; zeros beyond the data.
+   procedure Peek (Item : in out Reader; Data : Byte_Array; Count : Natural; Value : out Interfaces.Unsigned_32)
+     with Pre => Count <= 32, Inline;
+
+   --  Pass over Count bits.
+   procedure Skip (Item : in out Reader; Data : Byte_Array; Count : Natural);
+
    --  Read Count (1 .. 33) bits as a two's complement number.
    procedure Read_Signed (Item : in out Reader; Data : Byte_Array; Count : Positive;
                           Value : out Interfaces.Integer_64)

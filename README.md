@@ -21,6 +21,8 @@ packet-level decoder interface, and neither crate depends on the other.
 - **AMR** and **AMR-WB** (`.amr`, `.awb`), in 3GP files and as packets: speech of phones at 8 and 16 kHz, every bit rate, comfort noise;
   bit-exact with the 3GPP decoder.
 - **Flash** sound as packets: Flash ADPCM (2 to 5-bit codes) and Nellymoser Asao.
+- **Windows Media Audio** as packets, for readers of `.wma` and `.wmv` files: versions 1 and 2, Pro (up to 8 channels and 96 kHz),
+  Lossless (bit-exact) and Voice.
 - **PCM packets** from Matroska, ISO BMFF/QuickTime and WAVEFORMATEX codec identifiers.
 - **FLAC** (RFC 9639): every coding tool, 4 to 32 bits, 1 to 8 channels, CRC and MD5 checks, seek tables and
   exact seeking, Vorbis comments, streams without metadata; verified against the IETF CELLAR testbench.

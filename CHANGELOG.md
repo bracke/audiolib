@@ -115,3 +115,8 @@
 - M23: packets of Flash ADPCM (`adpcm_swf`, 2 to 5-bit codes) and Nellymoser Asao (`nellymoser`), for readers of Flash video.
   `Nellymoser`, `flash_bad_configuration` and `flash_bad_packet` are new enumeration values, and
   `Decoders.Configuration` has a field `Flash`.
+- M24: packets of Windows Media Audio 1, 2, Pro, Lossless and Voice with their WAVEFORMATEX, for readers of ASF files. `WMA`, `WMA_Pro`,
+  `WMA_Lossless`, `WMA_Voice` and the diagnostics `wma_*` are new enumeration values. `Decoders.Drain` gives what a decoder still
+  holds after the last packet, and `Decoders.Placement` how the sound of a packet lies to the packet's time. The default of
+  `Limits.Max_Block_Frames` is 262144 instead of 65536, since one packet of Lossless can hold that much. `fuzz_audio`
+  times a slow input three times before it counts it as a failure.

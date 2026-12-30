@@ -17,7 +17,7 @@ package body Audiolib.Capabilities is
                when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
                when AAC | AC3 | MPEG_Audio | ADPCM | DTS => Verified,
                when Vorbis | Opus | EAC3 | ALAC | TTA | WavPack | Speex | AMR_NB | AMR_WB | TrueHD | MLP
-                  | Nellymoser =>
+                  | Nellymoser | WMA .. WMA_Voice =>
                  (if Kind = Unknown_Container then Verified else Unsupported),
                when others         => Unsupported),
          when FLAC_Stream => (if Codec = FLAC then Verified else Unsupported),
@@ -92,6 +92,16 @@ package body Audiolib.Capabilities is
          & " Flash ADPCM with codes of 2 to 5 bits"
       elsif Codec = Nellymoser then
          "Nellymoser Asao of Flash video: one channel, any rate"
+      elsif Codec = WMA then
+         "WAVEFORMATEX with tags 0x0160 and 0x0161: versions 1 and 2, one and two channels, 8 to 48 kHz"
+      elsif Codec = WMA_Pro then
+         "WAVEFORMATEX with tag 0x0162: 1 to 8 channels, up to 96 kHz; verified with 2, 6 and 8 channels"
+      elsif Codec = WMA_Lossless then
+         "WAVEFORMATEX with tag 0x0163: 16 and 24 bits, 1 to 8 channels, without arithmetic coding; bit-exact,"
+         & " verified with 2 channels"
+      elsif Codec = WMA_Voice then
+         "WAVEFORMATEX with tag 0x000A: speech, one channel, 8 to 22.05 kHz; the last filter is close to that of"
+         & " Microsoft's decoder, not equal; verified at 8 and 16 kHz"
       elsif Kind = WAV and then Codec = MPEG_Audio then
          "format tags 0x0050 and 0x0055: MPEG audio frames in the data chunk, exact seeking"
       elsif Kind = WAV and then Codec = AC3 then

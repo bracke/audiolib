@@ -51,6 +51,7 @@ obtained and what it governs.
 | Recommendation ITU-R BS.775-4, Multichannel stereophonic sound system with and without accompanying picture | December 2022 | itu.int; SHA-256 abc041beb38af866fa40166012faff414476842fc5f5f66044b98550d2268baf | the gains of a mix to stereo and mono (Annex 4) | Used (M22) |
 | SWF File Format Specification | version 19 | Adobe, open-flash.github.io/mirrors; SHA-256 6a1625b0929a86329021d365ba079c7e1f51502dfb4ea7d92ec9947841625cdd | "ADPCM compression" | Used (M23) |
 | FFmpeg `libavcodec/nellymoser.c`, `nellymoser.h`, `nellymoserdec.c` (MIT/LGPL), read, not committed (owner decision 2026-12-28) | FFmpeg 9.1 development, 2026-12 | github.com | the whole format of Nellymoser Asao, which has no published description; from it come the numbers of the format: the energies and the levels of the codes, and the integer arithmetic that shares out the bits | Used (M23) |
+| FFmpeg `libavcodec/wma*.c`, `wma*.h` (`wmadec`, `wmaprodec`, `wmalosslessdec`, `wmavoice`, their common part and tables; LGPL), read, not committed (owner decision 2026-12-28) | FFmpeg 9.1 development, 2026-12 | github.com | Windows Media Audio, which has no published description; from it come the numbers of the format: code lengths, band borders, exponents, code books and windows | Used (M24) |
 | ISO/IEC 14496-26, Audio conformance: bitstreams and reference waveforms | 2010 | ISO publicly available standards; each file pinned in `Audiolib_Fixtures.External` | the expected output of AAC-LC decoding | Used (M6: tests) |
 
 The copies are not committed; the digests identify the editions read.
@@ -60,6 +61,6 @@ The copies are not committed; the digests identify the editions read.
 audiolib comes with no patent licence. The patents on AC-3 are described as expired by secondary sources, those
 on Enhanced AC-3 as expired or about to; sources disagree about AAC-LC. The patents
 on MP3 are generally considered expired since 2017, and MP2 is older. This project has not verified any of it
-for any country, the patents on DTS have not been looked at beyond the age of the core (1990s), nor those on Dolby TrueHD (2005) at all; Extended HE-AAC is of 2012, so that patents on it must be expected, and a licensing programme exists; and for AAC the 3GPP source carries its own notice about third-party rights. Whoever
+for any country, the patents on DTS have not been looked at beyond the age of the core (1990s), nor those on Dolby TrueHD (2005) and Windows Media Audio (1999 to 2006) at all; Extended HE-AAC is of 2012, so that patents on it must be expected, and a licensing programme exists; and for AAC the 3GPP source carries its own notice about third-party rights. Whoever
 distributes a product with the decoder must check their own countries. The Apache licence of Apple's ALAC source
 includes a patent licence for that source; whether it extends to an independent implementation is not established. This is a note, not legal advice.

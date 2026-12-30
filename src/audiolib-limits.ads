@@ -35,7 +35,7 @@ is
       Max_Input_Bytes    : Byte_Count := 2 ** 36;
       Max_Channels       : Channel_Count := 8;
       Max_Sample_Rate    : Natural := 768_000;
-      Max_Block_Frames   : Natural := 65_536;
+      Max_Block_Frames   : Natural := 2 ** 18;
       Max_Packet_Bytes   : Natural := 8 * 2 ** 20;
       Max_Metadata_Bytes : Natural := 16 * 2 ** 20;
       Max_Tags           : Natural := 256;

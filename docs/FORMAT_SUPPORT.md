@@ -52,6 +52,10 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | truehd | verified | lossless, 44.1 to 192 kHz, 24 bits, 1 to 8 channels of the fullest presentation; of Dolby Atmos the channels, not the sound objects; checksums; Matroska A_TRUEHD and ISO BMFF mlpa |
 | packets | mlp | verified | lossless, 44.1 to 192 kHz, 16, 20 and 24 bits, 1 to 6 channels, two substreams; checksums; Matroska A_MLP |
 | packets | nellymoser | verified | Nellymoser Asao of Flash video: one channel, any rate |
+| packets | wma | verified | WAVEFORMATEX with tags 0x0160 and 0x0161: versions 1 and 2, one and two channels, 8 to 48 kHz |
+| packets | wma-pro | verified | WAVEFORMATEX with tag 0x0162: 1 to 8 channels, up to 96 kHz; verified with 2, 6 and 8 channels |
+| packets | wma-lossless | verified | WAVEFORMATEX with tag 0x0163: 16 and 24 bits, 1 to 8 channels, without arithmetic coding; bit-exact, verified with 2 channels |
+| packets | wma-voice | verified | WAVEFORMATEX with tag 0x000A: speech, one channel, 8 to 22.05 kHz; the last filter is close to that of Microsoft's decoder, not equal; verified at 8 and 16 kHz |
 | wav | pcm | verified | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit; A-law and mu-law |
 | wav | aac | verified | format tags 0x00FF, 0x1600 and their like: AAC-LC, Main, SSR, LTP and HE-AAC in ADTS frames in the data chunk, exact seeking |
 | wav | ac3 | verified | format tag 0x2000: AC-3 frames in the data chunk, exact seeking |
@@ -243,6 +247,12 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 - **WavPack** (M16): files (`.wv`) and packets of `A_WAVPACK4`; 8, 12, 16, 20, 24 and 32-bit integers and 32-bit float, mono to 7.1, every
   mode, lossless and lossy; checksums; exact length and seeking. 27 public files give FFmpeg's samples bit for bit.
 - **Flash sound** (M23): packets of Flash ADPCM (2 to 5-bit codes, one and two channels) and of Nellymoser Asao, for readers of Flash video.
+- **Windows Media Audio** (M24): packets with the WAVEFORMATEX of the stream, for readers of ASF (`.wma`, `.wmv`), Matroska and AVI.
+  Versions 1 and 2, one and two channels; Pro with 1 to 8 channels up to 96 kHz (verified with 2, 6 and 8); Lossless with 16 and
+  24 bits (bit-exact; verified with two channels); Voice, one channel. The first three equal FFmpeg to the
+  rounding of its single precision. Voice does so up to its last filter, which only comes close to Microsoft's. Not supported: more
+  than 8 channels, frames of 16384 samples, arithmetic coding and the last linear filter in Lossless streams, music inside Voice
+  streams, and Windows Media Audio in WAVE files.
 - **Speex** (M17): Ogg files (`.spx`) and packets with or without the header; narrow, wide and ultra-wide band at every quality, constant
   and variable rate, detected silence, stereo, several frames in a packet; exact length and seeking. 16 streams of libspeex
   equal its decoder within 4 of 32768, the rounding of its single precision and of its 16-bit output.

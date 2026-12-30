@@ -45,6 +45,24 @@ package body Audiolib.Internal.MSB_Bits is
       Consume (Item, Count);
    end Read;
 
+   procedure Peek (Item : in out Reader; Data : Byte_Array; Count : Natural; Value : out Unsigned_32) is
+   begin
+      if Item.Count < Count then
+         Refill (Item, Data);
+      end if;
+      Value := (if Count = 0 then 0 else Unsigned_32 (Shift_Right (Item.Cache, 64 - Count)));
+   end Peek;
+
+   procedure Skip (Item : in out Reader; Data : Byte_Array; Count : Natural) is
+      Left    : Natural := Count;
+      Ignored : Unsigned_32;
+   begin
+      while Left > 0 loop
+         Read (Item, Data, Natural'Min (Left, 32), Ignored);
+         Left := Left - Natural'Min (Left, 32);
+      end loop;
+   end Skip;
+
    procedure Read_Signed (Item : in out Reader; Data : Byte_Array; Count : Positive; Value : out Integer_64) is
       High, Low : Unsigned_32;
       Raw       : Unsigned_64;
