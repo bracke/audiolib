@@ -2026,7 +2026,7 @@ package Audiolib_Fixtures.External is
        136_227, "fca07fb059a9fdd20fd9834caff86bce5e3b7c5f465efdf8ca8a45a654e0c92d"),
       (WMA_Sample,
        new String'("wmapro/latin_192_mulitchannel_cut.wma"),
-       16_190, "f12262e72eb8918774847d2d2701fb9db0383f915bca4442b8488604776faa55"),
+       30_000, "3f3a18ce22ac061d4abc38b553a1d00cfe6795d76e2366c1aa5aa7a4c8c230b8"),
       (WMA_Sample,
        new String'("wmapro/phantom_center.wma"),
        10_536, "2e5321771f5578b68dc6c6beabc620c54538bad7fedc3895fa24779d9637a402"),
