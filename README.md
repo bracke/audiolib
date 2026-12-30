@@ -122,3 +122,14 @@ replacement, and controls permission and rollback. Limits are 16 MiB of metadata
 4096 bytes per edited text field and 8 MiB per 8-bit RGB or RGBA PNG (8192 pixels per
 axis). The implementation uses the FLAC metadata layout in RFC 9639 and the existing
 Vorbis comment conventions. It has no additional runtime dependencies.
+
+## RIFF/WAVE metadata
+
+`Audiolib.Wav_Tags.Rewrite` replaces or removes title, artist, album, date, genre
+or comment in LIST/INFO. The caller supplies one complete ordinary RIFF WAVE
+stream and joins the returned header, original sample span and trailer. The
+writer preserves unrelated chunks and pad bytes on both sides of the samples.
+It accepts 128 MiB of input, 16 MiB of output metadata, at most 65,536 chunks
+including INFO entries and up to 4096 UTF-8 bytes per replacement. It refuses
+ambiguous data layouts, RF64, Wave64 and cover art. See the RIFF reference in
+`docs/STANDARDS.md`. This in-memory operation adds no external dependencies.

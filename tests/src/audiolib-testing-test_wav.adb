@@ -1,3 +1,6 @@
+with Ada.Strings.Unbounded;
+with Audiolib.Wav_Tags;
+with Audiolib.Flac_Tags;
 with Interfaces;
 with Audiolib.Buffers;
 with Audiolib.Decoders;
@@ -845,9 +848,61 @@ package body Audiolib.Testing.Test_WAV is
       Check (True, "no mutated WAV file raised");
    end Mutations;
 
+   procedure Edit_Info (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      use Ada.Strings.Unbounded;
+      use Audiolib.Flac_Tags;
+      function LE (N : Natural) return String is
+        (Character'Val (N) & String'(1 .. 3 => ASCII.NUL));
+      function Chunk (Id, Data : String) return String is
+        (Id & LE (Data'Length) & Data & (if Data'Length mod 2 = 0 then "" else "!"));
+      function Wave (Data : String) return String is ("RIFF" & LE (4 + Data'Length) & "WAVE" & Data);
+      Fmt : constant String := Chunk ("fmt ", String'(1 .. 16 => ASCII.NUL));
+      Sound : constant String := Chunk ("data", "abc");
+      Artist_Tag : constant String := Chunk ("IART", "test" & ASCII.NUL);
+      Old : constant String := Chunk ("INAM", "old" & ASCII.NUL);
+      Extra : constant String := Chunk ("JUNK", "123");
+      Bytes : constant String := Wave
+        (Fmt & Chunk ("LIST", "INFO" & Old) & Sound & Chunk ("LIST", "INFO" & Artist_Tag & Old) & Extra);
+      H, R : Unbounded_String;
+      Pos, N : Natural;
+      St : Status_Code;
+      D : DG.Diagnostic_List;
+      procedure Change (S : String; Value : String; Key : Field := Title) is
+      begin
+         Wav_Tags.Rewrite (S, Key, Value, H, R, Pos, N, St, D);
+      end Change;
+   begin
+      Change (Bytes, "Hi");
+      Check (St = Ok and then N = 3 and then Bytes (Pos + 1 .. Pos + N) = "abc", "data span");
+      Check (Index (H, "Hi" & ASCII.NUL & ASCII.NUL) > 0 and Index (H, Old) = 0 and Index (R, Old) = 0,
+             "replace all repeated fields and pad");
+      Check (To_String (R) = "!" & Chunk ("LIST", "INFO" & Artist_Tag) & Extra, "preserve trailing chunks");
+      declare
+         New_File : constant String := To_String (H) & "abc" & To_String (R);
+      begin
+         Change (New_File, "");
+         Check (St = Ok and then To_String (H) & "abc" & To_String (R) =
+                  Wave (Fmt & Sound & Chunk ("LIST", "INFO" & Artist_Tag) & Extra), "remove");
+      end;
+      Change (Bytes, "image", Front_Cover);
+      Check (St = Unsupported_Feature, "no cover in INFO");
+      Change (Bytes, "a" & ASCII.NUL);
+      Check (St = Invalid_Argument, "reject embedded NUL");
+      Change (Wave (Fmt & Sound & Sound), "x");
+      Check (St = Malformed, "ambiguous data");
+      Change (Wave (Fmt & Sound & Chunk ("LIST", "INFOINAM" & LE (5) & "xx")), "x");
+      Check (St = Malformed, "truncated INFO subchunk");
+      for I in 1 .. Bytes'Last - 1 loop
+         Change (Bytes (1 .. I), "x");
+         Check (St /= Ok and Pos = 0 and N = 0 and Length (H) = 0 and Length (R) = 0, "truncated RIFF");
+      end loop;
+   end Edit_Info;
+
    overriding procedure Register_Tests (T : in out Test) is
       use AUnit.Test_Cases.Registration;
    begin
+      Register_Routine (T, Edit_Info'Access, "WAVE INFO text edits");
       Register_Routine (T, Every_Layout'Access, "M1-01 every WAV layout decodes to the generated samples");
       Register_Routine (T, Blocks_And_Seeks'Access, "M1-02 block reads and exact seeks equal one read");
       Register_Routine (T, Damaged_Inputs'Access, "M1-03 malformed, truncated, unsupported and over-limit WAV");
