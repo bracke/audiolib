@@ -9,7 +9,7 @@
 
 ## 1. Purpose and permanent rules
 
-Implement a portable, read-only library that reads, inspects, decodes and seeks audio. It is the audio
+Implement a portable library that reads, inspects, decodes, seeks and (M25) losslessly encodes audio. It does not write containers. It is the audio
 counterpart of videolib and imagelib: a file manager, a media player, a headless analysis tool or a test
 harness uses it, and it has no application-specific behaviour. The first release decodes uncompressed PCM
 (WAV and packet-level PCM), FLAC and Ogg Vorbis.
@@ -144,10 +144,11 @@ in `docs/SPECIFICATION.md` for owner review.
 | Dolby TrueHD and MLP | 1 to 8 channels of 16, 20 and 24 bits, 44.1 to 192 kHz; raw streams with exact length and seeking, packets (M20) |
 | Packet decoding | PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, TrueHD, MLP, ALAC, ADPCM, TTA, WavPack, Speex, AMR, WMA and MPEG audio from container codec identifiers and configuration bytes |
 | Windows Media Audio | Packets of versions 1 and 2, Pro, Lossless and Voice (M24) |
+| Encoding | PCM in every layout that is decoded, FLAC and ALAC, to packets for a container (M25) |
 
 ### 3.2 Non-goals
 
-Encoding, editing, resampling (beyond none), mixing beyond a documented down-mix helper, device output,
+Lossy encoding, writing containers, editing, resampling (beyond none), mixing beyond a documented down-mix helper, device output,
 network protocols, DRM, playlists, embedded-picture decoding, ReplayGain application, lossy codecs other than
 Vorbis, Opus, AAC, AC-3, DTS, MPEG audio and lossy WavPack, Opus output at rates other than 48 kHz, Opus packet loss concealment beyond a documented
 reset, Opus Custom.
@@ -595,6 +596,16 @@ Lossless and Voice, with frames that run across packets.
 - M24-04: Voice, within single precision of FFmpeg up to its last filter.
 - M24-05: decoding from a later packet and across a missing one.
 - M24-06: damaged packets and configurations give their status; limits; fuzzing.
+
+### M25 — Sound encoders
+
+Tasks: `Audiolib.Encoders` takes buffers of samples and gives packets of PCM, FLAC and Apple Lossless with the configuration that a
+container stores, for videolib's writers (M36 there). `encode_audio` writes a FLAC file with it.
+
+- M25-01: PCM of every layout, FLAC of 4 to 32 bits and ALAC of 16 to 32 bits, 1 to 8 channels, give back every sample; floating point
+  and G.711 give back what was decoded.
+- M25-02: Setup and packets are a FLAC file with a right checksum; streams that FFmpeg decoded to the source keep their digests.
+- M25-03: effort, blocks of any length, channel orders, limits; what cannot be encoded is refused.
 
 ## 10. Definition of done
 

@@ -109,6 +109,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | tags | verified |
 | integrity_checks | verified |
 | interleaving | verified |
+| encoding | verified |
 
 <!-- support:end -->
 
@@ -274,9 +275,20 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 - **Ogg FLAC** (M3, mapping 1.0): the FLAC frames of M2 in Ogg, with or without a header count; exact
   seeking from the frame headers; the STREAMINFO MD5 after a linear decode.
 
+## Encoding
+
+`Audiolib.Encoders` (M25) gives packets and the configuration a container stores for them; audiolib writes no containers, but
+`Setup` and the packets of FLAC are a FLAC file. Every codec gives back exactly the samples that went in, in audiolib and in FFmpeg.
+
+| Codec | What is encoded |
+|---|---|
+| PCM | every layout that is decoded: 8 to 32-bit integers, 32 and 64-bit floating point, A-law and mu-law (which round) |
+| FLAC | 4 to 32 bits, 1 to 8 channels, blocks of 16 to 65535 frames; fixed and linear prediction up to order 12, stereo decorrelation, MD5 |
+| ALAC | 16, 20, 24 and 32 bits, 1 to 8 channels in Apple's layouts; adaptive prediction of order 4 or 8 |
+
 ## Not supported
 
-Encoding, resampling, device output, embedded pictures, AC-3 at halved sampling
+Lossy encoding, resampling, AC-3 at halved sampling
 rates, WavPack with one-bit sound (DSD) and its
 correction files, encrypted TTA, and other codecs; Opus forward error correction (LBRR data is
 skipped, as the reference does when FEC is off); FLAC streams whose properties change mid-stream; chained Ogg

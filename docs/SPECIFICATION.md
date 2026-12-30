@@ -551,3 +551,17 @@ borrows the original encoded image bytes for the duration of its call. It can co
 them and set Accepted to stop the search. The scanner uses a bounded 4 MiB scratch buffer
 and skips MP4 media payloads. Application code owns image decoding and image dimension limits.
 The foundation suite checks an APIC frame at every truncation boundary.
+
+## Sound encoders (M25)
+
+- **FLAC**: a block is encoded with every fixed predictor and, above `Fast`, with linear prediction (Levinson-Durbin on a windowed
+  autocorrelation, coefficients of 14 bits), and the smallest is kept; a block that none makes smaller is stored as it is. Bits that are zero in
+  every sample are left out. The predictors are searched in floating point, which may choose differently on another
+  processor; the samples given back are the same. STREAMINFO has the MD5, sizes and length after `Finish`; before, they are zero, which
+  the format defines as unknown.
+- **ALAC**: the coefficients adapt as the decoder's do and are carried from packet to packet, starting anew where a packet is stored as it
+  is. Its cookie is the 24 bytes without a layout; the channels are put into Apple's order for their number, and another set of
+  loudspeakers is refused (`unsupported_feature`).
+- **PCM** in floating point takes integers as well, divided by the full scale. A-law and mu-law give the nearest code.
+- **A mistake of the FLAC decoder, found by this milestone**: a residual with the longest unary part the format allows (its quotient equal to the limit) was
+  refused as damaged. It occurs only with samples of about 31 bits at full scale.

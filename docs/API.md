@@ -50,6 +50,20 @@ or IEEE doubles nominally in -1.0 .. 1.0. `Normalised_Sample` divides an integer
 | `Signed_16`, `Signed_24`, `Signed_32` | widening shifts left (exact); narrowing rounds to nearest, ties up, and clamps | scaled by 2**(n - 1), rounded with floor (x + 0.5), clamped to the range |
 | `Float_32` | exact division by 2**(Bits - 1), rounded to binary32 | rounded to binary32; only values beyond the binary32 range are clamped |
 
+## Encoding
+
+```ada
+procedure Keep (Packet : Audiolib.Byte_Array; Frames : Positive);   --  yours: store the packet
+
+Encoder.Configure ((Codec => Audiolib.FLAC, Sample_Rate => 48_000, Channels => 2, Bits => 16, others => <>), Status);
+Encoder.Encode (Buffer, Keep'Access, Status);     --  buffers of any length; whole packets come at once
+Encoder.Finish (Keep'Access, Status);             --  the last packet
+Encoder.Setup                                     --  what the container stores; complete after Finish
+```
+
+`Positions` names the loudspeaker of each channel, so that they are put into the codec's order; without it they are taken to be in it.
+`Effort` trades time for size and never changes the sound. `examples/src/encode_audio.adb` writes a FLAC file.
+
 ## Packet decoding
 
 ```ada

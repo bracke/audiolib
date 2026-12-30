@@ -37,7 +37,7 @@ package body Audiolib.Capabilities is
 
    function Feature_Support (Item : Feature) return Support_Level is
      (case Item is
-         when Exact_Seeking | Packet_Decoding | Tags | Interleaving | Integrity_Checks => Verified);
+         when Exact_Seeking | Packet_Decoding | Tags | Interleaving | Integrity_Checks | Encoding => Verified);
 
    function Verified_Profile (Kind : Container_Kind; Codec : Codec_Id) return String is
      (if Kind = WAV and then Codec = PCM then

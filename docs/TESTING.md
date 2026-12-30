@@ -116,6 +116,13 @@ therefore built with the generator of audiolib (a linear congruential one) in pl
 of the project. The first case is the same with an unchanged FFmpeg. While the decoder was written, 14000 random transforms and 13242
 of encoded sound were compared in this way: they agree within 3 x 10^-6.
 
+### How the encoders are verified
+
+`test_encoders` decodes what the encoders write and compares every sample, for six kinds of sound, among them noise and jumps between the extremes
+of the range. `Audiolib_Fixtures.Encoded` lists streams with their SHA-256 which FFmpeg 6.1.1 decoded to exactly the source on
+2026-12-30 (FLAC directly, ALAC in a CAF file made for it, big-endian PCM); G.711 differs by half a step at most. A test
+encodes them again and compares the digest. The FLAC streams use `Fast`; its choices, like those of ALAC, are made in integers.
+
 ### How Windows Media Audio is verified
 
 The samples of 32-bit floats are too many to commit. For every quarter of a stream `Audiolib_Fixtures.WMA` has the sum of FFmpeg's

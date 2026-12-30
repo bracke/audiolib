@@ -1,5 +1,5 @@
 name = "audiolib"
-description = "Native Ada read-only audio decoding: PCM, FLAC and Vorbis"
+description = "Native Ada audio decoding, and PCM, FLAC and ALAC encoding"
 version = "0.1.0-dev"
 
 authors = ["Bent Bracke"]

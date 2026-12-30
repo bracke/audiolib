@@ -52,6 +52,9 @@ package Audiolib.Internal.Codecs.ALAC is
 
    overriding procedure Reset (Item : in out ALAC_Decoder);
 
+   --  The channels in the order of the elements, by their number: the layouts of Apple's encoder.
+   function Positions_Of (Channels : Channel_Count) return Descriptions.Position_Array;
+
 private
 
    type Samples_Access is access Buffers.Integer_Samples;

@@ -120,3 +120,5 @@
   holds after the last packet, and `Decoders.Placement` how the sound of a packet lies to the packet's time. The default of
   `Limits.Max_Block_Frames` is 262144 instead of 65536, since one packet of Lossless can hold that much. `fuzz_audio`
   times a slow input three times before it counts it as a failure.
+- M25: sound encoders (`Audiolib.Encoders`): PCM, FLAC and Apple Lossless to packets, confirmed by FFmpeg; the example `encode_audio`; the
+  FLAC decoder no longer refuses the longest unary code.

@@ -27,6 +27,7 @@
 | M22 Mixing down | complete |
 | M23 The sound of Flash (its ADPCM, Nellymoser) | complete |
 | M24 Windows Media Audio | complete |
+| M25 Sound encoders (PCM, FLAC, ALAC) | complete |
 
 ## Known limits
 

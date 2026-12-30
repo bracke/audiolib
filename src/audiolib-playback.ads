@@ -30,8 +30,9 @@ package Audiolib.Playback is
    --  @return False where opening always answers Unsupported_Feature.
    function Output_Available return Boolean;
 
-   --  Supported time stretching and linear gain for decoded samples.
+   --  The speeds sound can be played at, as multiples of its own.
    subtype Speed_Range is Long_Float range 0.25 .. 4.0;
+   --  A linear gain, from silence to the sound as it is.
    subtype Gain_Range is Long_Float range 0.0 .. 1.0;
 
    --  Open a sound output. Write_16 always accepts already processed device samples.

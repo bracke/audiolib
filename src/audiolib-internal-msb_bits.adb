@@ -91,7 +91,7 @@ package body Audiolib.Internal.MSB_Bits is
             Zeros := Zeros + Item.Count;
             Item.Cache := 0;
             Item.Count := 0;
-            if Zeros >= Limit or else Item.Beyond > 0 then
+            if Zeros > Limit or else Item.Beyond > 0 then
                Item.Overrun := True;
                Value := Natural'Min (Zeros, Limit);
                return;

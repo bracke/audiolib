@@ -3,7 +3,7 @@ package Audiolib.Capabilities
 is
 
    --  @summary
-   --  The verified capability table: what audiolib decodes, as passing tests show.
+   --  The verified capability table: what audiolib decodes and encodes, as passing tests show.
    --  @description
    --  A container, codec or feature is Verified only when tests and gate lanes evidence it; Planned items
    --  are part of the implementation plan but not yet available; Unsupported items are recognised and
@@ -21,7 +21,8 @@ is
    --  @enum Tags Reading text tags (LIST INFO, Vorbis comments).
    --  @enum Integrity_Checks Verifying the checksums and signatures a format carries.
    --  @enum Interleaving Interleaved 16, 24 and 32-bit integer and 32-bit float output.
-   type Feature is (Exact_Seeking, Packet_Decoding, Tags, Integrity_Checks, Interleaving);
+   --  @enum Encoding Encoding PCM, FLAC and Apple Lossless (Audiolib.Encoders.Can_Encode tells which).
+   type Feature is (Exact_Seeking, Packet_Decoding, Tags, Integrity_Checks, Interleaving, Encoding);
 
    --  The support of a container by Audiolib.Readers.
    --  @param Kind The container.

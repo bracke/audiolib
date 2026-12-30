@@ -31,8 +31,8 @@ is
                           Value : out Interfaces.Integer_64)
      with Pre => Count <= 33;
 
-   --  Count zero bits up to the next one bit, which is consumed. Counting stops at Limit zeros (the result is
-   --  then Limit and Overrun is set).
+   --  Count zero bits up to the next one bit, which is consumed. Counting stops after more than Limit zeros (the
+   --  result is then Limit and Overrun is set).
    procedure Read_Unary (Item : in out Reader; Data : Byte_Array; Limit : Natural; Value : out Natural)
      with Inline;
 

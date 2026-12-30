@@ -68,7 +68,6 @@ package body Audiolib.Internal.Codecs.ALAC is
       return Result;
    end Log_2;
 
-   --  The channels in the order of the elements, by their number: the layouts of Apple's encoder.
    function Positions_Of (Channels : Channel_Count) return Descriptions.Position_Array is
       use Descriptions;
    begin
