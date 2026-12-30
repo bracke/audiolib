@@ -1,3 +1,5 @@
+with Ada.Strings.Unbounded;
+with Audiolib.Flac_Tags;
 with Ada.Containers.Vectors;
 with Ada.Directories;
 with Ada.Environment_Variables;
@@ -788,9 +790,49 @@ package body Audiolib.Testing.Test_FLAC is
       Check (Runs = 450, "450 mutated FLAC streams");
    end Mutations;
 
+   procedure Rewrite (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      use Ada.Strings.Unbounded;
+      use Audiolib.Flac_Tags;
+      Stream : constant String (9 .. 50) := "fLaC" & Character'Val (128) & ASCII.NUL & ASCII.NUL &
+        Character'Val (34) & String'(1 .. 34 => ASCII.NUL);
+      A, B : Unbounded_String;
+      N : Natural;
+      St : Status_Code;
+      D : DG.Diagnostic_List;
+   begin
+      Audiolib.Flac_Tags.Rewrite (Stream, Title, "old", A, N, St, D);
+      Check (St = Ok and N = 42 and Index (A, "TITLE=old") > 0, "insert");
+      Audiolib.Flac_Tags.Rewrite (To_String (A) & "frames", Artist, "keep", B, N, St, D);
+      Check (St = Ok and N = Length (A), "frame offset");
+      Audiolib.Flac_Tags.Rewrite (To_String (B), Title, "new", A, N, St, D);
+      Check (St = Ok and Index (A, "TITLE=new") > 0 and Index (A, "ARTIST=keep") > 0
+             and Index (A, "old") = 0, "replace only requested field");
+      Audiolib.Flac_Tags.Rewrite (To_String (A), Title, "", B, N, St, D);
+      Check (St = Ok and Index (B, "TITLE=") = 0, "clear");
+      declare
+         PNG : constant String := Character'Val (137) & "PNG" & ASCII.CR & ASCII.LF & ASCII.SUB & ASCII.LF &
+           String'(1 .. 4 => ASCII.NUL) & "IHDR" & String'(1 .. 3 => ASCII.NUL) & ASCII.SOH &
+           String'(1 .. 3 => ASCII.NUL) & ASCII.SOH & ASCII.BS & ASCII.ACK & String'(1 .. 7 => ASCII.NUL);
+         C : Unbounded_String;
+      begin
+         Audiolib.Flac_Tags.Rewrite (To_String (A), Front_Cover, PNG, B, N, St, D);
+         Check (St = Ok and Index (B, PNG) > 0, "front cover");
+         Audiolib.Flac_Tags.Rewrite (To_String (B), Front_Cover, "", C, N, St, D);
+         Check (St = Ok and C = A, "cover round trip");
+         Audiolib.Flac_Tags.Rewrite (To_String (A), Front_Cover, "bad", B, N, St, D);
+         Check (St = Invalid_Argument, "reject unsupported image");
+      end;
+      for I in 1 .. Length (A) - 1 loop
+         Audiolib.Flac_Tags.Rewrite (Slice (A, 1, I), Title, "new", B, N, St, D);
+         Check (St /= Ok and N = 0 and Length (B) = 0, "truncated metadata");
+      end loop;
+   end Rewrite;
+
    overriding procedure Register_Tests (T : in out Test) is
       use AUnit.Test_Cases.Registration;
    begin
+      Register_Routine (T, Rewrite'Access, "native FLAC metadata edits");
       Register_Routine (T, Testbench'Access, "M2-01 the testbench groups subset and uncommon");
       Register_Routine (T, Faulty'Access, "M2-02 the testbench group faulty is rejected or reported");
       Register_Routine (T, Damage'Access, "M2-02 generated damage, limits, unknown sizes and raw streams");

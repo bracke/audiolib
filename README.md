@@ -111,3 +111,14 @@ fuzz and GNATdoc lanes are skipped while their inputs are those they last passed
 ## Licence
 
 MIT; see `LICENSE`.
+
+## Native FLAC metadata
+
+`Audiolib.Flac_Tags.Rewrite` transforms a caller-supplied native FLAC prefix in memory.
+It replaces or removes one UTF-8 Vorbis comment field or front-cover picture, preserves
+other fields and metadata blocks, and returns the offset at which to copy all remaining
+bytes unchanged. The caller validates the stream and PNG, stages and verifies any file
+replacement, and controls permission and rollback. Limits are 16 MiB of metadata,
+4096 bytes per edited text field and 8 MiB per 8-bit RGB or RGBA PNG (8192 pixels per
+axis). The implementation uses the FLAC metadata layout in RFC 9639 and the existing
+Vorbis comment conventions. It has no additional runtime dependencies.
