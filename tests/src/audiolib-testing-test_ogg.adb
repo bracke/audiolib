@@ -1,5 +1,8 @@
 with Ada.Containers.Vectors;
 with Interfaces;
+with Ada.Strings.Unbounded;
+with Audiolib.Ogg_Tags;
+with Audiolib.Flac_Tags;
 with Audiolib.Buffers;
 with Audiolib.Descriptions;
 with Audiolib.Diagnostics;
@@ -603,9 +606,50 @@ package body Audiolib.Testing.Test_Ogg is
       Check (Runs = 300, "every mutation ran without an exception");
    end Mutations;
 
+   procedure Edit_Comments (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      use Ada.Strings.Unbounded;
+      W : OG.Writer;
+      Head : constant String := "OpusHead" & ASCII.SOH & ASCII.STX & [1 .. 9 => ASCII.NUL];
+      Tags : constant String := "OpusTags" & Character'Val (240) & [1 .. 3 => ASCII.NUL]
+        & [1 .. 240 => 'v'] & [1 .. 4 => ASCII.NUL];
+      Id : Byte_Array (1 .. Head'Length) with Import, Address => Head'Address;
+      Comments : Byte_Array (1 .. Tags'Length) with Import, Address => Tags'Address;
+      Header : Unbounded_String;
+      Used : Natural;
+      Status : Status_Code;
+      Diags : DG.Diagnostic_List;
+   begin
+      W.Start (91, Max_Body => 255);
+      W.Packet (Id, 0, True);
+      W.Packet (Comments, 0, True);
+      W.Packet ([1, 2, 3], 960);
+      W.Finish;
+      declare
+         Data : constant Byte_Array := OG.Join (W.Pages);
+         Source : String (1 .. Data'Length) with Import, Address => Data'Address;
+      begin
+         Ogg_Tags.Rewrite (Source, Flac_Tags.Title, [1 .. 244 => 'x'], Header, Used, Status, Diags);
+         Check (Status = Ok, "spanning OpusTags edit " & Status'Image);
+         declare
+            Edited : String := To_String (Header) & Source (Used + 1 .. Source'Last);
+         begin
+            Ogg_Tags.Rewrite (Edited, Flac_Tags.Title, "", Header, Used, Status, Diags);
+            Check (Status = Ok and then To_String (Header) & Edited (Used + 1 .. Edited'Last) = Source,
+                   "zero terminating segment, checksum and exact restoration");
+            Edited (Edited'Last) := ASCII.NUL;
+            Ogg_Tags.Rewrite (Edited, Flac_Tags.Title, "X", Header, Used, Status, Diags);
+            Check (Status = Integrity_Error and Used = 0 and Length (Header) = 0, "reject damaged audio");
+         end;
+         Ogg_Tags.Rewrite (Source & Source, Flac_Tags.Title, "X", Header, Used, Status, Diags);
+         Check (Status /= Ok and Used = 0, "reject chained streams");
+      end;
+   end Edit_Comments;
+
    overriding procedure Register_Tests (T : in out Test) is
       use AUnit.Test_Cases.Registration;
    begin
+      Register_Routine (T, Edit_Comments'Access, "M3 Ogg metadata edits across continued pages");
       Register_Routine (T, Structure'Access, "M3-01 lacing, spanning packets, empty and continued pages");
       Register_Routine (T, Damage'Access, "M3-01 CRC, lost sync, missing pages and cut streams are reported");
       Register_Routine (T, Multiplexed'Access, "M3-01 multiplexed streams choose the first Vorbis or FLAC stream");
