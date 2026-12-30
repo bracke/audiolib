@@ -34,6 +34,7 @@ package body Audiolib is
          when Vorbis        => "vorbis",
          when Opus          => "opus",
          when Speex         => "speex",
+         when Nellymoser    => "nellymoser",
          when AAC           => "aac",
          when AC3           => "ac3",
          when EAC3          => "eac3",

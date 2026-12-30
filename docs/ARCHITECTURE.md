@@ -32,6 +32,7 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ MLP                   units, major syncs and substreams of MLP and TrueHD, the lossless decoder
      ├─ MPEG_Audio, .._Tables frame headers, the decoder of Layers I to III and its constants
      ├─ ADPCM                 the block layouts and decoders of Microsoft and IMA ADPCM
+     ├─ Flash_Sound           Flash ADPCM and Nellymoser Asao
      ├─ WavPack               WavPack blocks: headers, entropy code, predictors, float and wide integers
      ├─ Speex, Speex_Tables   the frame decoder of the three bands, stereo, and its code books
      ├─ End_Tags              APE and ID3 version 1 tags at the end of a file
@@ -39,7 +40,7 @@ Audiolib                      common types, status codes, containers and codecs
      ├─ Containers            abstract container reader; WAV; native FLAC; Ogg; ADTS; AC-3; DTS; MLP; MPEG audio; CAF (AIFF and AU on it);
      │                        MP4; TTA and WavPack (on Packet_Files)
      └─ Codecs                abstract packet decoder; PCM; FLAC; Vorbis; Opus; AAC; AC-3; ALAC;
-                              MPEG audio; ADPCM; DTS; MLP; TTA; WavPack; Speex; AMR
+                              MPEG audio; ADPCM; DTS; MLP; TTA; WavPack; Speex; AMR; Flash
      ├─ AMR_Narrowband, AMR_Wideband (and _Tables), Speech_Arithmetic   the two AMR decoders and their saturating arithmetic
 ```
 

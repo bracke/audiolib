@@ -340,3 +340,20 @@ All files are MIT-licensed project material. `make_amr_oracle --check` (a check_
 | amr_wb_7 | AMR-WB, 23050 bit/s | 1543 | 871f14108bd48296f48e8d2502498e31968a37affd92bdccbeba9dfbb3bb818d | 16640 | 93ea604ae0a5da4fa9f8882089f6328c47ef7a728d54930d1b10dccbd733cb9c |
 | amr_wb_8 | AMR-WB, 23850 bit/s | 1595 | 5d6c32abe705300638041032dd4d78de24d72296154e1e8c211ca030778350ef | 16640 | b39e2a724e77c8bbc1cb7894a8699c4b4762a687aec2ecfbe1c67c5fa12a4d73 |
 | amr_wb_dtx | AMR-WB, 12650 bit/s, silence as comfort noise | 1777 | c5df3105dd6b28920c70e892ee9aa29910be094e3ff20a84debc3e3cf57e9595 | 64640 | 30419bfb591d72b3f8bfbbd91b07ec36361ddb15b5528c333d0896236b1541bf |
+
+## Flash sound oracle (`tests/fixtures/oracle/`)
+
+Nellymoser blocks of `Audiolib_Fixtures.Flash`, or the project signal encoded by FFmpeg 9.1 (development), decoded by FFmpeg with the
+noise generator of audiolib (docs/TESTING.md), run by hand through `make_flash_oracle`:
+
+    ffmpeg -i input.wav -map_metadata -1 -fflags +bitexact -c:a nellymoser NAME.flv
+    ffmpeg -i NAME.flv -f f32le NAME.f32
+
+All files are MIT-licensed project material. `make_flash_oracle --check` and the tests verify these digests.
+
+| Case | Content | `.flv` size | `.flv` SHA-256 | `.f32` size | `.f32` SHA-256 |
+|---|---|---|---|---|---|
+| nellymoser_coded | 24 random blocks, every line coded | generated | (in the case table) | 24576 | 8e7b284076277a2e6b73d77ca1c3bb22850903a7c3d41786826bc62c4e78b605 |
+| nellymoser_noisy | 32 random blocks with noise | generated | (in the case table) | 32768 | 1552487f810d1e98c1b2bbe626620d5dfe7bc94c24b4aad8aa65caae4ff1e343 |
+| nellymoser_8000 | the signal at 8000 Hz | 2196 | 19e0ef37a872c8d89d47c50859a9a5221335ba6e2587bb0711dd142e4327d652 | 25600 | cf98b6282fd89321728530edacb52582443dcbfa3700718a94f0cad86996c28f |
+| nellymoser_22050 | the signal at 22050 Hz | 2196 | 0459fbf05002ede0ace4b7c9ec786752c654f7e0f0a35883ded38ba55741ba33 | 25600 | d6747080af1fb068c88eb409d1739df21b3decc211284b91d4f6ca98af0da965 |

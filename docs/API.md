@@ -83,7 +83,8 @@ lossless and which channels it has, or nothing, when the rate and channel count 
 a first unit, or nothing when the rate and channel count are given; a packet holds one or more units, and after `Reset` those before the next
 major sync are silent: start at least 128 units before a target. `A_TTA1` takes the rate, the channels and the bits; a packet is one
 frame, the last of which may come out up to seven sample frames too long. `A_WAVPACK4` takes the rate and the channels, with or without the
-CodecPrivate; call `Examine` with one of the first packets, which knows the kind and the bits of the samples. `samr` and `sawb` (AMR) need nothing. `speex` takes the header packet of an Ogg stream, or a
+CodecPrivate; call `Examine` with one of the first packets, which knows the kind and the bits of the samples. `samr` and `sawb` (AMR) need nothing. `adpcm_swf` (Flash ADPCM) takes the rate and one or two
+channels, `nellymoser` the rate; a packet is what follows the first byte of a sound tag of Flash video. `speex` takes the header packet of an Ogg stream, or a
 rate and one or two channels. Configuration bytes win over
 the container's numbers when they disagree
 (`config_mismatch` warning).

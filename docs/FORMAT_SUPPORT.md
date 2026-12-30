@@ -42,7 +42,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | eac3 | verified | ISO BMFF and QuickTime ec-3 (dec3) and Matroska A_EAC3: Enhanced AC-3 with up to 16 channels |
 | packets | alac | verified | ISO BMFF and QuickTime alac and Matroska A_ALAC (a magic cookie): 16, 20, 24 and 32 bits, 1 to 8 channels, lossless |
 | packets | mpeg-audio | verified | Matroska A_MPEG/L1, A_MPEG/L2 and A_MPEG/L3 and QuickTime .mp3: whole MPEG audio frames |
-| packets | adpcm | verified | QuickTime ima4 (IMA ADPCM), and Microsoft and IMA ADPCM with a WAVEFORMATEX: Matroska A_MS/ACM and the like |
+| packets | adpcm | verified | QuickTime ima4 (IMA ADPCM), and Microsoft and IMA ADPCM with a WAVEFORMATEX: Matroska A_MS/ACM and the like; Flash ADPCM with codes of 2 to 5 bits |
 | packets | dts | verified | Matroska A_DTS and ISO BMFF dtsc, dtsh, dtsl and dtse: DTS and its extensions, DTS-HD Master Audio (lossless) and DTS Express, 1 to 12 channels |
 | packets | tta | verified | Matroska A_TTA1: 8 to 24 bits, checksums |
 | packets | wavpack | verified | 8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction file; checksums; Matroska A_WAVPACK4; no one-bit sound (DSD) |
@@ -51,6 +51,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | packets | amr-wb | verified | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; ISO BMFF sawb, and WAVEFORMATEX with tag 0x0058 |
 | packets | truehd | verified | lossless, 44.1 to 192 kHz, 24 bits, 1 to 8 channels of the fullest presentation; of Dolby Atmos the channels, not the sound objects; checksums; Matroska A_TRUEHD and ISO BMFF mlpa |
 | packets | mlp | verified | lossless, 44.1 to 192 kHz, 16, 20 and 24 bits, 1 to 6 channels, two substreams; checksums; Matroska A_MLP |
+| packets | nellymoser | verified | Nellymoser Asao of Flash video: one channel, any rate |
 | wav | pcm | verified | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit; A-law and mu-law |
 | wav | aac | verified | format tags 0x00FF, 0x1600 and their like: AAC-LC, Main, SSR, LTP and HE-AAC in ADTS frames in the data chunk, exact seeking |
 | wav | ac3 | verified | format tag 0x2000: AC-3 frames in the data chunk, exact seeking |
@@ -241,6 +242,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
   encoder confirmed by FFmpeg.
 - **WavPack** (M16): files (`.wv`) and packets of `A_WAVPACK4`; 8, 12, 16, 20, 24 and 32-bit integers and 32-bit float, mono to 7.1, every
   mode, lossless and lossy; checksums; exact length and seeking. 27 public files give FFmpeg's samples bit for bit.
+- **Flash sound** (M23): packets of Flash ADPCM (2 to 5-bit codes, one and two channels) and of Nellymoser Asao, for readers of Flash video.
 - **Speex** (M17): Ogg files (`.spx`) and packets with or without the header; narrow, wide and ultra-wide band at every quality, constant
   and variable rate, detected silence, stereo, several frames in a packet; exact length and seeking. 16 streams of libspeex
   equal its decoder within 4 of 32768, the rounding of its single precision and of its 16-bit output.

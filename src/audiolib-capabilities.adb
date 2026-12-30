@@ -16,7 +16,8 @@ package body Audiolib.Capabilities is
                when PCM            => Verified,
                when FLAC           => (if Kind = Unknown_Container then Verified else Unsupported),
                when AAC | AC3 | MPEG_Audio | ADPCM | DTS => Verified,
-               when Vorbis | Opus | EAC3 | ALAC | TTA | WavPack | Speex | AMR_NB | AMR_WB | TrueHD | MLP =>
+               when Vorbis | Opus | EAC3 | ALAC | TTA | WavPack | Speex | AMR_NB | AMR_WB | TrueHD | MLP
+                  | Nellymoser =>
                  (if Kind = Unknown_Container then Verified else Unsupported),
                when others         => Unsupported),
          when FLAC_Stream => (if Codec = FLAC then Verified else Unsupported),
@@ -87,7 +88,10 @@ package body Audiolib.Capabilities is
       elsif Kind = CAF and then Codec = ADPCM then
          "ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768"
       elsif Kind = Unknown_Container and then Codec = ADPCM then
-         "QuickTime ima4 (IMA ADPCM), and Microsoft and IMA ADPCM with a WAVEFORMATEX: Matroska A_MS/ACM and the like"
+         "QuickTime ima4 (IMA ADPCM), and Microsoft and IMA ADPCM with a WAVEFORMATEX: Matroska A_MS/ACM and the like;"
+         & " Flash ADPCM with codes of 2 to 5 bits"
+      elsif Codec = Nellymoser then
+         "Nellymoser Asao of Flash video: one channel, any rate"
       elsif Kind = WAV and then Codec = MPEG_Audio then
          "format tags 0x0050 and 0x0055: MPEG audio frames in the data chunk, exact seeking"
       elsif Kind = WAV and then Codec = AC3 then

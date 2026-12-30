@@ -74,6 +74,10 @@ package Audiolib.Decoders is
    --  Channels are given; Examine corrects these, which containers often state wrongly). A packet holds one or more
    --  access units and gives Integer_Samples of all channels. Decoding starts at a unit with a major sync, which there
    --  is at least every 128 units; up to it packets give silence.
+   --  Flash: adpcm_swf (its ADPCM with codes of 2 to 5 bits; Sample_Rate and one or two Channels are needed) and
+   --  nellymoser (Nellymoser Asao; Sample_Rate is needed, and there is one channel, whatever the container says). A
+   --  packet is what follows the first byte of a sound tag in a Flash video file. The lines that Nellymoser leaves
+   --  uncoded are noise of random signs, so that no two decoders give the same samples.
    --  Other identifiers of known codecs (A_REAL/COOK and more) are recognised and reported with Unsupported_Codec until
    --  the codec is supported.
 
@@ -89,6 +93,7 @@ package Audiolib.Decoders is
    --  @field Byte_Stream Whether packets are pieces of a stream, cut without regard to its frames (AVI, WAVE).
    --  @field Setup_Given Whether Setup came with the format of a Byte_Stream; AAC without ADTS headers is then one
    --  raw block in each packet.
+   --  @field Flash Whether ADPCM is that of Flash.
    --  @field Mask_Known Whether Mask is known (from an extensible WAVEFORMATEX, or a WavPack block after
    --  Examine).
    --  @field Mask The channel mask of PCM and WavPack.
@@ -100,6 +105,7 @@ package Audiolib.Decoders is
       Setup       : Byte_Holders.Holder;
       Byte_Stream : Boolean := False;
       Setup_Given : Boolean := False;
+      Flash       : Boolean := False;
       Mask_Known  : Boolean := False;
       Mask        : Interfaces.Unsigned_32 := 0;
    end record;

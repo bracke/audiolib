@@ -9,6 +9,7 @@ with Audiolib.Internal.Speex;
 with Audiolib.Internal.Codecs.WavPack;
 with Audiolib.Internal.WavPack;
 with Audiolib.Internal.Codecs.ADPCM;
+with Audiolib.Internal.Codecs.Flash;
 with Audiolib.Internal.Codecs.ALAC;
 with Audiolib.Internal.Codecs.FLAC;
 with Audiolib.Internal.Codecs.MLP;
@@ -484,6 +485,18 @@ package body Audiolib.Decoders is
             Result.Setup := Byte_Holders.To_Holder (Private_Data);
          end;
          return;
+      elsif Identifier in "adpcm_swf" | "nellymoser" then
+         Result.Codec := (if Identifier = "nellymoser" then Nellymoser else ADPCM);
+         Result.Flash := True;
+         if Result.Codec = Nellymoser then
+            Result.Channels := 1;
+         end if;
+         if Sample_Rate = 0 or else Result.Channels not in 1 .. 2 then
+            D.Add (Diags, D.Flash_Bad_Configuration, D.Error,
+                   "Flash sound needs a sample rate and one or two channels");
+            Status := Invalid_Argument;
+         end if;
+         return;
       elsif Identifier = "ima4" then
          Result.Codec := ADPCM;
          if Sample_Rate = 0 or else Channels = 0 then
@@ -724,7 +737,13 @@ package body Audiolib.Decoders is
             when WavPack =>
                Item.Impl := new Internal.Codecs.WavPack.WavPack_Decoder;
             when ADPCM =>
-               Item.Impl := new Internal.Codecs.ADPCM.ADPCM_Decoder;
+               if Config.Flash then
+                  Item.Impl := new Internal.Codecs.Flash.Flash_Decoder;
+               else
+                  Item.Impl := new Internal.Codecs.ADPCM.ADPCM_Decoder;
+               end if;
+            when Nellymoser =>
+               Item.Impl := new Internal.Codecs.Flash.Flash_Decoder;
             when MPEG_Audio =>
                Item.Impl := new Internal.Codecs.MPEG_Audio.MPEG_Decoder;
             when others =>

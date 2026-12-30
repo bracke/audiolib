@@ -112,3 +112,6 @@
   an extensible WAVEFORMATEX for PCM packets.
 - `Decoders.Packet_Frames` tells how many sample frames a packet of FLAC, Opus, Speex or Vorbis stands for without decoding it.
 - Vorbis: streams with a codebook that has no used entry, which some encoders write, are decoded instead of refused.
+- M23: packets of Flash ADPCM (`adpcm_swf`, 2 to 5-bit codes) and Nellymoser Asao (`nellymoser`), for readers of Flash video.
+  `Nellymoser`, `flash_bad_configuration` and `flash_bad_packet` are new enumeration values, and
+  `Decoders.Configuration` has a field `Flash`.

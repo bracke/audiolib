@@ -4,6 +4,7 @@ with Audiolib.Testing.Test_HE_AAC;
 with Audiolib.Testing.Test_AC3;
 with Audiolib.Testing.Test_MPEG;
 with Audiolib.Testing.Test_ADPCM;
+with Audiolib.Testing.Test_Flash;
 with Audiolib.Testing.Test_DTS;
 with Audiolib.Testing.Test_DTS_HD;
 with Audiolib.Testing.Test_ALAC;
@@ -56,6 +57,7 @@ package body Audiolib.Testing.Suite is
       Add (Result, new Audiolib.Testing.Test_Mixing.Test);
       Add (Result, new Audiolib.Testing.Test_Speex.Test);
       Add (Result, new Audiolib.Testing.Test_AMR.Test);
+      Add (Result, new Audiolib.Testing.Test_Flash.Test);
       return Result;
    end All_Tests;
 

@@ -111,7 +111,7 @@ is
    --  @enum EAC3 Enhanced AC-3, Dolby Digital Plus (ETSI TS 102 366 annex E).
    --  @enum ALAC Apple Lossless.
    --  @enum MPEG_Audio MPEG-1 and MPEG-2 audio, Layers I, II (MP2) and III (MP3).
-   --  @enum ADPCM Microsoft and IMA ADPCM with 4-bit codes.
+   --  @enum ADPCM Microsoft and IMA ADPCM with 4-bit codes, and that of Flash with 2 to 5-bit codes.
    --  @enum DTS DTS Coherent Acoustics (ETSI TS 102 114) with DTS-HD, lossless, and DTS Express.
    --  @enum TTA TTA (True Audio), lossless.
    --  @enum WavPack WavPack: lossless, and lossy without its correction file.
@@ -120,12 +120,13 @@ is
    --  @enum AMR_WB AMR wideband: speech at 16 kHz (3GPP TS 26.190, ITU-T G.722.2).
    --  @enum TrueHD Dolby TrueHD, lossless.
    --  @enum MLP Meridian Lossless Packing, the lossless sound of DVD-Audio.
+   --  @enum Nellymoser Nellymoser Asao, the speech format of Flash.
    --  @enum Other_Codec Another identified format (such as a compressed WAVE format tag).
    type Codec_Id is (Unknown_Codec, PCM, FLAC, Vorbis, Opus, AAC, AC3, EAC3, ALAC, MPEG_Audio, ADPCM, DTS, TTA,
-                     WavPack, Speex, AMR_NB, AMR_WB, TrueHD, MLP, Other_Codec);
+                     WavPack, Speex, AMR_NB, AMR_WB, TrueHD, MLP, Nellymoser, Other_Codec);
 
    --  The codecs audiolib decodes.
-   subtype Supported_Codec is Codec_Id range PCM .. MLP;
+   subtype Supported_Codec is Codec_Id range PCM .. Nellymoser;
 
    --  The lower-case name of a container.
    --  @param Kind The container.

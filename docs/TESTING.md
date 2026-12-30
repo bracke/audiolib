@@ -19,6 +19,7 @@ alr --chdir=tools exec -- ./bin/make_mlp_oracle --check      # the same for the 
 alr --chdir=tools exec -- ./bin/make_adpcm_oracle --check    # the same for the ADPCM blocks (computed, not files)
 alr --chdir=tools exec -- ./bin/make_alac_oracle --check     # the same for the ALAC files (FFmpeg)
 alr --chdir=tools exec -- ./bin/make_mpeg_oracle --check     # the same for the MPEG audio oracle (FFmpeg with LAME)
+alr --chdir=tools exec -- ./bin/make_flash_oracle --check    # the same for the sound of Flash
 alr --chdir=tools exec -- ./bin/make_speex_oracle --check    # the same for the Speex oracle (FFmpeg with libspeex)
 alr --chdir=tools exec -- ./bin/make_amr_oracle --check    # the same for the AMR oracle (FFmpeg with OpenCORE and VisualOn)
 examples/bin/inspect_audio --self-test && examples/bin/decode_audio --self-test   # M4-01, from examples/
@@ -77,6 +78,7 @@ pins and verified in every run.
 | Offline MPEG audio oracle (the project signal encoded by LAME and FFmpeg's MP2 encoder, decoded by FFmpeg) | MIT inputs | the oracle approach approved for Vorbis and Opus; 7 cases in `tests/fixtures/oracle/` (0.9 MB), committed and pinned in `Audiolib_Fixtures.MPEG_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_mpeg_oracle` |
 | Offline Speex oracle (the project signal encoded and decoded by FFmpeg/libspeex) | MIT inputs | the oracle approach approved for Vorbis and Opus; 16 cases in `tests/fixtures/oracle/` (0.5 MB), committed and pinned in `Audiolib_Fixtures.Speex_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_speex_oracle` |
 | Offline AMR oracle (the project signal encoded by FFmpeg/OpenCORE and VisualOn, decoded by FFmpeg/OpenCORE) | MIT inputs | the oracle approach approved for Vorbis and Opus; 19 cases in `tests/fixtures/oracle/` (0.4 MB), committed and pinned in `Audiolib_Fixtures.AMR_Oracle` and `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_amr_oracle` |
+| Offline oracle of Flash sound (random packets, and the project signal encoded by FFmpeg, decoded by FFmpeg) | MIT inputs | 12 cases, pinned in `Audiolib_Fixtures.Flash`; the four of Nellymoser have files in `tests/fixtures/oracle/` (0.1 MB), listed in `tests/fixtures/MANIFEST.md`; regenerated only by hand with `make_flash_oracle` |
 
 ### How MPEG audio is verified
 
@@ -100,6 +102,16 @@ The references are samples of OpenCORE, which the tests expect bit for bit, but 
 the 3GPP source by one step. That stream was compared with the 3GPP decoder by hand, and so were all test sequences of 3GPP TS 26.074
 and TS 26.174 that have reference samples: 573 narrowband (252063 frames) and 231 wideband ones (121660 frames), linear, A-law and
 mu-law, with discontinuous transmission and changing rates. All of them were equal to the last bit.
+
+### How the sound of Flash is verified
+
+`Audiolib_Fixtures.Flash` writes random packets of Flash ADPCM with every size of code; the SHA-256 of FFmpeg's samples are pinned, and
+the tests expect the same samples. Nellymoser is compared with FFmpeg's samples in 32-bit float (2 x 10^-6 of the peak is allowed):
+random blocks in which every line has a code, random blocks with noise, and the project signal encoded by FFmpeg at 8 and
+22.05 kHz. Lines without a code are noise whose signs every decoder draws itself. For the last three cases FFmpeg was
+therefore built with the generator of audiolib (a linear congruential one) in place of its own; that program is not part
+of the project. The first case is the same with an unchanged FFmpeg. While the decoder was written, 14000 random transforms and 13242
+of encoded sound were compared in this way: they agree within 3 x 10^-6.
 
 ### How Speex is verified
 

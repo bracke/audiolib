@@ -25,6 +25,7 @@
 | M20 Dolby TrueHD and MLP | complete |
 | M21 Extended HE-AAC | complete |
 | M22 Mixing down | complete |
+| M23 The sound of Flash (its ADPCM, Nellymoser) | complete |
 
 ## Known limits
 

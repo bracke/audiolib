@@ -49,6 +49,8 @@ obtained and what it governs.
 | FFmpeg `libavcodec/aac/aacdec_usac*.c`, `aacdec_ac.c`, `aacdec_lpd.c` (LGPL) and Fraunhofer's FDK AAC (its own licence), read, not committed (owner decision 2026-12-28) | FFmpeg 9.1 development, 2026-12; FDK AAC 801f67f6 | github.com | what the reference software leaves in doubt: time warping, the end of the speech filters (corrigendum 1), units to start at | Used (M21) |
 | ISO/IEC 23003-3, Conformance sequences | 2019 | standards.iso.org; each file pinned in `Audiolib_Fixtures.External` | the expected output of Extended HE-AAC decoding | Used (M21: tests) |
 | Recommendation ITU-R BS.775-4, Multichannel stereophonic sound system with and without accompanying picture | December 2022 | itu.int; SHA-256 abc041beb38af866fa40166012faff414476842fc5f5f66044b98550d2268baf | the gains of a mix to stereo and mono (Annex 4) | Used (M22) |
+| SWF File Format Specification | version 19 | Adobe, open-flash.github.io/mirrors; SHA-256 6a1625b0929a86329021d365ba079c7e1f51502dfb4ea7d92ec9947841625cdd | "ADPCM compression" | Used (M23) |
+| FFmpeg `libavcodec/nellymoser.c`, `nellymoser.h`, `nellymoserdec.c` (MIT/LGPL), read, not committed (owner decision 2026-12-28) | FFmpeg 9.1 development, 2026-12 | github.com | the whole format of Nellymoser Asao, which has no published description; from it come the numbers of the format: the energies and the levels of the codes, and the integer arithmetic that shares out the bits | Used (M23) |
 | ISO/IEC 14496-26, Audio conformance: bitstreams and reference waveforms | 2010 | ISO publicly available standards; each file pinned in `Audiolib_Fixtures.External` | the expected output of AAC-LC decoding | Used (M6: tests) |
 
 The copies are not committed; the digests identify the editions read.

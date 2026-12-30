@@ -514,3 +514,12 @@ There is no freely available description of the whole format: it was learnt from
   5.1 mix is then 7.7 dB quieter than with the published gains (`Published`), which can clip.
 - **Streams' own instructions** (the mix levels in AC-3, DTS, AAC and TrueHD streams) are not used.
 - **Positions**: 28 loudspeakers have a name; the first 18 values are the bits of a WAVE channel mask.
+
+## The sound of Flash (M23)
+
+- **Names**: `adpcm_swf` and `nellymoser` are names of this project (FFmpeg's), since Flash video has only numbers.
+- **ADPCM**: a packet is one record ADPCMSOUNDDATA. After 4096 frames the samples are stated anew. Bits at the end that do not
+  make a frame are left.
+- **Nellymoser** has one channel, also when a file says two. A packet holds whole blocks of 64 bytes, each two transforms of
+  128 lines, of which 124 are coded; what remains after the last block is reported. Samples are 32-bit floats and, for damaged
+  energies, limited to 16 times full scale. The first 128 frames fade in, since there is no block before; they are kept.

@@ -24,7 +24,7 @@ with Audiolib_Fixtures.Vorbis;
 with Audiolib_Tool_Support;
 
 --  Deterministic mutation fuzzing of every catalogue fixture through the reader (read, seek, read) and of
---  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, TrueHD, ALAC, ADPCM, TTA, WavPack, Speex and AMR packets (and most
+--  PCM, FLAC, Vorbis, Opus, AAC, AC-3, DTS, TrueHD, ALAC, ADPCM, TTA, WavPack, Speex, AMR and Flash packets (and most
 --  configurations) through the packet decoder under small limits; with --corpus DIR (or --flac DIR), the .flac, .ogg,
 --  .oga, .opus, .aac, .ac3, .eac3, .dts, .dtshd, .thd, .mlp, .mp3, .mp2, .wv, .tta, .spx, .amr and .awb files of
 --  DIR and its subdirectories up to 512 KiB (the FLAC testbench, fetched by fetch_vectors; the oracle streams) are
@@ -474,6 +474,17 @@ procedure Fuzz_Audio is
                            Buffer, S);
             end if;
          end loop;
+      end loop;
+      --  The sound of Flash, whose packets have no fixed length.
+      for Kind in 1 .. 3 loop
+         Audiolib.Decoders.From_Container
+           ((if Kind = 3 then "nellymoser" else "adpcm_swf"), [1 .. 0 => 0], 22_050, Integer'Min (Kind, 2), 0, Config,
+            Diags, S);
+         Dec.Configure (Config, S, Fuzz_Limits);
+         if S = Audiolib.Ok then
+            Dec.Decode (Input (Input'First .. Input'First + Ada.Streams.Stream_Element_Offset'Min
+                                 (Input'Length, 1_024) - 1), Buffer, S);
+         end if;
       end loop;
       --  ADPCM blocks: the input as blocks, and as what follows the first 16 bytes of the configuration.
       for Item of Audiolib_Fixtures.ADPCM.Cases loop

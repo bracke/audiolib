@@ -574,6 +574,15 @@ supported formats.
 - M22-03: mixed samples equal the sum of the channels times their gains, integers rounded and clamped.
 - M22-04: channels can be put in the order of a channel mask.
 
+### M23 — The sound of Flash
+
+Tasks: packets of the two sound formats that only Flash video has, for videolib's reader of `.flv` files: Flash's ADPCM and
+Nellymoser Asao.
+
+- M23-01: ADPCM with codes of 2, 3, 4 and 5 bits, mono and stereo, packets of more than 4096 frames; equal to FFmpeg bit for bit.
+- M23-02: Nellymoser blocks, random and encoded, within single precision of FFmpeg.
+- M23-03: damaged packets and configurations give their status; limits; fuzzing.
+
 ## 10. Definition of done
 
 A milestone is complete when each of its acceptance IDs is named by a passing test or gate lane, the
