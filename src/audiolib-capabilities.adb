@@ -167,7 +167,8 @@ package body Audiolib.Capabilities is
          & " lossless"
       elsif Kind = MP3_Stream and then Codec = MPEG_Audio then
          "MPEG-1 and MPEG-2 Layers I, II (MP2) and III (MP3) and MPEG-2.5 Layer III: 8 to 48 kHz, 1 and 2 channels,"
-         & " constant, variable and free bit rates, ID3 and APE tags skipped, encoder delay removed, exact seeking;"
+         & " constant, variable and free bit rates, plain ID3v2.3/4 text, APE skipped,"
+         & " encoder delay removed, exact seeking;"
          & " checksums are not checked"
       elsif Kind = Unknown_Container and then Codec = MPEG_Audio then
          "Matroska A_MPEG/L1, A_MPEG/L2 and A_MPEG/L3 and QuickTime .mp3: whole MPEG audio frames"

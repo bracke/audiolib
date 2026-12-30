@@ -1,3 +1,4 @@
+with Audiolib.ID3_Tags;
 with Audiolib.Internal.Codecs.MPEG_Audio;
 
 package body Audiolib.Internal.Containers.MPEG_Audio is
@@ -374,6 +375,9 @@ package body Audiolib.Internal.Containers.MPEG_Audio is
       end;
       Info.Total_Known := True;
       Info.Total_Frames := Item.Total;
+      if Start > 0 then
+         ID3_Tags.Read (Source.all, Start, Bounds, Info.Tags, Diags);
+      end if;
       Info.Seekable := True;
       Seek (Item, 0, Diags, Status);
    end Open;

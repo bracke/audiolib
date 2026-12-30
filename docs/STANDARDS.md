@@ -10,6 +10,7 @@ obtained and what it governs.
 
 | Standard | Edition | Obtained | Governs | Status |
 |---|---|---|---|---|
+| ID3v2 | 2.3.0 and 2.4.0 | [2.3](https://id3.org/id3v2.3.0), [2.4 structure](https://id3.org/id3v2.4.0-structure), [2.4 frames](https://id3.org/id3v2.4.0-frames) | MPEG text and APIC frame layout, size and encodings | Used |
 | Multimedia Programming Interface and Data Specifications 1.0 (IBM/Microsoft), RIFF and WAVE | 1991-08 | public document | RIFF chunks, padding, `WAVE`, `fmt ` for PCM (1) and IEEE float (3), `LIST`/`INFO` | Used (M1) |
 | ITU-T G.711, Pulse code modulation (PCM) of voice frequencies | 1988-11 | ITU, free of charge; SHA-256 4348b527fbb1488677503d3b0f65094fb8a4b01e159ce01d7adbc29d5efdc556 | tables 1 and 2: the values of A-law and mu-law samples | Used (M1) |
 | Recommended Practices for Enhancing Digital Audio Compatibility in Multimedia Systems (IMA Digital Audio Focus and Technical Working Groups) | revision 3.00, October 1992 | public document; SHA-256 7bd6baca247c26fd0389eb1a229c329b5d051efe4edf3bea4e4da4aa5b2eee45 | section 6: the IMA ADPCM decoder, its step and index tables | Used (M12) |

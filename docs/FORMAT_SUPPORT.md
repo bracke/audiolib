@@ -70,7 +70,7 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 | adts | aac | verified | AAC-LC, Main, SSR, LTP, HE-AAC and HE-AAC v2 in ADTS frames: 7.35 to 96 kHz, 1 to 8 channels, one to four blocks per frame, exact seeking; checksums are not checked |
 | ac3 | ac3 | verified | AC-3 (bsid 0 to 8) frames: 32, 44.1 and 48 kHz, 1 to 5.1 channels, every coding tool, the dynamic range words applied, frame checksums checked, exact seeking |
 | ac3 | eac3 | verified | Enhanced AC-3 (bsid 11 to 16) frames: 32, 44.1 and 48 kHz, up to 16 channels from independent substream 0 and two dependent substreams, the adaptive hybrid transform, spectral extension and enhanced coupling; exact seeking |
-| mpeg-audio | mpeg-audio | verified | MPEG-1 and MPEG-2 Layers I, II (MP2) and III (MP3) and MPEG-2.5 Layer III: 8 to 48 kHz, 1 and 2 channels, constant, variable and free bit rates, ID3 and APE tags skipped, encoder delay removed, exact seeking; checksums are not checked |
+| mpeg-audio | mpeg-audio | verified | MPEG-1 and MPEG-2 Layers I, II (MP2) and III (MP3) and MPEG-2.5 Layer III: 8 to 48 kHz, 1 and 2 channels, constant, variable and free bit rates, plain ID3v2.3/4 text, APE skipped, encoder delay removed, exact seeking; checksums are not checked |
 | caf | pcm | verified | linear PCM of either byte order: signed 1 to 32-bit integers, float 32 and 64-bit; A-law and mu-law |
 | caf | alac | verified | ALAC with its packet table: 16, 20, 24 and 32 bits, 1 to 8 channels, exact length and seeking |
 | caf | adpcm | verified | ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768 |

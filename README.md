@@ -51,7 +51,7 @@ packet-level decoder interface, and neither crate depends on the other.
   of Dolby Atmos are not used; its channels play. No patent licence comes with it.
 - **MP3, MP2 and MP1** (MPEG-1 and MPEG-2 audio Layers I to III, MPEG-2.5 Layer III) in raw streams (`.mp3`, `.mp2`)
   and as Matroska `A_MPEG/L1` to `A_MPEG/L3` and QuickTime `.mp3` packets: 8 to 48 kHz, constant, variable and free
-  bit rates, ID3 and APE tags skipped, the encoder's delay removed, exact length and seeking.
+  bit rates, plain ID3v2.3/4 text, APE skipped, the encoder's delay removed, exact length and seeking.
 - **ALAC** (Apple Lossless) as ISO BMFF/QuickTime `alac` and Matroska `A_ALAC` packets: 16 to 32 bits, 1 to 8
   channels, exact.
 
@@ -133,3 +133,14 @@ It accepts 128 MiB of input, 16 MiB of output metadata, at most 65,536 chunks
 including INFO entries and up to 4096 UTF-8 bytes per replacement. It refuses
 ambiguous data layouts, RF64, Wave64 and cover art. See the RIFF reference in
 `docs/STANDARDS.md`. This in-memory operation adds no external dependencies.
+
+## MPEG audio metadata
+
+The MPEG stream reader exposes title, artist, album, genre, date and unnamed
+English comments from plain ID3v2.3 and ID3v2.4 tags. `Audiolib.ID3_Tags.Rewrite`
+replaces one of these fields or a front-cover APIC with a caller-validated PNG.
+New tags use version 2.4. Existing versions are preserved. Copy the unchanged
+MPEG bytes and any trailing tags from the returned offset. Other frames are
+retained verbatim. This profile rejects flagged headers and frames, signatures,
+chapter indexes and seek offsets. The tag is limited to 4 MiB and 4096 frames,
+with replacement text up to 4096 UTF-8 bytes.

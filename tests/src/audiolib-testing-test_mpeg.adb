@@ -1,3 +1,7 @@
+with Ada.Strings.Unbounded;
+with Audiolib.Flac_Tags;
+with Audiolib.ID3_Tags;
+with Audiolib.Sources;
 with Ada.Containers.Vectors;
 with Ada.Directories;
 with Ada.Streams.Stream_IO;
@@ -439,6 +443,20 @@ package body Audiolib.Testing.Test_MPEG is
       Check (S = End_Of_Stream and then Whole mod Size = 0
              and then Count (Want (1)) = Natural (Whole / Size) * Frame, "the stream decodes");
       Expect (ID3v2 & Stream, "a stream after an ID3v2 tag");
+      declare
+         use Ada.Strings.Unbounded;
+         Raw : String (1 .. Stream'Length) with Import, Address => Stream'Address;
+         Header : Unbounded_String;
+         Used : Natural;
+         R : Readers.Reader;
+      begin
+         ID3_Tags.Rewrite (Raw, Flac_Tags.Title, "Test", Header, Used, S, Diags);
+         Check (S = Ok and Used = 0, "insert ID3 before frames");
+         R.Open_Memory (Bytes (To_String (Header)) & Stream, S);
+         Check (S = Ok and then (for some Item of R.Description.Tags => Desc.Value (Item) = "Test"),
+                "reader returns inserted title");
+         Expect (Bytes (To_String (Header)) & Stream, "MPEG frames after metadata editing");
+      end;
       Expect (ID3v2 & Noise (300) & Stream, "a stream after an ID3v2 tag and other bytes", DG.Mpeg_Lost_Sync);
       Expect (Noise (700) & Stream, "a stream after other bytes");
       Expect (Stream & ID3v1, "a stream before an ID3v1 tag");
@@ -1066,9 +1084,60 @@ package body Audiolib.Testing.Test_MPEG is
       end;
    end Cut_Streams;
 
+   procedure ID3_Edits (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      use Ada.Strings.Unbounded;
+      use Audiolib.Flac_Tags;
+      Z : constant Character := ASCII.NUL;
+      Sound : constant String := Character'Val (255) & Character'Val (251) & "payload";
+      Private_Frame : constant String := "PRIV" & Z & Z & Z & ASCII.ETX & Z & Z & "x" & Z & "z";
+      A, B : Unbounded_String;
+      St : Status_Code;
+      D : DG.Diagnostic_List;
+      N : Natural;
+      procedure Inspect (Header : Unbounded_String; Name, Value : String) is
+         Source : Sources.Memory_Source;
+         Tags : Desc.Tag_Vectors.Vector;
+      begin
+         Source.Set (Byte_Array'[for C of To_String (Header) => Character'Pos (C)]);
+         ID3_Tags.Read (Source, Source.Size, (others => <>), Tags, D);
+         Check ((for some Item of Tags => Desc.Name (Item) = Name and then Desc.Value (Item) = Value), Name);
+      end Inspect;
+   begin
+      for Major in 3 .. 4 loop
+         declare
+            Prefix : constant String := "ID3" & Character'Val (Major) & String'(1 .. 5 => Z) &
+              Character'Val (Private_Frame'Length) & Private_Frame;
+            Text : constant String := "Blå" & String'(1 .. 155 => 'x');
+         begin
+            ID3_Tags.Rewrite (Prefix & Sound, Title, Text, A, N, St, D);
+            Check (St = Ok and N = Prefix'Length and Index (A, Private_Frame) > 0, "keep private frame");
+            Inspect (A, "TITLE", Text);
+            ID3_Tags.Rewrite (To_String (A) & Sound, Comment, "note", B, N, St, D);
+            Check (St = Ok and N = Length (A), "comment insertion");
+            Inspect (B, "COMMENT", "note");
+            ID3_Tags.Rewrite (To_String (B) & Sound, Date, "2024", A, N, St, D);
+            Check (St = Ok and Index (A, (if Major = 3 then "TYER" else "TDRC")) > 0, "date frame");
+            Inspect (A, "DATE", "2024");
+            ID3_Tags.Rewrite (To_String (A) & Sound, Title, "", B, N, St, D);
+            Check (St = Ok and Index (B, "TIT2") = 0 and Index (B, Private_Frame) > 0, "remove");
+            for I in 1 .. Prefix'Last loop
+               ID3_Tags.Rewrite (Prefix (1 .. I), Title, "new", A, N, St, D);
+               Check (St /= Ok and N = 0 and Length (A) = 0, "truncated tag");
+            end loop;
+         end;
+      end loop;
+      ID3_Tags.Rewrite (Sound, Artist, "A", A, N, St, D);
+      Check (St = Ok and N = 0, "fresh ID3v2.4");
+      Replace_Element (A, 6, Character'Val (128));
+      ID3_Tags.Rewrite (To_String (A) & Sound, Artist, "B", B, N, St, D);
+      Check (St = Unsupported_Feature and N = 0, "refuse unsynchronised tag");
+   end ID3_Edits;
+
    overriding procedure Register_Tests (T : in out Test) is
       use AUnit.Test_Cases.Registration;
    begin
+      Register_Routine (T, ID3_Edits'Access, "ID3 text round trips and preservation");
       Register_Routine (T, Configurations'Access, "M10-01 identifiers, rates and channels");
       Register_Routine (T, Vectors'Access, "M10-02 the test vectors of minimp3 match their references");
       Register_Routine (T, Oracle_Cases'Access, "M10-03 streams of LAME and FFmpeg match FFmpeg's decoder");
