@@ -1,3 +1,4 @@
+with Audiolib.Internal.Front_Picture;
 with Ada.Characters.Handling;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 package body Audiolib.Flac_Tags is
@@ -39,7 +40,6 @@ package body Audiolib.Flac_Tags is
       S : String renames Prefix;
       V : String renames Value;
       P : Positive := 5;
-      F : constant Natural := V'First - 1;
       Result : Unbounded_String := To_Unbounded_String ("fLaC");
       Last_Block : Positive := 1;
       Found : Boolean := False;
@@ -167,17 +167,15 @@ package body Audiolib.Flac_Tags is
          end;
       end loop;
       if Key = Front_Cover and V /= "" then
-         if V'Length < 33 or else V (F + 1 .. F + 8) /= Character'Val (137) & "PNG" & ASCII.CR & ASCII.LF &
-           ASCII.SUB & ASCII.LF or else V (F + 13 .. F + 16) /= "IHDR"
-           or else V (F + 26) not in ASCII.STX | ASCII.ACK
-           or else Character'Pos (V (F + 25)) /= 8 or else Number (V (F + 17 .. F + 20)) not in 1 .. 8_192
-           or else Number (V (F + 21 .. F + 24)) not in 1 .. 8_192
-         then
-            raise Invalid;
-         end if;
-         Block (6, 41 + V'Length);
-         Append (Result, Word (3) & Word (9) & "image/png" & Word (0) & V (F + 17 .. F + 24) &
-                  Word (if V (F + 26) = ASCII.STX then 24 else 32) & Word (0) & Word (V'Length));
+         declare
+            Picture : constant String := Internal.Front_Picture (V);
+         begin
+            if Picture = "" then
+               raise Invalid;
+            end if;
+            Block (6, Picture'Length + V'Length);
+            Append (Result, Picture);
+         end;
          Append (Result, V);
       elsif Key /= Front_Cover and not Found and V /= "" then
          Comments (Word (8, True) & "Audiolib" & Word (0));

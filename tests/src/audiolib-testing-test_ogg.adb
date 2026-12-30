@@ -646,9 +646,49 @@ package body Audiolib.Testing.Test_Ogg is
       end;
    end Edit_Comments;
 
+   procedure Cover_Comments (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      use Ada.Strings.Unbounded;
+      W : OG.Writer;
+      Head : constant String := "OpusHead" & ASCII.SOH & ASCII.STX & [1 .. 9 => ASCII.NUL];
+      Back : constant String := "metadata_block_picture=AAAABA==";
+      Tags : constant String := "OpusTags" & [1 .. 4 => ASCII.NUL] & ASCII.SOH & [1 .. 3 => ASCII.NUL]
+        & Character'Val (Back'Length) & [1 .. 3 => ASCII.NUL] & Back;
+      Id : Byte_Array (1 .. Head'Length) with Import, Address => Head'Address;
+      Comments : Byte_Array (1 .. Tags'Length) with Import, Address => Tags'Address;
+      PNG : constant String := Character'Val (137) & "PNG" & ASCII.CR & ASCII.LF & ASCII.SUB & ASCII.LF &
+        [1 .. 4 => ASCII.NUL] & "IHDR" & [1 .. 3 => ASCII.NUL] & ASCII.SOH &
+        [1 .. 3 => ASCII.NUL] & ASCII.SOH & ASCII.BS & ASCII.ACK & [1 .. 112_000 => ASCII.NUL];
+      Header, Restored : Unbounded_String;
+      Used : Natural;
+      Status : Status_Code;
+      Diags : DG.Diagnostic_List;
+   begin
+      W.Start (91);
+      W.Packet (Id, 0, True);
+      W.Packet (Comments, 0, True);
+      W.Packet ([1, 2, 3], 960, True);
+      W.Packet ([4, 5, 6], 1_920);
+      W.Finish;
+      declare
+         Data : constant Byte_Array := OG.Join (W.Pages);
+         Source : String (1 .. Data'Length) with Import, Address => Data'Address;
+      begin
+         Ogg_Tags.Rewrite (Source, Flac_Tags.Front_Cover, "invalid", Header, Used, Status, Diags);
+         Check (Status = Invalid_Argument and Used = 0, "reject unsupported image");
+         Ogg_Tags.Rewrite (Source, Flac_Tags.Front_Cover, PNG, Header, Used, Status, Diags);
+         Check (Status = Ok and then Used = Source'Length and then Index (Header, Back) > 0,
+                "three comment pages preserve back cover");
+         Ogg_Tags.Rewrite (To_String (Header), Flac_Tags.Front_Cover, "", Restored, Used, Status, Diags);
+         Check (Status = Ok and then Used = Length (Header) and then To_String (Restored) = Source,
+                "renumbering and checksums round trip through two audio pages");
+      end;
+   end Cover_Comments;
+
    overriding procedure Register_Tests (T : in out Test) is
       use AUnit.Test_Cases.Registration;
    begin
+      Register_Routine (T, Cover_Comments'Access, "M3 Ogg front picture repagination");
       Register_Routine (T, Edit_Comments'Access, "M3 Ogg metadata edits across continued pages");
       Register_Routine (T, Structure'Access, "M3-01 lacing, spanning packets, empty and continued pages");
       Register_Routine (T, Damage'Access, "M3-01 CRC, lost sync, missing pages and cut streams are reported");

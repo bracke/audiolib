@@ -114,8 +114,10 @@ MIT; see `LICENSE`.
 
 ## Native FLAC metadata
 
-`Audiolib.Ogg_Tags.Rewrite` replaces a UTF-8 field in single-stream Vorbis or Opus files.
-It checks page CRCs, retains setup packets and audio, and rejects changes requiring a different page count.
+`Audiolib.Ogg_Tags.Rewrite` replaces a UTF-8 field or PNG front cover in single-stream Vorbis or Opus files.
+It checks page CRCs and retains setup packets, audio payloads and granules. Text edits keep the original
+page count. Cover edits may renumber subsequent pages, in which case the replacement spans the entire file.
+The caller validates the PNG before editing. The resulting cover prefix must fit the 4 MiB picture reader.
 
 `Audiolib.Flac_Tags.Rewrite` transforms a caller-supplied native FLAC prefix in memory.
 It replaces or removes one UTF-8 Vorbis comment field or front-cover picture, preserves
