@@ -4,6 +4,7 @@ with Audiolib.Diagnostics;
 --  @summary Lossless native FLAC metadata transformation.
 --  @description Operates on a bounded prefix. No file operations or audio encoding.
 package Audiolib.Flac_Tags is
+   --  A metadata field that can be replaced.
    --  @enum Title Track title.
    --  @enum Artist Artist credit.
    --  @enum Album Album name.

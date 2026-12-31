@@ -18,6 +18,7 @@ package Audiolib.ID3_Tags is
      (Source : in out Sources.Source'Class; Bytes : Byte_Count; Bounds : Limits.Limits;
       Tags : out Descriptions.Tag_Vectors.Vector; Diags : in out Diagnostics.Diagnostic_List);
 
+   --  Replace one field in the leading tag. All other frames are kept unchanged.
    --  @param Source Original MPEG stream including any existing leading ID3 tag.
    --  @param Key One field to replace, or front cover only for APIC.
    --  @param Value UTF-8 text or caller-validated PNG. Empty removes the field.
