@@ -2,6 +2,7 @@ with Ada.Characters.Handling;
 with Ada.Strings.Fixed;
 with Ada.Streams;
 with Ada.Unchecked_Deallocation;
+with Audiolib.Container_Tags;
 package body Audiolib.Pictures is
    Limit : constant := 4_194_304;
    type Buffer is access Audiolib.Byte_Array;
@@ -155,6 +156,35 @@ package body Audiolib.Pictures is
          Walk (0, File.Size, 0, "");
       end MP4;
 
+      procedure Core_Audio is
+         Pos : Byte_Count := 8;
+         N : Byte_Count;
+      begin
+         for I in 1 .. 65_536 loop
+            exit when File.Size - Pos < 12;
+            File.Read_At (Pos, Data (1 .. 12), Last, Status);
+            exit when Status /= Ok or else Last /= 12;
+            N := 0;
+            for J in 5 .. 12 loop
+               N := N * 256 + Byte_Count (Num (J, 1));
+            end loop;
+            Pos := Pos + 12;
+            exit when N > File.Size - Pos;
+            if Tag (1, "uuid") and then N in 17 .. Limit + 16 then
+               File.Read_At (Pos, Data (1 .. 16), Last, Status);
+               exit when Status /= Ok or else Last /= 16;
+               if Tag (1, Container_Tags.CAF_Cover_Id) then
+                  File.Read_At (Pos + 16, Data (1 .. Byte_Offset (N - 16)), Last, Status);
+                  if Status = Ok and then Last = Byte_Offset (N - 16) then
+                     Extract (1, Positive (Last));
+                  end if;
+                  return;
+               end if;
+            end if;
+            Pos := Pos + N;
+         end loop;
+      end Core_Audio;
+
       procedure Comments (First, Stop : Positive) is
          Pos : Positive := First;
          function Length_Field return Natural is
@@ -258,6 +288,8 @@ package body Audiolib.Pictures is
       begin
          if Tag (5, "ftyp") then
             MP4;
+         elsif Tag (1, "caff") then
+            Core_Audio;
          elsif Tag (1, "OggS") then
             Ogg;
          elsif Tag (1, "fLaC") then

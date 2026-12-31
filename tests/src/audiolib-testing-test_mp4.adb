@@ -4,6 +4,7 @@ with Ada.Streams.Stream_IO;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Audiolib.Container_Tags;
+with Audiolib.Sources;
 with Audiolib.Descriptions;
 with Audiolib.Flac_Tags;
 with Interfaces;
@@ -559,6 +560,21 @@ package body Audiolib.Testing.Test_MP4 is
             Check (Status = Ok and then (for some V of R.Description.Tags => Descriptions.Value (V) = "Test"),
                    "MP4 title readback");
             R.Close;
+            declare
+               Image : constant String := Character'Val (137) & "PNG" & ASCII.CR & ASCII.LF &
+                 Character'Val (26) & ASCII.LF & "test";
+               Changed : constant String := To_String (Head) & Raw (Skip + 1 .. Skip + Size) & To_String (Tail);
+               File : Sources.Memory_Source;
+               Tags : Descriptions.Tag_Vectors.Vector;
+            begin
+               Container_Tags.Rewrite (Changed, Flac_Tags.Front_Cover, Image, Head, Tail, Skip, Size, Status, Diags);
+               Check (Status = Ok and then Length (Head) = Skip, "MP4 artwork keeps media position");
+               File.Set (Text (To_String (Head) & Changed (Skip + 1 .. Skip + Size) & To_String (Tail)));
+               Container_Tags.Read_Source (File, Limits.Default, Tags, Diags);
+               Check ((for some V of Tags => Descriptions.Value (V) = "Test"), "MP4 cover preserves text");
+               Container_Tags.Rewrite (Changed, Flac_Tags.Front_Cover, "bad", Head, Tail, Skip, Size, Status, Diags);
+               Check (Status = Invalid_Argument and Size = 0, "invalid cover signature");
+            end;
             Container_Tags.Rewrite (Raw (1 .. Raw'Last - 1), Flac_Tags.Title, "", Head, Tail, Skip,
                                     Size, Status, Diags);
             Check (Status /= Ok and Size = 0, "reject truncated MP4");

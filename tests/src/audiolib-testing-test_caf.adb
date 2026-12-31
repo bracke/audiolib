@@ -1,6 +1,8 @@
 with Interfaces;
 with Ada.Strings.Unbounded;
 with Audiolib.Container_Tags;
+with Audiolib.Pictures;
+with Audiolib.Sources;
 with Audiolib.Flac_Tags;
 with Audiolib.Buffers;
 with Audiolib.Descriptions;
@@ -492,6 +494,32 @@ package body Audiolib.Testing.Test_CAF is
              and then (for some V of R.Description.Tags => Desc.Value (V) = "Nobody"), "CAF replace and retain");
       Container_Tags.Rewrite (Raw & Raw, Flac_Tags.Title, "", Head, Tail, Skip, Size, Status, Diags);
       Check (Status /= Ok and Size = 0, "reject malformed CAF");
+      declare
+         Image : constant String := Character'Val (137) & "PNG" & ASCII.CR & ASCII.LF &
+           Character'Val (26) & ASCII.LF & "test";
+         Other : constant String := "uuid" & String'(1 .. 7 => ASCII.NUL) & Character'Val (16) &
+           "unrelated-record";
+         File : Sources.Memory_Source;
+         Seen : Boolean := False;
+         procedure Receive (Bytes : Byte_Array; Accepted : out Boolean) is
+         begin
+            Seen := Bytes = Text (Image);
+            Accepted := True;
+         end Receive;
+      begin
+         Container_Tags.Rewrite (Raw & Other, Flac_Tags.Front_Cover, Image, Head, Tail, Skip, Size, Status, Diags);
+         Check (Status = Ok and then Size = 1_216, "insert CAF artwork");
+         declare
+            Result : constant String := To_String (Head) & Raw (Skip + 1 .. Skip + Size) & To_String (Tail);
+         begin
+            File.Set (Text (Result));
+            Pictures.Embedded (File, Receive'Access);
+            Check (Seen, "CAF artwork extraction skips unrelated UUID");
+            Container_Tags.Rewrite (Result, Flac_Tags.Front_Cover, "", Head, Tail, Skip, Size, Status, Diags);
+            Check (Status = Ok and then To_String (Head) & Result (Skip + 1 .. Skip + Size) &
+                   To_String (Tail) = Raw & Other, "remove only CAF artwork");
+         end;
+      end;
    end Editing;
 
    overriding procedure Register_Tests (T : in out Test) is
