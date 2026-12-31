@@ -1,4 +1,5 @@
 with Audiolib.Internal.Codecs.AAC;
+with Audiolib.ID3_Tags;
 
 package body Audiolib.Internal.Containers.ADTS is
 
@@ -226,6 +227,9 @@ package body Audiolib.Internal.Containers.ADTS is
       Info.Total_Known := True;
       Info.Total_Frames := Item.Total * Frame_Count (Item.Block);
       Info.Seekable := True;
+      if Start > 0 then
+         ID3_Tags.Read (Source.all, Start, Bounds, Info.Tags, Diags);
+      end if;
    exception
       when Storage_Error =>
          D.Add (Diags, D.Out_Of_Memory_Condition, D.Error, "the AAC decoder");

@@ -1,4 +1,7 @@
 with Interfaces;
+with Ada.Strings.Unbounded;
+with Audiolib.Container_Tags;
+with Audiolib.Flac_Tags;
 with Audiolib.Buffers;
 with Audiolib.Descriptions;
 with Audiolib.Diagnostics;
@@ -471,12 +474,33 @@ package body Audiolib.Testing.Test_CAF is
       Check (True, "no exception");
    end Mutations;
 
+   procedure Editing (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      use Ada.Strings.Unbounded;
+      Data : constant Byte_Array := PCM_File (2, 16, 300, Extra => Strings);
+      Raw : String (1 .. Data'Length) with Import, Address => Data'Address;
+      Head, Tail : Unbounded_String;
+      Skip, Size : Natural;
+      Status : Status_Code;
+      Diags : DG.Diagnostic_List;
+      R : Readers.Reader;
+   begin
+      Container_Tags.Rewrite (Raw, Flac_Tags.Title, "High tide", Head, Tail, Skip, Size, Status, Diags);
+      Check (Status = Ok and then Size = 1_216, "CAF unchanged data chunk");
+      R.Open_Memory (Text (To_String (Head) & Raw (Skip + 1 .. Skip + Size) & To_String (Tail)), Status);
+      Check (Status = Ok and then (for some V of R.Description.Tags => Desc.Value (V) = "High tide")
+             and then (for some V of R.Description.Tags => Desc.Value (V) = "Nobody"), "CAF replace and retain");
+      Container_Tags.Rewrite (Raw & Raw, Flac_Tags.Title, "", Head, Tail, Skip, Size, Status, Diags);
+      Check (Status /= Ok and Size = 0, "reject malformed CAF");
+   end Editing;
+
    overriding procedure Register_Tests (T : in out Test) is
       use AUnit.Test_Cases.Registration;
    begin
       Register_Routine (T, Signals'Access, "M11-01 Core Audio files of PCM and ALAC give the signal exactly");
       Register_Routine (T, Damage'Access, "M11-02 damaged and unsupported Core Audio files give their status");
       Register_Routine (T, Mutations'Access, "M11-03 mutated Core Audio files never raise");
+      Register_Routine (T, Editing'Access, "M11 CAF text replacement");
    end Register_Tests;
 
 end Audiolib.Testing.Test_CAF;

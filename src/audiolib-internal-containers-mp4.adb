@@ -1,4 +1,5 @@
 with Ada.Unchecked_Deallocation;
+with Audiolib.Container_Tags;
 with Interfaces;
 with Audiolib.Internal.Codecs.AAC;
 with Audiolib.Internal.Codecs.AMR;
@@ -706,6 +707,9 @@ package body Audiolib.Internal.Containers.MP4 is
          if Status = Ok then
             Status := Malformed;
             Parse_Movie (Movie.all);
+            if Status = Ok then
+               Container_Tags.Read_Movie (Movie.all, Bounds, Info.Tags, Diags);
+            end if;
          end if;
          Free (Movie);
       exception

@@ -456,6 +456,21 @@ package body Audiolib.Testing.Test_MPEG is
          Check (S = Ok and then (for some Item of R.Description.Tags => Desc.Value (Item) = "Test"),
                 "reader returns inserted title");
          Expect (Bytes (To_String (Header)) & Stream, "MPEG frames after metadata editing");
+         R.Close;
+         declare
+            AAC : constant Byte_Array := Load (Oracle_Directory & "/aac_stereo_44100.aac");
+            With_Tag : constant Byte_Array := Bytes (To_String (Header)) & AAC;
+            Plain, Edited : Channel_Floats;
+         begin
+            R.Open_Memory (With_Tag, S);
+            Check (S = Ok and then R.Description.Container = ADTS
+                   and then (for some Item of R.Description.Tags => Desc.Value (Item) = "Test"),
+                   "ADTS exposes its leading ID3 title");
+            Decode (AAC, Plain, S, Diags);
+            Check (S = End_Of_Stream, "original ADTS frames");
+            Decode (With_Tag, Edited, S, Diags);
+            Check (S = End_Of_Stream and then Same (Plain, Edited, 2), "ID3 preserves ADTS samples");
+         end;
       end;
       Expect (ID3v2 & Noise (300) & Stream, "a stream after an ID3v2 tag and other bytes", DG.Mpeg_Lost_Sync);
       Expect (Noise (700) & Stream, "a stream after other bytes");

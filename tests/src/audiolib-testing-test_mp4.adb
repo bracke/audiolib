@@ -2,6 +2,10 @@ with Ada.Containers.Vectors;
 with Ada.Directories;
 with Ada.Streams.Stream_IO;
 with Ada.Strings.Fixed;
+with Ada.Strings.Unbounded;
+with Audiolib.Container_Tags;
+with Audiolib.Descriptions;
+with Audiolib.Flac_Tags;
 with Interfaces;
 with Audiolib.Buffers;
 with Audiolib.Decoders;
@@ -534,6 +538,34 @@ package body Audiolib.Testing.Test_MP4 is
       Check (True, "no exception");
    end Mutations;
 
+   procedure Editing (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      use Ada.Strings.Unbounded;
+      Packets : constant FA.Packet_Vectors.Vector := Plain;
+      Head, Tail : Unbounded_String;
+      Skip, Size : Natural;
+      Status : Status_Code;
+      Diags : DG.Diagnostic_List;
+      R : Readers.Reader;
+   begin
+      for Last in Boolean loop
+         declare
+            Data : constant Byte_Array := File_Of ((Movie_Last => Last, others => <>), Packets);
+            Raw : String (1 .. Data'Length) with Import, Address => Data'Address;
+         begin
+            Container_Tags.Rewrite (Raw, Flac_Tags.Title, "Test", Head, Tail, Skip, Size, Status, Diags);
+            Check (Status = Ok and then Size > 8 and then Length (Head) = Skip, "MP4 media position");
+            R.Open_Memory (Text (To_String (Head) & Raw (Skip + 1 .. Skip + Size) & To_String (Tail)), Status);
+            Check (Status = Ok and then (for some V of R.Description.Tags => Descriptions.Value (V) = "Test"),
+                   "MP4 title readback");
+            R.Close;
+            Container_Tags.Rewrite (Raw (1 .. Raw'Last - 1), Flac_Tags.Title, "", Head, Tail, Skip,
+                                    Size, Status, Diags);
+            Check (Status /= Ok and Size = 0, "reject truncated MP4");
+         end;
+      end loop;
+   end Editing;
+
    overriding procedure Register_Tests (T : in out Test) is
       use AUnit.Test_Cases.Registration;
    begin
@@ -541,6 +573,7 @@ package body Audiolib.Testing.Test_MP4 is
       Register_Routine (T, Layouts'Access, "M14-01 MP4 layouts and edit lists give the samples they present");
       Register_Routine (T, Damage'Access, "M14-02 damaged, cut and unsupported MP4 files give their status");
       Register_Routine (T, Mutations'Access, "M14-03 mutated MP4 files never raise");
+      Register_Routine (T, Editing'Access, "M14 MPEG-4 text replacement");
    end Register_Tests;
 
 end Audiolib.Testing.Test_MP4;
