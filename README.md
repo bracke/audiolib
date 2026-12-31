@@ -63,6 +63,11 @@ picture follows. Both go to the system's default output through [hostkit](https:
 (PulseAudio or PipeWire on Linux, waveOut on Windows, Core Audio on macOS); audiolib binds nothing itself.
 Where the system has no sound output, opening answers `unsupported_feature`.
 
+`Audiolib.Stretch` exposes the same streaming converter without a device. Configure
+the sample rate, channel count and speed, then push decoded blocks and pull until
+the output buffer has zero frames. Call Finish and pull again at end of stream.
+The default preserves pitch. Set Preserve_Pitch to False for variable-rate resampling.
+
 ## Use
 
 ```ada

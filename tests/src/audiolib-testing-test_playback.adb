@@ -2,7 +2,7 @@ with Audiolib.Buffers;
 with Audiolib.Descriptions;
 with Ada.Calendar;
 with Ada.Numerics.Long_Elementary_Functions;
-with Audiolib.Internal.Stretch;
+with Audiolib.Stretch;
 with Audiolib.Playback;
 with Audiolib.Testing.Support;
 
@@ -151,7 +151,7 @@ package body Audiolib.Testing.Test_Playback is
       Crossings : out Natural; Peak : out Long_Float; Exact : out Boolean; Preserve : Boolean := True)
    is
       use Ada.Numerics.Long_Elementary_Functions;
-      Item   : Audiolib.Internal.Stretch.Stretcher;
+      Item   : Audiolib.Stretch.Stretcher;
       Input  : Audiolib.Buffers.Buffer;
       Output : Audiolib.Buffers.Buffer;
       Status : Status_Code;
@@ -188,7 +188,7 @@ package body Audiolib.Testing.Test_Playback is
       Crossings := 0;
       Peak := 0.0;
       Exact := True;
-      Item.Configure (Rate, 2, Audiolib.Internal.Stretch.Speed_Range (Speed), Preserve);
+      Item.Configure (Rate, 2, Audiolib.Stretch.Speed_Range (Speed), Preserve);
       while Done < Frames loop
          declare
             Count : constant Positive := Positive'Min (1_000, Frames - Done);
