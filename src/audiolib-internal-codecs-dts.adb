@@ -272,6 +272,12 @@ package body Audiolib.Internal.Codecs.DTS is
          if K = 1 then
             if Unknown then
                Frames := Item.Frames.Frames;
+               if Frames > Item.Max_Frames then
+                  Into.Clear;
+                  D.Add (Diags, D.Generic_Limit, D.Error, "the packet exceeds Max_Block_Frames");
+                  Status := Over_Limit;
+                  return;
+               end if;
             end if;
             Into.Prepare
               (Item.Stream.Layout.Count, Frames,
@@ -283,21 +289,31 @@ package body Audiolib.Internal.Codecs.DTS is
             end if;
          end if;
          for C in 1 .. Item.Stream.Layout.Count loop
-            if Item.Stream.Bits > 0 then
-               declare
-                  Plane : Buffers.Integer_Samples (0 .. Item.Frames.Frames - 1);
-               begin
-                  Item.Frames.Get (C, 0, Item.Stream.Bits, Plane);
-                  Into.Put (C, Done, Plane);
-               end;
-            else
-               declare
-                  Plane : Buffers.Float_Samples (0 .. Item.Frames.Frames - 1);
-               begin
-                  Item.Frames.Get (C, 0, Plane);
-                  Into.Put (C, Done, Plane);
-               end;
-            end if;
+            declare
+               Portion : constant := 512;   --  so that long frames need no room on the stack
+               First   : Natural := 0;
+               Count   : Natural;
+            begin
+               while First < Item.Frames.Frames loop
+                  Count := Natural'Min (Portion, Item.Frames.Frames - First);
+                  if Item.Stream.Bits > 0 then
+                     declare
+                        Plane : Buffers.Integer_Samples (0 .. Count - 1);
+                     begin
+                        Item.Frames.Get (C, First, Item.Stream.Bits, Plane);
+                        Into.Put (C, Done + First, Plane);
+                     end;
+                  else
+                     declare
+                        Plane : Buffers.Float_Samples (0 .. Count - 1);
+                     begin
+                        Item.Frames.Get (C, First, Plane);
+                        Into.Put (C, Done + First, Plane);
+                     end;
+                  end if;
+                  First := First + Count;
+               end loop;
+            end;
          end loop;
          Done := Done + Item.Frames.Frames;
          F.Measure (Packet, From, Where, Start);

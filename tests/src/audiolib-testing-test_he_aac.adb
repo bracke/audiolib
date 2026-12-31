@@ -8,6 +8,7 @@ with Audiolib.Buffers;
 with Audiolib.Decoders;
 with Audiolib.Descriptions;
 with Audiolib.Diagnostics;
+with Audiolib.Internal.AAC_Band_Layouts;
 with Audiolib.Limits;
 with Audiolib.Readers;
 with Audiolib.Testing.Support;
@@ -529,9 +530,40 @@ package body Audiolib.Testing.Test_HE_AAC is
       Check (Decoded > 100 and then Refused > 100, "both outcomes occur:" & Decoded'Image & Refused'Image);
    end Mutations;
 
+   --  Every header at every kind of rate, also those that a file may state in 24 bits, is laid out or refused.
+   procedure Band_Layouts (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      package Bands renames Audiolib.Internal.AAC_Band_Layouts;
+      Item  : Bands.Layout;
+      Valid : Boolean;
+      type Natural_List is array (Positive range <>) of Positive;
+      Laid_Out, Refused : Natural := 0;
+   begin
+      for Rules in Bands.Rule_Set loop
+         for Rate of Natural_List'
+           [1, 2, 7, 100, 1_000, 7_350, 8_000, 16_000, 22_050, 24_000, 32_000, 40_000, 44_100, 48_000, 64_000, 96_000,
+            192_000, 500_000, 16#FF_FFFF#]
+         loop
+            for Start in 0 .. 15 loop
+               for Stop in 0 .. 15 loop
+                  Bands.Make_Layout ((Start_Code => Start, Stop_Code => Stop, others => <>), Rate, Rules, Item, Valid);
+                  if Valid then
+                     Laid_Out := Laid_Out + 1;
+                     Check (Item.First + Item.Width <= 64 and then Item.Fine_Count > 0, "a layout within the bands");
+                  else
+                     Refused := Refused + 1;
+                  end if;
+               end loop;
+            end loop;
+         end loop;
+      end loop;
+      Check (Laid_Out > 1_000 and then Refused > 1_000, "both outcomes occur:" & Laid_Out'Image & Refused'Image);
+   end Band_Layouts;
+
    overriding procedure Register_Tests (T : in out Test) is
       use AUnit.Test_Cases.Registration;
    begin
+      Register_Routine (T, Band_Layouts'Access, "M15-04 every header of band replication at every rate");
       Register_Routine (T, Configurations'Access, "M15-01 HE-AAC configurations, announced or found in the packets");
       Register_Routine (T, Conformance'Access, "M15-02 ISO/IEC 14496-26 HE-AAC streams equal the oracle");
       Register_Routine (T, Files'Access, "M15-03 HE-AAC in ADTS and MP4: rates, lengths and seeks");

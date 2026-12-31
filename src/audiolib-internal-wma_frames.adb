@@ -33,7 +33,8 @@ package body Audiolib.Internal.WMA_Frames is
    is
       Halvings : constant Natural := Natural (Shift_Right (Stream.Flags, 3) and 7);
    begin
-      if Stream.Block_Align = 0 or else Stream.Block_Align > 2 ** 21 or else Halvings > Size_Index'Last then
+      --  A packet of one byte has no room for the packet header.
+      if Stream.Block_Align not in 2 .. 2 ** 21 or else Halvings > Size_Index'Last then
          Fault := Damaged;
          return;
       elsif Stream.Channels > Max_Channels then

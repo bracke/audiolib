@@ -191,9 +191,9 @@ package body Audiolib.Internal.Containers.MP4 is
 
          --  The time scale of a movie or media header: at 12, or at 20 in version 1.
          function Scale (Box : Span) return Long_Long_Integer is
-           (if not Box.Found then 0
+           (if not Box.Found or else Length (Box) < 20 then 0
             elsif Data (Byte_Offset (Box.First)) = 1 then (if Length (Box) >= 32 then U32 (Data, Box.First + 20) else 0)
-            elsif Length (Box) >= 20 then U32 (Data, Box.First + 12) else 0);
+            else U32 (Data, Box.First + 12));
 
          --  The AudioSpecificConfig in the esds box: Status Ok and its place, or a failure.
          procedure Read_Descriptors (First, Last : out Long_Long_Integer) is
@@ -489,9 +489,13 @@ package body Audiolib.Internal.Containers.MP4 is
             then
                declare
                   Sum : Long_Long_Integer := 0;
+                  Count, Each : Long_Long_Integer;
                begin
                   for K in 0 .. U32 (Data, Times.First + 4) - 1 loop
-                     Sum := Sum + U32 (Data, Times.First + 8 + 8 * K) * U32 (Data, Times.First + 12 + 8 * K);
+                     Count := U32 (Data, Times.First + 8 + 8 * K);
+                     Each := U32 (Data, Times.First + 12 + 8 * K);
+                     --  The product of two such numbers may be beyond 2 ** 63.
+                     Sum := (if Each > 0 and then Count > Huge / Each then Huge + 1 else Sum + Count * Each);
                      exit when Sum > Huge;
                   end loop;
                   if Sum in 1 .. Huge then
@@ -642,6 +646,11 @@ package body Audiolib.Internal.Containers.MP4 is
                   A.Adopt_Layout (Item.Bytes (0 .. Byte_Offset (First.Size) - 1), 0, Config, Problem);
                end if;
                if Problem = A.No_Problem then
+                  --  Examining decodes, so the limits come first.
+                  Codec.Check (Config, Bounds, Diags, Status);
+                  if Status /= Ok then
+                     return;
+                  end if;
                   A.Examine (Config, Item.Bytes (0 .. Byte_Offset (First.Size) - 1), 0);
                end if;
             end;

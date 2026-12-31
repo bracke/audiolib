@@ -428,6 +428,12 @@ package body Audiolib.Testing.Test_MP4 is
       Expect (Patched ("stsc", N4 (1) & N4 (3) & N4 (2), -16), Unsupported_Feature, DG.Generic_Unsupported,
               "a second sample description");
       Expect (Patched ("stsz", N4 (0), -12), Malformed, DG.Generic_Malformed, "no samples");
+      --  Headers without contents.
+      Expect (Head & Box ("moov", Box ("mvhd", No_Bytes) & Box ("trak", Box ("mdia", Box ("mdhd", No_Bytes)))),
+              Unsupported_Codec, DG.Generic_Unsupported, "empty movie and media headers");
+      --  Lengths whose product is beyond any number.
+      R.Open_Memory (Patched ("stts", N4 (0) & N4 (1) & Number (16#FFFF_FFFF#, 4) & Number (16#FFFF_FFFF#, 4), -4), S);
+      Check (S in Ok | Malformed, "the longest table of times: " & S'Image);
       Expect (Shape'(Movie_Last => True, Cut => 1, others => <>), Malformed, DG.Generic_Malformed, "a cut movie box");
       --  Limits.
       Expect (Good, Over_Limit, DG.Generic_Limit, "Max_Metadata_Bytes", (Default with delta Max_Metadata_Bytes => 100));

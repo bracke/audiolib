@@ -657,7 +657,19 @@ package body Audiolib.Internal.Encoders.AAC is
       Own    : Long_Float;
       Chosen : Book_Table := [others => 0];
       First, Count, U : Natural;
+      Low    : Integer := Integer'Last;
+      High   : Integer := Integer'First;
+      Far    : Boolean;
    begin
+      for K in 0 .. Form.Units - 1 loop
+         if State.Coded (K) then
+            Low := Integer'Min (Low, State.Scales (K));
+            High := Integer'Max (High, State.Scales (K));
+         end if;
+      end loop;
+      --  Scale factors change by up to 60 from one unit to the next that has a book. When some are further apart, no
+      --  unit with one may go without a book, even if it is silent: it may be the step between two others.
+      Far := High > Low and then High - Low > 60;
       for G in 0 .. Form.Groups - 1 loop
          Now := [others => 0.0];
          Best := 0;
@@ -673,7 +685,7 @@ package body Audiolib.Internal.Encoders.AAC is
                Own :=
                  (if State.Filled (U) then (if Book = Noise_Book then 0.0 else Never)
                   elsif Book >= 12 then Never
-                  elsif Book = 0 then (if Peak = 0 then 0.0 else Never)
+                  elsif Book = 0 then (if Peak = 0 and then not (Far and then State.Coded (U)) then 0.0 else Never)
                   elsif Peak > Largest (Book) then Never
                   --  A silent unit within a book costs its codes and an unchanged scale factor.
                   else Long_Float (Size_In (State.Levels, First, Count, Book))

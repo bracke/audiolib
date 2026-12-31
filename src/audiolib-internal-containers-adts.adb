@@ -196,6 +196,11 @@ package body Audiolib.Internal.Containers.ADTS is
       end if;
       --  Only the blocks tell whether there is band replication.
       if Available >= Item.First.Frame_Bytes then
+         --  Examining decodes, so the limits come first.
+         Codec.Check (Config, Bounds, Diags, Status);
+         if Status /= Ok then
+            return;
+         end if;
          A.Examine
            (Config, Item.Cache (0 .. Index + Byte_Offset (Item.First.Frame_Bytes) - 1),
             Index + Byte_Offset (Item.First.Header_Bytes));

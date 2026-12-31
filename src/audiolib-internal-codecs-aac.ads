@@ -40,6 +40,13 @@ package Audiolib.Internal.Codecs.AAC is
       Diags  : in out Diagnostics.Diagnostic_List;
       Status : out Status_Code);
 
+   --  Whether a parsed configuration is within Bounds: Ok or Over_Limit. Nothing is allocated for it.
+   procedure Check
+     (Config : Internal.AAC.Configuration;
+      Bounds : Limits.Limits;
+      Diags  : in out Diagnostics.Diagnostic_List;
+      Status : out Status_Code);
+
    --  Configure Core for a parsed configuration, checked against Bounds, and describe its output.
    procedure Prepare
      (Core   : in out Internal.AAC.Decoder;

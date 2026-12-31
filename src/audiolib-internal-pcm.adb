@@ -46,6 +46,7 @@ package body Audiolib.Internal.PCM is
       Width   : constant Positive := Audiolib.PCM_Layouts.Sample_Bytes (Layout);
       Frames  : constant Natural := Data'Length / (Width * Channels);
       Padding : constant Natural := Layout.Container_Bits - Layout.Valid_Bits;
+      Portion : constant := 1_024;   --  frames converted at a time, so that long blocks need no room on the stack
       Pad_Bad : Boolean := False;
       Non_Finite : Boolean := False;
 
@@ -70,7 +71,7 @@ package body Audiolib.Internal.PCM is
       for Channel in 1 .. Channels loop
          if Layout.Kind = Audiolib.PCM_Layouts.IEEE_Float then
             declare
-               Samples : Buffers.Float_Samples (0 .. Frames - 1);
+               Samples : Buffers.Float_Samples (0 .. Portion - 1) := [others => 0.0];
             begin
                for F in 0 .. Frames - 1 loop
                   declare
@@ -94,14 +95,16 @@ package body Audiolib.Internal.PCM is
                      else
                         V := To_Long_Float (W);
                      end if;
-                     Samples (F) := V;
+                     Samples (F mod Portion) := V;
                   end;
+                  if F mod Portion = Portion - 1 or else F = Frames - 1 then
+                     Into.Put (Channel, At_Frame + F - F mod Portion, Samples (0 .. F mod Portion));
+                  end if;
                end loop;
-               Into.Put (Channel, At_Frame, Samples);
             end;
          else
             declare
-               Samples : Buffers.Integer_Samples (0 .. Frames - 1);
+               Samples : Buffers.Integer_Samples (0 .. Portion - 1) := [others => 0];
                Bits    : constant Positive := Layout.Container_Bits;
                Valid   : constant Positive := Layout.Valid_Bits;
             begin
@@ -125,10 +128,12 @@ package body Audiolib.Internal.PCM is
                                 elsif (W and Shift_Left (1, Valid - 1)) /= 0
                                 then Integer_64 (W) - Integer_64 (Shift_Left (Unsigned_64'(1), Valid))
                                 else Integer_64 (W));
-                     Samples (F) := Buffers.Sample_32 (Signed);
+                     Samples (F mod Portion) := Buffers.Sample_32 (Signed);
                   end;
+                  if F mod Portion = Portion - 1 or else F = Frames - 1 then
+                     Into.Put (Channel, At_Frame + F - F mod Portion, Samples (0 .. F mod Portion));
+                  end if;
                end loop;
-               Into.Put (Channel, At_Frame, Samples);
             end;
          end if;
       end loop;

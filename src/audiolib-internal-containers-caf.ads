@@ -1,5 +1,6 @@
 with Ada.Containers.Vectors;
 with Audiolib.Internal.Codecs;
+with Audiolib.Internal.Reads;
 with Audiolib.PCM_Layouts;
 
 --  Core Audio files (.caf) with linear PCM, IMA ADPCM or ALAC, as Apple's published ALAC sources define them.
@@ -58,6 +59,7 @@ private
       Bits         : Natural := 0;
       Block        : Buffers.Buffer;
       Held         : Integer := -1;
+      Bytes        : Reads.Byte_Block;  --  room for the bytes of a packet or of samples
    end record;
 
    overriding procedure Finalize (Item : in out CAF_Reader);

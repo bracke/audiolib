@@ -98,6 +98,7 @@ private
       Kept_Bytes  : Byte_Offset := 0;
       Kept_Skip   : Natural := 0;
       Number      : Integer := -1;
+      Lost        : Boolean := False;        --  the packet before could not be decoded
       Begun       : Boolean := False;        --  a frame was decoded since Configure or Reset
       To_Drop     : Natural := 0;            --  samples that lack the block before them
    end record;

@@ -509,6 +509,38 @@ package body Audiolib.Testing.Test_Lossless is
       return Result;
    end Changed;
 
+   --  M16-03
+
+   --  Two samples of 32 bits whose upper 24 bits are coded as zeros: the extra bits give the rest. The newer kind says
+   --  how wide the widest number is and leaves out the bits that all have empty.
+   procedure Extra_Bits (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+
+      procedure Expect (Extra : Byte_Array; Message : String) is
+         File : constant Byte_Array :=
+           --  The header: version 4.10, 2 samples, one channel of 32 bits at 44100 Hz in one block, its checksum.
+           Byte_Array'[16#77#, 16#76#, 16#70#, 16#6B#, 52, 0, 0, 0, 16#10#, 4, 0, 0, 2, 0, 0, 0,
+                       0, 0, 0, 0, 2, 0, 0, 0, 16#07#, 16#19#, 16#80#, 4, 16#F7#, 16#FF#, 16#FF#, 16#FF#]
+           --  No passes, empty medians, 8 bits below the coded ones, and two zeros.
+           & Byte_Array'[2, 0, 5, 3, 0, 0, 0, 0, 0, 0, 9, 2, 8, 0, 0, 0, 16#0A#, 1, 3, 0]
+           & Extra;
+         R : Audiolib.Readers.Reader;
+         B : Audiolib.Buffers.Buffer;
+         S : Status_Code;
+      begin
+         R.Open_Memory (File, S);
+         Check_Status (S, Ok, Message & ": the file");
+         R.Read (B, 10, S);
+         Check_Status (S, Ok, Message & ": the block");
+         Check (B.Frames = 2 and then B.Integer_Sample (1, 0) = 80 and then B.Integer_Sample (1, 1) = 160,
+                Message & " gives" & B.Integer_Sample (1, 0)'Image & B.Integer_Sample (1, 1)'Image);
+      end Expect;
+   begin
+      Expect ([16#0C#, 3, 16#FF#, 9, 0, 0, 80, 160], "extra bits");
+      --  Five bits say that 4 is the width; then 5 and 10 in four bits each.
+      Expect ([16#2C#, 3, 16#FF#, 9, 0, 0, 16#A4#, 16#14#], "extra bits of limited width");
+   end Extra_Bits;
+
    procedure Damage (T : in out AUnit.Test_Cases.Test_Case'Class) is
       pragma Unreferenced (T);
       S : Status_Code;
@@ -750,6 +782,7 @@ package body Audiolib.Testing.Test_Lossless is
       Register_Routine (T, TTA_Streams'Access, "M16-01 TTA files and packets give the samples, with every seek");
       Register_Routine (T, Uncompressed'Access, "M16-02 AIFF, AU, RF64, BW64 and Wave64 files give the samples");
       Register_Routine (T, Public_Samples'Access, "M16-03 the public WavPack and TTA samples equal FFmpeg's");
+      Register_Routine (T, Extra_Bits'Access, "M16-03 both kinds of extra bits of WavPack");
       Register_Routine (T, Damage'Access, "M16-04 damage, limits and tags at the end of a file");
       Register_Routine (T, Mutations'Access, "M16-05 mutated files and blocks never raise");
    end Register_Tests;

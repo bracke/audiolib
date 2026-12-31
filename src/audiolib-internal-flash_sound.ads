@@ -1,4 +1,5 @@
 with Interfaces;
+with Audiolib.Buffers;
 with Audiolib.Internal.MDCT;
 
 --  The two sound formats that only Flash has: its ADPCM with codes of 2 to 5 bits (SWF File Format Specification
@@ -17,13 +18,10 @@ package Audiolib.Internal.Flash_Sound is
      (Natural (Packet (Packet'First)) / 64 + 2)
      with Pre => Packet'Length > 0;
 
-   --  Samples, one channel after the other.
-   type Sample_Array is array (Natural range <>) of Integer;
-
-   --  Decode a packet of ADPCM into samples of 16 bits.
-   procedure Decode_ADPCM (Packet : Byte_Array; Channels : Positive; Into : out Sample_Array)
+   --  Decode the first Frames frames of a packet of ADPCM into samples of 16 bits.
+   procedure Decode_ADPCM (Packet : Byte_Array; Channels, Frames : Positive; Into : in out Buffers.Buffer)
      with Pre => Packet'Length > 0 and then Channels in 1 .. 2
-                 and then Into'Length = Channels * ADPCM_Frames (Packet'Length, Code_Bits (Packet), Channels);
+                 and then Frames <= ADPCM_Frames (Packet'Length, Code_Bits (Packet), Channels);
 
    --  A block of Nellymoser: 64 bytes for two times 128 samples.
    Nellymoser_Bytes  : constant := 64;

@@ -126,3 +126,14 @@
 - M26: encoders of AAC (Low Complexity), Vorbis and Opus with an average bit rate (`Settings.Bit_Rate`), confirmed by FFmpeg
   (`confirm_lossy_encoders`). `Encoders.Lossy` and `Lead_In` are new; the callback of `Encode` and `Finish` gets `Frames : Natural`
   instead of `Positive`, as a packet may stand for no frames of its own. `encode_audio` also writes AAC files.
+- Corrections after a review:
+  - Damaged files and packets no longer raise an exception or take far too much time or memory: headers of MP4 without contents,
+    HE-AAC at unusual rates, xHE-AAC speech, DTS, Speex, Flash sound, Windows Media Audio, WavPack, TTA, CAF, WAV, Ogg and
+    tags at the end of files. The limits are checked before an MP4 or ADTS file is examined.
+  - WavPack: files with the newer kind of extra bits are decoded; their samples were wrong. Windows Media Audio: packets in which
+    no frame ends no longer lose the frame.
+  - Playback at another speed keeps the end of the sound and plays sounds shorter than the pieces that are moved; it starts at
+    full level and takes less time at high sample rates.
+  - Encoders take any float samples; `Buffers.Is_Number` tells which are none.
+  - A new front cover of a FLAC file goes before its other pictures. `Pictures.Embedded` goes on to the next picture when one is not
+    accepted, and reads pictures of up to 8 MiB.

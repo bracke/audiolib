@@ -555,7 +555,8 @@ package body Audiolib.Internal.USAC_Speech is
       Lags     : Lag_List := [others => Sub_Frame];
       Gains    : Gain_List := [others => 0.0];
 
-      Excitation : Real_Array (-(Longest_Lag + Reach) .. Max_Frame + 1) := [others => 0.0];
+      --  At the lowest rates lags are shorter than the filter that reads around them, so it looks ahead by up to 16.
+      Excitation : Real_Array (-(Longest_Lag + Reach) .. Max_Frame + 16) := [others => 0.0];
       Synthesis  : Real_Array (-Origin .. Max_Frame + 128 - 1) := [others => 0.0];
 
       procedure Read_Quarters is
@@ -661,6 +662,10 @@ package body Audiolib.Internal.USAC_Speech is
                            Place - Reach_F + One);
          end;
       end Renew_Excitation;
+
+      --  Far beyond any sound, and far from where numbers end.
+      function Bounded (Value : Long_Float) return Long_Float is
+        (Long_Float'Max (-1.0E+12, Long_Float'Min (1.0E+12, Value)));
 
       --  A quarter coded as speech.
       procedure Decode_Speech (Q : Positive; New_Pairs : Frequencies; Steadiness : Long_Float) is
@@ -786,7 +791,8 @@ package body Audiolib.Internal.USAC_Speech is
                Voice := (Energy - Other) / (Energy + Other + 0.01);
                for K in Code'Range loop
                   Enhanced (K) := Pitch_Gain * Excitation (Start + K);
-                  Excitation (Start + K) := Enhanced (K) + Code_Gain * Code (K);
+                  --  Damaged gains can make it grow with every lag.
+                  Excitation (Start + K) := Bounded (Enhanced (K) + Code_Gain * Code (K));
                end loop;
                Lags (Late + (Q - 1) * Parts + P) :=
                  Integer'Min (Lag + (if Quarter_Lag > 2 then 1 else 0), Integer'Min (Most, Longest_Lag));
@@ -824,7 +830,7 @@ package body Audiolib.Internal.USAC_Speech is
          By := To_Filter (New_Pairs);
          Synthesise (By, Filtered, Quart, 128);
          for K in 0 .. Quart + Reach_F - 1 loop
-            Synthesis (Place + K) := Filtered (K) + Emphasis * Synthesis (Place + K - 1);
+            Synthesis (Place + K) := Bounded (Filtered (K) + Emphasis * Synthesis (Place + K - 1));
          end loop;
          Item.Ringing := [others => 0.0];
          Item.Ringing (0 .. 2 * Reach_F) := Synthesis (Place + Quart - 1 - Reach_F .. Place + Quart + Reach_F - 1);

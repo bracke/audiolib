@@ -155,7 +155,7 @@ package body Audiolib.Internal.Codecs.Speex is
          return;
       end if;
       Into.Prepare (Item.Stream.Channels, Count * Size, Descriptions.Float_Samples, 0, Status);
-      if Status /= Ok then
+      if Status /= Ok or else Count = 0 then
          return;
       end if;
       for C in 1 .. Item.Stream.Channels loop

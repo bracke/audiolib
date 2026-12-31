@@ -14,6 +14,7 @@ package body Audiolib.Testing.Test_Playback is
    use type Audiolib.Playback.Player_State;
 
    type Speed_List is array (Positive range <>) of Long_Float;
+   type Frame_List is array (Positive range <>) of Positive;
 
    --  Plays only silence, so a test run is never heard; on a system without a sound output the playing checks
    --  are left out and opening must say why.
@@ -235,6 +236,15 @@ package body Audiolib.Testing.Test_Playback is
       end loop;
       Stretched (2.0, Rate, 440.0, 3 * Rate, Got, Crossings, Peak, Exact, False);
       Check (Got = 24_000 and Crossings in 1_230 .. 1_234, "double pitch across buffer boundaries");
+      --  Nothing is lost at the end, and sound shorter than what is moved at once is heard too.
+      for Speed of Speed_List'[0.5, 0.75, 1.5, 2.0] loop
+         for Frames of Frame_List'[1, 100, 701, 5_000, 20_011] loop
+            Stretched (Speed, Rate, 440.0, Frames, Got, Crossings, Peak, Exact);
+            Check (abs (Long_Float (Got) - Long_Float (Frames) / Speed) <= 1.0,
+                   Frames'Image & " frames at" & Speed'Image & " last" & Got'Image);
+            Check (Frames < 100 or else Peak > 0.4, Frames'Image & " frames at" & Speed'Image & " are heard");
+         end loop;
+      end loop;
    end Speeds;
 
    procedure Player_Speed (T : in out AUnit.Test_Cases.Test_Case'Class) is

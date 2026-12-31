@@ -142,11 +142,13 @@ package body Audiolib.Internal.End_Tags is
                   Has_APE := True;
                else
                   declare
-                     Data : Byte_Array (1 .. Byte_Offset (Size - APE_Footer));
+                     Held : Byte_Block;
+                     Stop : constant Byte_Offset := Byte_Offset (Size - APE_Footer) - 1;
                   begin
-                     Read_Exact (Source, Finish - Size, Data, Got, Diags, Status);
+                     Held.Reserve (Size);
+                     Read_Exact (Source, Finish - Size, Held.Data (0 .. Stop), Got, Diags, Status);
                      if Status = Ok then
-                        Read_Items (Data, U32_LE (Footer, 16));
+                        Read_Items (Held.Data (0 .. Stop), U32_LE (Footer, 16));
                      end if;
                   end;
                   Finish := Finish - Size - Header;

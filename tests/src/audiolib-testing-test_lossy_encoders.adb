@@ -1,6 +1,7 @@
 with Ada.Containers.Indefinite_Vectors;
 with Ada.Containers.Vectors;
 with Ada.Numerics.Long_Elementary_Functions;
+with Interfaces;
 with Audiolib.Buffers;
 with Audiolib.Decoders;
 with Audiolib.Descriptions;
@@ -343,6 +344,48 @@ package body Audiolib.Testing.Test_Lossy_Encoders is
             Round_Trip ((Codec => Codec, Channels => 6, Sample_Rate => 44_100, others => <>), Kind, 10_000, Quality,
                         Bytes);
          end loop;
+      end loop;
+      --  Numbers far beyond full scale, and what is no number, do not stop an encoder.
+      for Codec of Codecs loop
+         declare
+            Coder   : Enc.Encoder;
+            Sound   : Audiolib.Buffers.Buffer;
+            Status  : Status_Code;
+            Packets : Natural := 0;
+            --  Written as bits: what is no number may not be assigned as one.
+            Bits    : array (0 .. 4_999) of Interfaces.Unsigned_64;
+            Values  : Audiolib.Buffers.Float_Samples (0 .. 4_999) with Import, Address => Bits'Address;
+
+            procedure Receive (Packet : Byte_Array; Frames : Natural) is
+               pragma Unreferenced (Frames);
+            begin
+               Check (Packet'Length > 0, "a packet has bytes");
+               Packets := Packets + 1;
+            end Receive;
+         begin
+            for K in Values'Range loop
+               Bits (K) :=
+                 (case K mod 7 is
+                     when 0 => 16#7FF0_0000_0000_0000#,       --  infinite
+                     when 1 => 16#FFF8_0000_0000_0000#,       --  not a number
+                     when 2 => 16#FFEF_FFFF_FFFF_FFFF#,       --  the least there is
+                     when 3 => 16#0000_0000_0000_0001#,       --  the smallest above 0
+                     when 4 => 16#46FF_FFFF_FFFF_FFFF#,
+                     when 5 => 16#C340_0000_0000_0000#,
+                     when others => 0);
+            end loop;
+            Coder.Configure ((Codec => Codec, others => <>), Status);
+            Check_Status (Status, Ok, Codec_Image (Codec) & ": the encoder");
+            Sound.Prepare (2, Values'Length, Audiolib.Descriptions.Float_Samples, 0, Status);
+            Check_Status (Status, Ok, "a buffer");
+            Sound.Put (1, 0, Values);
+            Sound.Put (2, 0, Values);
+            Sound.Set_Frames (Values'Length);
+            Coder.Encode (Sound, Receive'Access, Status);
+            Check_Status (Status, Ok, Codec_Image (Codec) & ": impossible samples");
+            Coder.Finish (Receive'Access, Status);
+            Check (Status = Ok and then Packets > 0, Codec_Image (Codec) & ": the end of impossible samples");
+         end;
       end loop;
    end Odd_Sound;
 

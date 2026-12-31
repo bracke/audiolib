@@ -41,10 +41,11 @@ package body Audiolib.Internal.Flash_Sound is
       return Natural (Result);
    end ADPCM_Frames;
 
-   procedure Decode_ADPCM (Packet : Byte_Array; Channels : Positive; Into : out Sample_Array) is
+   procedure Decode_ADPCM (Packet : Byte_Array; Channels, Frames : Positive; Into : in out Buffers.Buffer) is
+      Portion : constant := 1_024;   --  frames handed over at a time
+      Ready  : array (1 .. 2) of Buffers.Integer_Samples (0 .. Portion - 1) := [others => [others => 0]];
       Width  : constant Positive := Code_Bits (Packet);
-      Frames : constant Natural := Into'Length / Channels;
-      Sign   : constant Unsigned_32 := Shift_Left (1, Width - 1);
+      Sign  : constant Unsigned_32 := Shift_Left (1, Width - 1);
       Reader : MSB_Bits.Reader;
       Value  : array (1 .. 2) of Integer := [others => 0];
       Index  : array (1 .. 2) of Natural range 0 .. 88 := [others => 0];
@@ -80,7 +81,10 @@ package body Audiolib.Internal.Flash_Sound is
                   Index (C) := Integer'Max (0, Integer'Min (88, Index (C) + Moves (Width, Natural (Size))));
                end;
             end if;
-            Into (Into'First + (C - 1) * Frames + F) := Value (C);
+            Ready (C) (F mod Portion) := Buffers.Sample_32 (Value (C));
+            if F mod Portion = Portion - 1 or else F = Frames - 1 then
+               Into.Put (C, F - F mod Portion, Ready (C) (0 .. F mod Portion));
+            end if;
          end loop;
       end loop;
    end Decode_ADPCM;

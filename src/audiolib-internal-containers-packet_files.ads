@@ -1,5 +1,6 @@
 with Ada.Containers.Vectors;
 with Audiolib.Internal.Codecs;
+with Audiolib.Internal.Reads;
 
 --  What the readers of files made of packets have in common: a table of the packets, reading and seeking through it.
 package Audiolib.Internal.Containers.Packet_Files is
@@ -28,6 +29,7 @@ package Audiolib.Internal.Containers.Packet_Files is
       Held     : Integer := -1;
       Followed : Integer := -1;
       Failure  : Status_Code := Ok;  --  of packet Held
+      Bytes    : Reads.Byte_Block;   --  room for a packet's bytes
    end record;
 
    overriding procedure Read

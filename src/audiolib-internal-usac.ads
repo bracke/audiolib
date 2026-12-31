@@ -171,7 +171,8 @@ private
 
    function Initialized (Item : Decoder) return Boolean is (Item.Ready);
    function Sample (Item : Decoder; Channel : Positive; Index : Natural) return Float is
-     (Float ((if Widened (Item.Config) then Item.Channels (Channel).Wide (Index)
-              else Item.Channels (Channel).Output (Index)) / 32_768.0));
+     (Float (Long_Float'Max (-1.0E+30, Long_Float'Min (1.0E+30,
+        (if Widened (Item.Config) then Item.Channels (Channel).Wide (Index)
+         else Item.Channels (Channel).Output (Index)))) / 32_768.0));
 
 end Audiolib.Internal.USAC;

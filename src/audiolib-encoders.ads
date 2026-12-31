@@ -38,7 +38,8 @@ package Audiolib.Encoders is
    --  @field Positions The loudspeaker of each channel of the buffers, as descriptions have them. Without them the
    --  channels are taken to be in the codec's order.
    --  @field Bits The bits of a sample: 4 to 32 for FLAC, 16, 20, 24 or 32 for ALAC. For PCM the layout says it, and
-   --  AAC, Vorbis and Opus take any samples.
+   --  AAC, Vorbis and Opus take any samples, those beyond 16 times full scale as if they were there. What is not a
+   --  number counts as 0.
    --  @field Layout How PCM samples are stored.
    --  @field Block_Frames The sample frames of a packet, 0 for the usual number: 4096, for AAC
    --  1024 and for Opus 960, which have no other. Vorbis chooses its own.
@@ -152,7 +153,8 @@ private
       Total  : Frame_Count := 0;
       Told   : Frame_Count := 0;
       Float  : Boolean := False;
-      Ended  : Boolean := False;
+      Lossy  : Boolean := False;
+      Ended : Boolean := False;
       Diags  : Audiolib.Diagnostics.Diagnostic_List;
    end record;
 

@@ -676,11 +676,13 @@ package body Audiolib.Internal.WMA_Standard is
       Silent  : Boolean := False;
       Good    : Boolean := True;
       Fits    : Boolean := True;
-      Lost    : Boolean := False;
+      Gapped  : Boolean := False;             --  packets are missing before this one
+      Lost    : Boolean := False;             --  they are, or the packet before could not be decoded
       Starts  : Natural := 1;
       Offset  : Natural := 0;
       Begun   : constant Boolean := Item.Begun;
       Leading : Natural := 0;                 --  samples given before the first frame that starts in this packet
+      Taken   : constant Natural := Frames (Into);  --  of the packets before
 
       --  Give up; what a later packet needs of this one is gone.
       procedure Fail (Why : WMA_Sound.Failure) is
@@ -688,6 +690,7 @@ package body Audiolib.Internal.WMA_Standard is
          Fault := Why;
          Item.Kept_Bytes := 0;
          Item.Fresh_Sizes := True;
+         Item.Lost := True;
       end Fail;
 
       --  Decode a frame and give it.
@@ -716,24 +719,37 @@ package body Audiolib.Internal.WMA_Standard is
          MSB_Bits.Start (From, Data, Data'First);
          if Item.Reservoir then
             MSB_Bits.Read (From, Data, 4, Value);
-            Lost := Item.Number >= 0 and then Natural (Value) /= (Item.Number + 1) mod 16;
+            Gapped := not Item.Lost and then Item.Number >= 0 and then Natural (Value) /= (Item.Number + 1) mod 16;
+            Lost := Item.Lost or else Gapped;
+            if Lost then
+               Reset (Item);
+               Item.Begun := True;
+            end if;
             Item.Number := Natural (Value);
             MSB_Bits.Read (From, Data, 4, Value);
             Starts := Natural (Value);
+            if Starts = 0 then
+               --  No frame ends here, and no offset follows: the packet is the middle of the frame that is kept.
+               Where.Strays := Begun and then not Lost;
+               if Item.Kept_Bytes > 0 then
+                  if Item.Kept_Bytes + Data'Length - 1 > Max_Kept then
+                     Fail (Damaged);
+                     return;
+                  end if;
+                  Item.Kept (Item.Kept_Bytes .. Item.Kept_Bytes + Data'Length - 2) :=
+                    Data (Data'First + 1 .. Data'Last);
+                  Item.Kept_Bytes := Item.Kept_Bytes + Data'Length - 1;
+               end if;
+               if Gapped then
+                  Fault := Gap;
+               end if;
+               return;
+            end if;
             MSB_Bits.Read (From, Data, Item.Offset_Bits + 3, Value);
             Offset := Natural (Value);
             if Offset > 8 * Item.Align - 8 - (Item.Offset_Bits + 3) then
                Fail (Damaged);
                return;
-            end if;
-            if Lost then
-               declare
-                  Number : constant Integer := Item.Number;
-               begin
-                  Reset (Item);
-                  Item.Number := Number;
-                  Item.Begun := True;
-               end;
             end if;
             if Item.Kept_Bytes > 0 then
                --  The frame that began in the packet before.
@@ -797,13 +813,13 @@ package body Audiolib.Internal.WMA_Standard is
             end;
          end if;
          declare
-            Dropped : constant Natural := Natural'Min (Item.To_Drop, Frames (Into));
+            Dropped : constant Natural := Natural'Min (Item.To_Drop, Frames (Into) - Taken);
          begin
-            Drop_First (Into, Dropped);
+            Drop_From (Into, Taken, Dropped);
             Item.To_Drop := Item.To_Drop - Dropped;
             Where.Early := Where.Early - Dropped;
          end;
-         if Fault = No_Problem and then Lost then
+         if Fault = No_Problem and then Gapped then
             Fault := Gap;
          end if;
       end;

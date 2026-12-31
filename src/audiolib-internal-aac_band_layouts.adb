@@ -112,7 +112,7 @@ package body Audiolib.Internal.AAC_Band_Layouts is
 
    procedure Make_Layout (Head : Header; Rate : Positive; Rules : Rule_Set; Item : out Layout; Valid : out Boolean) is
       --  With four times the rate, the bands are laid out as for half of it, twice as wide.
-      Based   : constant Positive := (if Rules = Unified_Quadruple then Rate / 2 else Rate);
+      Based   : constant Positive := (if Rules = Unified_Quadruple then (Rate + 1) / 2 else Rate);
       Width   : constant Positive := (if Rules = Unified_Quadruple then 64 else 128);
       Listed  : constant Positive := (if Rules = AAC then Rate else Listed_Rate (Based));
       Row     : constant Positive :=
@@ -270,7 +270,7 @@ package body Audiolib.Internal.AAC_Band_Layouts is
         + (if Rules /= AAC and then Listed = 40_000 then At_40000 (Head.Start_Code)
            else T.First_Band_Offset (Row, Head.Start_Code));
       High := (Hertz (Based) * 2 * Width + Based / 2) / Based;
-      if Low < 1 or else High > 63 then
+      if Low < 1 or else High not in 1 .. 63 then
          Valid := False;
          return;
       end if;

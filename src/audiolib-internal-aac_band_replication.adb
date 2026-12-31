@@ -553,10 +553,10 @@ package body Audiolib.Internal.AAC_Band_Replication is
             C22 := C22 + Low (S - 2, B).Re ** 2 + Low (S - 2, B).Im ** 2;
          end loop;
          D := C22 * C11 - (C12.Re ** 2 + C12.Im ** 2) / 1.000001;
-         if D > 0.0 then
+         if D > 1.0E-60 then
             A1 := (1.0 / D) * (C01 * C12 - C11 * C02);
          end if;
-         if C11 > 0.0 then
+         if C11 > 1.0E-60 then
             A0 := (-1.0 / C11) * (C01 + A1 * Conjugate (C12));
          end if;
          if A0.Re ** 2 + A0.Im ** 2 >= 16.0 or else A1.Re ** 2 + A1.Im ** 2 >= 16.0 then

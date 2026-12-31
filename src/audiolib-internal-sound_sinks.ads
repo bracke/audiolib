@@ -23,6 +23,10 @@ package Audiolib.Internal.Sound_Sinks is
    procedure Drop_Last (Item : in out Sink; Count : Natural)
      with Pre => Count <= Frames (Item);
 
+   --  Leave out Count samples from First (counted from 0) on; those behind them move up.
+   procedure Drop_From (Item : in out Sink; First, Count : Natural)
+     with Pre => First <= Frames (Item) and then Count <= Frames (Item) - First;
+
    function Frames (Item : Sink) return Natural;
 
    --  Samples First .. First + Into'Length - 1 of a channel.

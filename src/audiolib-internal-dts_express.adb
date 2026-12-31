@@ -167,14 +167,17 @@ package body Audiolib.Internal.DTS_Express is
 
    --  Whether Count bits are left. If not, the rest is passed over.
    function Enough (R : in out LSB_Bits.Reader; Data : Byte_Array; Count : Positive) return Boolean is
-      Left : constant Long_Long_Integer := Bits_Left (R, Data);
+      Left : Long_Long_Integer := Bits_Left (R, Data);
    begin
       if LSB_Bits.Overrun (R) then
          raise Failed;
       elsif Left >= Long_Long_Integer (Count) then
          return True;
       end if;
-      LSB_Bits.Skip (R, Data, Natural (Left));
+      while Left > 0 loop
+         LSB_Bits.Skip (R, Data, Natural (Long_Long_Integer'Min (Left, 32)));
+         Left := Left - Long_Long_Integer'Min (Left, 32);
+      end loop;
       return False;
    end Enough;
 

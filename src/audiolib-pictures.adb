@@ -45,6 +45,60 @@ package body Audiolib.Pictures is
         (Pos + Name'Length - 1 <= Natural (Last) and then
          (for all I in Name'Range => Num (Pos + I - Name'First, 1) = Character'Pos (Name (I))));
 
+      --  Hand over the image of a FLAC picture block in Data (First .. Stop), when its lengths fit.
+      procedure Picture (First : Positive; Stop : Natural) is
+         --  The four bytes at At_Byte as a length, or more than there is.
+         function Length_At (At_Byte : Positive) return Natural is
+           (if At_Byte > Stop - 3 or else Num (At_Byte, 1) >= 128 then Natural'Last else Num (At_Byte, 4));
+         At_Byte : Natural := First + 4;
+         Size    : Natural;
+      begin
+         --  The kind of the picture, its MIME type, a description, four numbers, and the image.
+         for Part in 1 .. 2 loop
+            Size := (if Stop < 4 then Natural'Last else Length_At (At_Byte));
+            if Size > Stop - At_Byte - 3 then
+               return;
+            end if;
+            At_Byte := At_Byte + 4 + Size;
+         end loop;
+         if At_Byte > Stop - 19 then
+            return;
+         end if;
+         At_Byte := At_Byte + 16;
+         Size := Length_At (At_Byte);
+         if Size in 1 .. Stop - At_Byte - 3 then
+            Extract (At_Byte + 4, Size);
+         end if;
+      end Picture;
+
+      --  Go from one metadata block to the next; each picture is read by itself.
+      procedure Flac is
+         --  What Flac_Tags writes at most, and room for a description.
+         Largest : constant := 8_388_608 + 65_536;
+         At_Pos  : Audiolib.Byte_Count := 4;
+         Kind    : Natural;
+         Size    : Stream_Element_Offset;
+      begin
+         while File.Size - At_Pos >= 4 loop
+            File.Read_At (At_Pos, Data (1 .. 4), Last, Status);
+            exit when Status /= Audiolib.Ok or else Natural (Last) /= 4;
+            Kind := Num (1, 1);
+            Size := Stream_Element_Offset (Num (2, 3));
+            exit when Audiolib.Byte_Count (Size) > File.Size - At_Pos - 4;
+            if Kind mod 128 = 6 and then Size in 1 .. Largest then
+               if Size > Data'Length then
+                  Free (Data);
+                  Data := new Audiolib.Byte_Array (1 .. Size);
+               end if;
+               File.Read_At (At_Pos + 4, Data (1 .. Size), Last, Status);
+               exit when Status /= Audiolib.Ok or else Stream_Element_Offset (Last) /= Size;
+               Picture (1, Natural (Size));
+            end if;
+            exit when Accepted or else Kind >= 128;
+            At_Pos := At_Pos + 4 + Audiolib.Byte_Count (Size);
+         end loop;
+      end Flac;
+
       --  Skip large media payloads by seeking from one atom header to the next.
       procedure MP4 is
          subtype Offset is Audiolib.Byte_Count;
@@ -114,7 +168,7 @@ package body Audiolib.Pictures is
          end Length_Field;
          Key : constant String := "METADATA_BLOCK_PICTURE=";
          Alphabet : constant String := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-         Len, Count, Bits, Acc, Out_Pos, J : Natural := 0;
+         Len, Count, Bits, Acc, Out_Pos : Natural := 0;
       begin
          Len := Length_Field;
          Pos := Pos + Len;
@@ -127,6 +181,10 @@ package body Audiolib.Pictures is
               (for all K in Key'Range =>
                  Ada.Characters.Handling.To_Upper (Character'Val (Num (Pos + K - 1, 1))) = Key (K))
             then
+               --  The picture replaces the beginning of the packet; it is shorter than its code, so what follows stays.
+               Bits := 0;
+               Acc := 0;
+               Out_Pos := 0;
                for K in Pos + Key'Length .. Pos + Len - 1 loop
                   declare
                      C : constant Character := Character'Val (Num (K, 1));
@@ -134,7 +192,8 @@ package body Audiolib.Pictures is
                   begin
                      exit when C = '=';
                      if V = 0 then
-                        return;
+                        Out_Pos := 0;
+                        exit;
                      end if;
                      Acc := Acc * 64 + V - 1;
                      Bits := Bits + 6;
@@ -146,13 +205,8 @@ package body Audiolib.Pictures is
                      end if;
                   end;
                end loop;
-               J := 9 + Num (5, 4);
-               J := J + 20 + Num (J, 4);
-               Len := Num (J, 4);
-               if Len > 0 and then J + 3 + Len <= Out_Pos then
-                  Extract (J + 4, Len);
-               end if;
-               return;
+               Picture (1, Out_Pos);
+               exit when Accepted;
             end if;
             Pos := Pos + Len;
          end loop;
@@ -200,29 +254,14 @@ package body Audiolib.Pictures is
       end Ogg;
 
       procedure Parse is
-         Pos, Len, Stop, J, Encoding, Step : Natural;
+         Pos, Len, Stop, Behind, J, Encoding, Step : Natural;
       begin
          if Tag (5, "ftyp") then
             MP4;
          elsif Tag (1, "OggS") then
             Ogg;
          elsif Tag (1, "fLaC") then
-            Pos := 5;
-            while Pos + 3 <= Natural (Last) loop
-               Len := Num (Pos + 1, 3);
-               if Num (Pos, 1) mod 128 = 6 then
-                  Stop := Pos + 4 + Len;
-                  J := Pos + 12 + Num (Pos + 8, 4);
-                  J := J + 20 + Num (J, 4);
-                  Len := Num (J, 4);
-                  if J + 4 + Len <= Stop then
-                     Extract (J + 4, Len);
-                  end if;
-                  return;
-               end if;
-               exit when Num (Pos, 1) >= 128;
-               Pos := Pos + 4 + Len;
-            end loop;
+            Flac;
          elsif Num (1, 3) = 16#494433# and then Num (4, 1) in 3 .. 4 and then Num (6, 1) = 0 then
             Pos := 11;
             Stop := Natural'Min (Natural (Last) + 1, Pos + Num (7, 4, 128));
@@ -233,19 +272,19 @@ package body Audiolib.Pictures is
                   Encoding := Num (Pos + 10, 1);
                   Step := (if Encoding in 1 .. 2 then 2 else 1);
                   J := Pos + 11;
-                  Stop := Pos + 10 + Len;
-                  while J < Stop and then Num (J, 1) /= 0 loop
+                  Behind := Pos + 10 + Len;
+                  while J < Behind and then Num (J, 1) /= 0 loop
                      J := J + 1;
                   end loop;
                   J := J + 2;
-                  while J + Step <= Stop and then Num (J, Step) /= 0 loop
+                  while J + Step <= Behind and then Num (J, Step) /= 0 loop
                      J := J + Step;
                   end loop;
                   J := J + Step;
-                  if J < Stop then
-                     Extract (J, Stop - J);
+                  if J < Behind then
+                     Extract (J, Behind - J);
+                     exit when Accepted;
                   end if;
-                  return;
                end if;
                Pos := Pos + 10 + Len;
             end loop;

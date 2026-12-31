@@ -161,6 +161,7 @@ package body Audiolib.Internal.WavPack is
    Packed_Samples        : constant := 16#0A#;
    Extra_Bits            : constant := 16#0C#;
    Channel_Information   : constant := 16#0D#;
+   Limited_Extra_Bits    : constant := 16#2C#;
    Sample_Rate           : constant := 16#27#;
 
    Rates : constant array (Unsigned_32 range 0 .. 14) of Positive :=
@@ -263,6 +264,13 @@ package body Audiolib.Internal.WavPack is
       Main_Bits, More  : Bits.Reader;
       Have_More        : Boolean := False;
       More_Checksum    : Unsigned_32 := 0;
+
+      --  Extra bits of the newer kind leave out what no sample has: of integers the bits beyond Widest, of
+      --  floating-point numbers the lowest bits, which are Low_Zeros zeros at least and Most_Ones others at most.
+      --  0 says nothing.
+      Newer              : Boolean := False;
+      Widest               : Natural := 0;
+      Low_Zeros, Most_Ones : Natural := 0;
 
       --  Integers of more bits than are coded, or with low bits that are all alike.
       Extra_Count : Natural := 0;
@@ -422,10 +430,11 @@ package body Audiolib.Internal.WavPack is
                end if;
             when Packed_Samples =>
                Main := Item;
-            when Extra_Bits =>
+            when Extra_Bits | Limited_Extra_Bits =>
                if Length > 4 then
                   Extra := Item;
                   Have_More := True;
+                  Newer := Item.Kind = Limited_Extra_Bits;
                end if;
             when others =>
                null;
@@ -689,17 +698,24 @@ package body Audiolib.Internal.WavPack is
       function Whole (Number : Integer_32) return Integer_32 is
          Value : Unsigned_32 := Raw (Number);
          Low   : Unsigned_32;
+         Count : Natural;
       begin
          if Extra_Count > 0 then
             Value := Shift_Left (Value, Extra_Count);
             if Have_More then
-               Bits.Read (More, Parts (Extra.First .. Extra.Last), Extra_Count, Low);
-               Value := Value or Low;
-               More_Sum := More_Sum * 9 + (Value and 16#FFFF#) * 3 + Shift_Right (Value, 16);
+               Count := Extra_Count;
+               if Widest > 0 then
+                  --  Large numbers have fewer extra bits, in the upper places.
+                  Low := (if Number < 0 then not Raw (Number) else Raw (Number));
+                  Count := Integer'Min (Count, Integer'Max (0, Widest - (if Low = 0 then 0 else Log_2 (Low) + 1)));
+               end if;
+               Bits.Read (More, Parts (Extra.First .. Extra.Last), Count, Low);
+               Value := Value or Shift_Left (Low, Extra_Count - Count);
             end if;
          end if;
          Low := (Value and Fill_And) or Fill_Or;
          Value := Shift_Left (Value + Low, Fill_Shift) - Low;
+         More_Sum := More_Sum * 9 + (Value and 16#FFFF#) * 3 + Shift_Right (Value, 16);
          if Hybrid then
             Value := Raw (Integer_32 (Integer_64'Max (Smallest, Integer_64'Min (Largest,
                                                                               Integer_64 (Signed (Value))))));
@@ -720,6 +736,7 @@ package body Audiolib.Internal.WavPack is
          Negative : Boolean := False;
          Exponent : Natural := Float_Exponent;
          Shift    : Natural;
+         Empty    : Natural;   --  the low bits that are zeros without saying so
 
          function Flag (Mask : Natural) return Boolean is ((Unsigned_32 (Float_Flags) and Unsigned_32 (Mask)) /= 0);
       begin
@@ -745,7 +762,11 @@ package body Audiolib.Internal.WavPack is
                   if Flag (1) or else (Have_More and then Flag (2) and then More_Bits (1) = 1) then
                      Size := Size or (Shift_Left (1, Shift) - 1);
                   elsif Have_More and then Flag (4) then
-                     Size := Size or More_Bits (Shift);
+                     Empty := (if Most_Ones > 0 and then Shift > Most_Ones then Shift - Most_Ones else 0);
+                     Empty := Natural'Max (Empty, Natural'Min (Low_Zeros, Shift));
+                     if Shift > Empty then
+                        Size := Size or Shift_Left (More_Bits (Shift - Empty), Empty);
+                     end if;
                   end if;
                end if;
             end if;
@@ -795,6 +816,12 @@ package body Audiolib.Internal.WavPack is
       if Have_More then
          Bits.Start (More, Parts (Extra.First .. Extra.Last), Extra.First);
          More_Checksum := More_Bits (32);
+         if Newer and then As_Float then
+            Low_Zeros := Natural (More_Bits (5));
+            Most_Ones := Natural (More_Bits (5));
+         elsif Newer then
+            Widest := Natural (More_Bits (5));
+         end if;
       end if;
       declare
          Ints   : array (0 .. 1) of Buffers.Integer_Samples (0 .. 511) := [others => [others => 0]];

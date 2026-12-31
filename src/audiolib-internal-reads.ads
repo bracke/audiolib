@@ -1,9 +1,22 @@
+with Ada.Finalization;
 with Interfaces;
 with Audiolib.Diagnostics;
 with Audiolib.Sources;
 
 --  Exact reads from a source and little- and big-endian field access.
 package Audiolib.Internal.Reads is
+
+   type Byte_Access is access Byte_Array;
+
+   --  Bytes on the heap, kept from one packet to the next: a packet may be larger than a task's stack.
+   type Byte_Block is new Ada.Finalization.Limited_Controlled with record
+      Data : Byte_Access;  --  null, or indexed from 0
+   end record;
+
+   --  Make room for at least Size bytes; what was held is lost. Storage_Error when there is no memory.
+   procedure Reserve (Item : in out Byte_Block; Size : Byte_Count);
+
+   overriding procedure Finalize (Item : in out Byte_Block);
 
    --  Read Into'Length bytes at Offset. A short read gives Truncated (diagnostic Source_Short_Read) with
    --  Got bytes valid; a failing source gives Io_Error (Source_Read_Failed).

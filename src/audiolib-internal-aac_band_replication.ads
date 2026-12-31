@@ -15,7 +15,8 @@ package Audiolib.Internal.AAC_Band_Replication is
    --  sample will be used, so nothing is made above half of what the rate allows.
    procedure Start (Item : in out Element; Rate : Positive; Pair, Compact, Halved : Boolean);
 
-   --  Forget the signal, but not how the bands are laid out: streams repeat that only now and then.
+   --  Forget the signal and how the bands are laid out. Nothing is added until the stream repeats its header: what came
+   --  before that would depend on where decoding began, and a seek would not give the samples of the linear decode.
    procedure Reset (Item : in out Element);
 
    --  Read the payload for the next frame, without the four bits that say what it is. Damaged ones are left out.

@@ -42,21 +42,31 @@ package body Audiolib.Internal.Containers.WavPack is
       Stated  : Frame_Count := 0;
       Is_Stated : Boolean := False;
 
+      --  Bytes read ahead while looking for a signature, from Ahead_At on, up to Ahead (Last). They are kept, so a file
+      --  full of false signatures is still read once.
+      Ahead    : Byte_Array (0 .. 65_535);
+      Ahead_At : Byte_Count := 0;
+      Last     : Byte_Offset := -1;
+
       --  Go to the next block signature from Place on, or to the end.
       procedure Resume is
-         Window : Byte_Array (0 .. 65_535);
-         Last   : Byte_Offset;
       begin
          while Finish - Place >= W.Header_Bytes loop
-            Source.Read_At (Place, Window, Last, Status);
-            exit when Status /= Ok or else Last < 3;
-            for K in 0 .. Last - 3 loop
-               if Window (K) = Character'Pos ('w') and then Four_CC (Window, Natural (K)) = "wvpk" then
-                  Place := Place + Byte_Count (K);
+            if Place < Ahead_At or else Place - Ahead_At + 3 > Byte_Count'Base (Last) then
+               Ahead_At := Place;
+               Source.Read_At (Place, Ahead, Last, Status);
+               if Status /= Ok or else Last < 3 then
+                  Last := -1;
+                  exit;
+               end if;
+            end if;
+            for K in Byte_Offset (Place - Ahead_At) .. Last - 3 loop
+               if Ahead (K) = Character'Pos ('w') and then Four_CC (Ahead, Natural (K)) = "wvpk" then
+                  Place := Ahead_At + Byte_Count (K);
                   return;
                end if;
             end loop;
-            Place := Place + Byte_Count (Last) - 2;
+            Place := Ahead_At + Byte_Count (Last) - 2;
          end loop;
          Place := Finish;
       end Resume;
@@ -130,13 +140,14 @@ package body Audiolib.Internal.Containers.WavPack is
          D.Add (Diags, D.Wavpack_Truncated, D.Warning, "the file states another length than its blocks have");
       end if;
       declare
-         First : Byte_Array (0 .. Byte_Offset (Item.Places (0).Bytes) - 1);
+         Stop : constant Byte_Offset := Byte_Offset (Item.Places (0).Bytes) - 1;
       begin
-         Read_Exact (Source.all, Item.Places (0).Offset, First, Got, Diags, Status);
+         Item.Bytes.Reserve (Byte_Count (Item.Places (0).Bytes));
+         Read_Exact (Source.all, Item.Places (0).Offset, Item.Bytes.Data (0 .. Stop), Got, Diags, Status);
          if Status /= Ok then
             return;
          end if;
-         Codecs.WavPack.Examine (First, Samples, Stream, Result);
+         Codecs.WavPack.Examine (Item.Bytes.Data (0 .. Stop), Samples, Stream, Result);
       end;
       if Result /= W.No_Problem then
          Codecs.WavPack.Report (Result, True, Diags, Status);

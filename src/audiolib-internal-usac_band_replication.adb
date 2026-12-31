@@ -715,10 +715,10 @@ package body Audiolib.Internal.USAC_Band_Replication is
          C22 := C22 + Power (Signal (S - 2));
       end loop;
       D := C22 * C11 - Power (C12) / 1.000001;
-      if D > 0.0 then
+      if D > 1.0E-60 then
          Far := (1.0 / D) * (C01 * C12 - C11 * C02);
       end if;
-      if C11 > 0.0 then
+      if C11 > 1.0E-60 then
          Near := (-1.0 / C11) * (C01 + Far * Conjugate (C12));
       end if;
       if Power (Near) >= 16.0 or else Power (Far) >= 16.0 then

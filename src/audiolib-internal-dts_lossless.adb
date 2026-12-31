@@ -962,6 +962,11 @@ package body Audiolib.Internal.DTS_Lossless is
                   return;
                end if;
                Shift := 24 - Set.Sample_Bits + Low_Width (Self, Set.Content (0), C);
+               if Shift > 31 then
+                  --  Nothing of the core would be left: no encoder does that.
+                  Result := Bad_Sizes;
+                  return;
+               end if;
                Place := Plane (Self, Set, C, 0);
                Undo := (if Later > 0 then Self.Sets (Later).Unscales (Set.Before + C) else 0);
                for N in 0 .. Self.Band_Frames - 1 loop

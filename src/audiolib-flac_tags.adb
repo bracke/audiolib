@@ -43,6 +43,7 @@ package body Audiolib.Flac_Tags is
       Result : Unbounded_String := To_Unbounded_String ("fLaC");
       Last_Block : Positive := 1;
       Found : Boolean := False;
+      Placed : Boolean := False;
       procedure Fail (Code : Status_Code) is
       begin
          Status := Code;
@@ -114,6 +115,25 @@ package body Audiolib.Flac_Tags is
          Append (Result, Word (Count, True));
          Append (Result, Fields);
       end Comments;
+
+      --  The new front cover, once.
+      procedure Put_Cover is
+      begin
+         if Key /= Front_Cover or else V = "" or else Placed then
+            return;
+         end if;
+         Placed := True;
+         declare
+            Picture : constant String := Internal.Front_Picture (V);
+         begin
+            if Picture = "" then
+               raise Invalid;
+            end if;
+            Block (6, Picture'Length + V'Length);
+            Append (Result, Picture);
+         end;
+         Append (Result, V);
+      end Put_Cover;
    begin
       Header := Null_Unbounded_String;
       Consumed := 0;
@@ -159,6 +179,10 @@ package body Audiolib.Flac_Tags is
             elsif Kind = 6 and N < 4 then
                raise Bad;
             elsif Kind /= 6 or else Key /= Front_Cover or else S (P .. P + 3) /= Word (3) then
+               if Kind = 6 then
+                  --  Many programs show the first picture, so the cover goes before the others.
+                  Put_Cover;
+               end if;
                Block (Kind, N);
                Append (Result, S (P .. P + N - 1));
             end if;
@@ -166,18 +190,8 @@ package body Audiolib.Flac_Tags is
             exit when Code >= 128;
          end;
       end loop;
-      if Key = Front_Cover and V /= "" then
-         declare
-            Picture : constant String := Internal.Front_Picture (V);
-         begin
-            if Picture = "" then
-               raise Invalid;
-            end if;
-            Block (6, Picture'Length + V'Length);
-            Append (Result, Picture);
-         end;
-         Append (Result, V);
-      elsif Key /= Front_Cover and not Found and V /= "" then
+      Put_Cover;
+      if Key /= Front_Cover and not Found and V /= "" then
          Comments (Word (8, True) & "Audiolib" & Word (0));
       end if;
       Replace_Element (Result, Last_Block, Character'Val (128 + Character'Pos (Element (Result, Last_Block))));

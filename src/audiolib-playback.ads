@@ -83,7 +83,7 @@ package Audiolib.Playback is
    --  @param Item The output.
    --  @param Samples The samples, with the channel count the output was opened for.
    --  @param Status Ok; Invalid_State when closed; Invalid_Argument for another channel count; Io_Error when
-   --  the host failed (see Reason).
+   --  the host failed (see Reason); Out_Of_Memory.
    procedure Write (Item : in out Output; Samples : Buffers.Buffer; Status : out Status_Code);
 
    --  Queue interleaved signed 16-bit little-endian samples; waits while the host's queue is full.

@@ -428,7 +428,8 @@ stays normative; this file records how its open points were read.
   passed over; the position goes on by its length.
 - **WavPack** exponents and logarithms come from the formulas that the tables of the format round; every value equals them.
   Blocks of one frame are joined by the flags of its first and last block. A block may state another number of samples than
-  the file's header; the blocks count.
+  the file's header; the blocks count. The bits below the coded ones come in two kinds; the newer says how wide the widest number
+  is, or how many low bits are zeros, and leaves those bits out.
 - **WavPack lossy** blocks give what they hold: the correction file is not looked for. 32-bit float samples are returned as
   they are, but numbers that are not finite become 0.
 - **WavPack in Matroska** has no block headers, only the sample count, flags, checksum and, with several blocks, their size.

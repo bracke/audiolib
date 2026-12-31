@@ -47,8 +47,10 @@ package body Audiolib.Internal.Containers.Ogg is
    function Starts_With (Data : Byte_Array; Prefix : Byte_Array) return Boolean is
      (Data'Length >= Prefix'Length and then Data (Data'First .. Data'First + Prefix'Length - 1) = Prefix);
 
+   --  A page's position, or -1 when it has none. No real one comes near 2 ** 62; without such values, adding the
+   --  frames of a page or a codec's delay cannot overflow.
    function Granule_Of (Header : P.Page_Header) return Integer_64 is
-     (if Header.Granule = P.No_Granule or else Header.Granule > Unsigned_64 (Integer_64'Last) then -1
+     (if Header.Granule > 2 ** 62 then -1
       else Integer_64 (Header.Granule));
 
    overriding procedure Finalize (Item : in out Ogg_Reader) is

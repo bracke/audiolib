@@ -1,10 +1,12 @@
 with Ada.Unchecked_Deallocation;
 with Audiolib.Descriptions;
+with Audiolib.Internal.Reads;
 with Audiolib.Readers;
 
 package body Audiolib.Playback is
 
    use Ada.Strings.Unbounded;
+   use type Byte_Offset;
    use type Hostkit.Audio_Output.Outcome;
    use type Hostkit.Audio_Output.Frame_Count;
 
@@ -90,10 +92,14 @@ package body Audiolib.Playback is
       else
          declare
             Size : constant Byte_Count := Buffers.Interleaved_Bytes (Samples, Buffers.Signed_16);
-            Data : Byte_Array (1 .. Byte_Offset (Size));
+            Held : Internal.Reads.Byte_Block;  --  a caller's buffer may be too long for the stack
          begin
-            Buffers.Interleave (Samples, Buffers.Signed_16, Data);
-            Write_16 (Item, Data, Status);
+            Held.Reserve (Size);
+            Buffers.Interleave (Samples, Buffers.Signed_16, Held.Data (0 .. Byte_Offset (Size) - 1));
+            Write_16 (Item, Held.Data (0 .. Byte_Offset (Size) - 1), Status);
+         exception
+            when Storage_Error =>
+               Status := Out_Of_Memory;
          end;
       end if;
    end Write_Raw;
@@ -354,6 +360,10 @@ package body Audiolib.Playback is
                Stretch.Configure (Rate, Readers.Description (Reader).Channels, Internal.Stretch.Speed_Range (Pace));
                if Current in Playing | Paused then
                   Restart_At (Here);
+               else
+                  --  What was heard so far counts at the old speed.
+                  Run_Frame := Here;
+                  Run_Heard := Sound.Heard;
                end if;
             end;
          end if;

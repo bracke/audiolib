@@ -1043,7 +1043,7 @@ package body Audiolib.Internal.Encoders.Vorbis is
             Share : constant Long_Float := Long_Float (Item.Frames);
             Due   : constant Long_Float := Item.Average * Share;
          begin
-            Item.Settled := Item.Settled + Item.Frames;
+            Item.Settled := Natural'Min (Item.Settled + Item.Frames, Item.Want.Sample_Rate);
             --  Follow the average over some seconds, and quickly in the first one.
             Item.Saved := Long_Float'Max
               (-4.0 * Item.Average * Long_Float (Item.Want.Sample_Rate),

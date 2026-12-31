@@ -61,8 +61,9 @@ package body Audiolib.Internal.Containers.TTA is
          return;
       end if;
       End_Tags.Read (Source.all, Bounds, Info, Finish, Diags);
+      Item.Bytes.Reserve (4 * Byte_Count (Frames) + 4);
       declare
-         Sizes : Byte_Array (0 .. 4 * Byte_Offset (Frames) + 3);
+         Sizes : Byte_Array renames Item.Bytes.Data (0 .. 4 * Byte_Offset (Frames) + 3);
          Size  : Byte_Count;
       begin
          Read_Exact (Source.all, Start + Header'Length, Sizes, Got, Diags, Status);

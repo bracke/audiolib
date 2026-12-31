@@ -60,16 +60,12 @@ package body Audiolib.Internal.Codecs.AAC is
          Byte ((if Rate mod 2 = 1 then 128 else 0) + Channel_Configuration * 8)];
    end Plain_Setup;
 
-   procedure Prepare
-     (Core   : in out Internal.AAC.Decoder;
-      Config : Internal.AAC.Configuration;
+   procedure Check
+     (Config : Internal.AAC.Configuration;
       Bounds : Limits.Limits;
-      Info   : out Descriptions.Description;
       Diags  : in out Diagnostics.Diagnostic_List;
       Status : out Status_Code) is
    begin
-      Info := (others => <>);
-      Info.Codec := Audiolib.AAC;
       Status := Over_Limit;
       if A.Output_Channels (Config) > Bounds.Max_Channels then
          D.Add (Diags, D.Generic_Limit, D.Error, "the AAC stream has more channels than Max_Channels");
@@ -82,6 +78,23 @@ package body Audiolib.Internal.Codecs.AAC is
          return;
       elsif A.Memory (Config) > Bounds.Max_Decoder_Memory then
          D.Add (Diags, D.Generic_Limit, D.Error, "the AAC decoder exceeds Max_Decoder_Memory");
+         return;
+      end if;
+      Status := Ok;
+   end Check;
+
+   procedure Prepare
+     (Core   : in out Internal.AAC.Decoder;
+      Config : Internal.AAC.Configuration;
+      Bounds : Limits.Limits;
+      Info   : out Descriptions.Description;
+      Diags  : in out Diagnostics.Diagnostic_List;
+      Status : out Status_Code) is
+   begin
+      Info := (others => <>);
+      Info.Codec := Audiolib.AAC;
+      Check (Config, Bounds, Diags, Status);
+      if Status /= Ok then
          return;
       end if;
       Core.Initialize_For (Config);

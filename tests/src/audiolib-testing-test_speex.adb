@@ -283,6 +283,19 @@ package body Audiolib.Testing.Test_Speex is
       Check_Status (S, Invalid_Argument, "neither a header nor a rate");
       Audiolib.Decoders.From_Container ("speex", No_Bytes, 8_000, 3, 0, Config, Diags, S);
       Check_Status (S, Invalid_Argument, "three channels");
+      --  An empty packet before any other.
+      declare
+         D : Audiolib.Decoders.Decoder;
+         B : Audiolib.Buffers.Buffer;
+      begin
+         Audiolib.Decoders.From_Container ("speex", No_Bytes, 8_000, 1, 0, Config, Diags, S);
+         D.Configure (Config, S);
+         Check_Status (S, Ok, "a decoder for an empty packet");
+         D.Decode (No_Bytes, B, S);
+         Check (S in Ok | Malformed | Truncated and then B.Frames = 0, "an empty packet gives nothing: " & S'Image);
+         D.Decode (Packets (Narrow) (Packets (Narrow).First_Index + 2), B, S);
+         Check (S = Ok and then B.Frames > 0, "the packet after an empty one is decoded");
+      end;
    end Packet_Decoding;
 
    ---------------------------------------------------------------------------------------------------------------

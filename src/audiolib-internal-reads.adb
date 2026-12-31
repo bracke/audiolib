@@ -1,7 +1,24 @@
+with Ada.Unchecked_Deallocation;
+
 package body Audiolib.Internal.Reads is
 
    use Interfaces;
    use type Byte_Offset;
+
+   procedure Free is new Ada.Unchecked_Deallocation (Byte_Array, Byte_Access);
+
+   overriding procedure Finalize (Item : in out Byte_Block) is
+   begin
+      Free (Item.Data);
+   end Finalize;
+
+   procedure Reserve (Item : in out Byte_Block; Size : Byte_Count) is
+   begin
+      if Item.Data = null or else Item.Data'Length < Size then
+         Free (Item.Data);
+         Item.Data := new Byte_Array (0 .. Byte_Offset (Byte_Count'Max (Size, 4_096)) - 1);
+      end if;
+   end Reserve;
 
    procedure Read_Exact
      (Source : in out Sources.Source'Class;

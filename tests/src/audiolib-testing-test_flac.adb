@@ -11,7 +11,9 @@ with Audiolib.Decoders;
 with Audiolib.Descriptions;
 with Audiolib.Diagnostics;
 with Audiolib.Limits;
+with Audiolib.Pictures;
 with Audiolib.Readers;
+with Audiolib.Sources;
 with Audiolib.Testing.Support;
 with Audiolib_Fixtures.External;
 with Audiolib_Fixtures.FLAC;
@@ -820,6 +822,39 @@ package body Audiolib.Testing.Test_FLAC is
          Check (St = Ok and Index (B, PNG) > 0, "front cover");
          Audiolib.Flac_Tags.Rewrite (To_String (B), Front_Cover, "", C, N, St, D);
          Check (St = Ok and C = A, "cover round trip");
+         --  Programs show the first picture, so a new front cover goes before the pictures of other kinds. The kind of
+         --  a picture is in the four bytes before the length of its media type.
+         declare
+            Kind   : constant Positive := Index (B, "image/png") - 5;
+            Second : Natural;
+         begin
+            Replace_Element (B, Kind, Character'Val (4));
+            Audiolib.Flac_Tags.Rewrite (To_String (B), Front_Cover, PNG, C, N, St, D);
+            Second := (if St = Ok then Index (C, "image/png", Index (C, "image/png") + 1) else 0);
+            Check (Second > 0, "a front cover beside a back cover");
+            Check (Element (C, Index (C, "image/png") - 5) = Character'Val (3)
+                   and then Element (C, Second - 5) = Character'Val (4), "the front cover comes first");
+            --  Who refuses a picture gets the next one.
+            declare
+               Stream : constant String := To_String (C);
+               Octets : Byte_Array (1 .. Stream'Length) with Import, Address => Stream'Address;
+               File   : Audiolib.Sources.Memory_Source;
+               Calls  : Natural := 0;
+
+               procedure Receive (Image : Byte_Array; Accepted : out Boolean) is
+               begin
+                  Check (Image'Length = PNG'Length, "a whole picture");
+                  Calls := Calls + 1;
+                  Accepted := Calls = 2;
+               end Receive;
+            begin
+               File.Set (Octets);
+               Audiolib.Pictures.Embedded (File, Receive'Access);
+               Check (Calls = 2, "the search goes on until a picture is accepted:" & Calls'Image);
+            end;
+            Audiolib.Flac_Tags.Rewrite (To_String (C), Front_Cover, "", A, N, St, D);
+            Check (St = Ok and then A = B, "the back cover stays when the front cover goes");
+         end;
          Audiolib.Flac_Tags.Rewrite (To_String (A), Front_Cover, "bad", B, N, St, D);
          Check (St = Invalid_Argument, "reject unsupported image");
       end;

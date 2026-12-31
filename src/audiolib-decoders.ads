@@ -197,7 +197,7 @@ package Audiolib.Decoders is
    --  Only Windows Media Audio has such a rest, up to two frames of it; its samples follow the previous ones.
    --  @param Item The decoder.
    --  @param Into The buffer, refilled with the frames (mostly none).
-   --  @param Status Ok; Resource_Exhausted; Invalid_State when not configured.
+   --  @param Status Ok; Out_Of_Memory; Invalid_State when not configured.
    procedure Drain (Item : in out Decoder; Into : in out Buffers.Buffer; Status : out Status_Code);
 
    --  Forget the decoder's history, keeping its configuration.

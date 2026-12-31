@@ -24,6 +24,9 @@ package body Audiolib.Buffers is
      (if Item.Form = Descriptions.Float_Samples then Float_Sample (Item, Channel, Frame)
       else Long_Float (Integer_Sample (Item, Channel, Frame)) / 2.0 ** (Item.Width - 1));
 
+   function Is_Number (Item : Buffer; Channel : Channel_Index; Frame : Natural) return Boolean is
+     (Item.Form = Descriptions.Integer_Samples or else Item.Floats (Place (Item, Channel, Frame))'Valid);
+
    procedure Clear (Item : in out Buffer) is
    begin
       Item.Frame_Total := 0;

@@ -62,6 +62,24 @@ package body Audiolib.Internal.Sound_Sinks is
       Item.Count := Item.Count - Count;
    end Drop_Last;
 
+   procedure Drop_From (Item : in out Sink; First, Count : Natural) is
+   begin
+      if First = 0 then
+         Drop_First (Item, Count);
+      elsif Count > 0 then
+         for C in 0 .. Item.Channels - 1 loop
+            declare
+               Start : constant Natural := C * Item.Room;
+               Hole  : constant Natural := Start + Item.Skipped + First;
+            begin
+               Item.Data (Hole .. Start + Item.Count - Count - 1) :=
+                 Item.Data (Hole + Count .. Start + Item.Count - 1);
+            end;
+         end loop;
+         Drop_Last (Item, Count);
+      end if;
+   end Drop_From;
+
    procedure Get (Item : Sink; Channel : Channel_Index; First : Natural; Into : out MDCT.Real_Array) is
       At_Place : constant Natural := (Channel - 1) * Item.Room + Item.Skipped + First;
    begin

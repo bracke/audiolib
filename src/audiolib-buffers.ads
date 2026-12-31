@@ -74,6 +74,15 @@ package Audiolib.Buffers is
    function Normalised_Sample (Item : Buffer; Channel : Channel_Index; Frame : Natural) return Long_Float
      with Pre => Channel <= Channels (Item) and then Frame < Frames (Item);
 
+   --  Whether a sample is a number: a program may have put infinities and other bit patterns that are none into a
+   --  buffer, which the other functions must not be asked for. Decoders never give any.
+   --  @param Item The buffer.
+   --  @param Channel The channel, from 1.
+   --  @param Frame The frame, from 0.
+   --  @return False for a float sample that is infinite or not a number.
+   function Is_Number (Item : Buffer; Channel : Channel_Index; Frame : Natural) return Boolean
+     with Pre => Channel <= Channels (Item) and then Frame < Frames (Item);
+
    --  Empty the buffer, keeping its storage.
    --  @param Item The buffer.
    procedure Clear (Item : in out Buffer);

@@ -1,8 +1,8 @@
 with Ada.Unchecked_Deallocation;
-with Audiolib.Internal.Reads;
 
 package body Audiolib.Internal.Containers.Packet_Files is
 
+   use type Byte_Offset;
    use type Descriptions.Sample_Kind;
 
    package D renames Audiolib.Diagnostics;
@@ -72,18 +72,23 @@ package body Audiolib.Internal.Containers.Packet_Files is
       for K in From .. Index loop
          declare
             Place : constant Packet_Place := Item.Places (K);
-            Data  : Byte_Array (1 .. Byte_Offset (Place.Bytes));
+            Last  : constant Byte_Offset := Byte_Offset (Place.Bytes) - 1;
             Got   : Natural;
             Quiet : D.Diagnostic_List;
          begin
-            Reads.Read_Exact (Item.Source.all, Place.Offset, Data, Got, Diags, Item.Failure);
+            Item.Bytes.Reserve (Byte_Count (Place.Bytes));
+            Reads.Read_Exact (Item.Source.all, Place.Offset, Item.Bytes.Data (0 .. Last), Got, Diags, Item.Failure);
             if Item.Failure = Ok then
                if K = Index then
-                  Item.Core.Decode (Data, Item.Block, Diags, Item.Failure);
+                  Item.Core.Decode (Item.Bytes.Data (0 .. Last), Item.Block, Diags, Item.Failure);
                else
-                  Item.Core.Decode (Data, Item.Block, Quiet, Item.Failure);
+                  Item.Core.Decode (Item.Bytes.Data (0 .. Last), Item.Block, Quiet, Item.Failure);
                end if;
             end if;
+         exception
+            when Storage_Error =>
+               D.Add (Diags, D.Out_Of_Memory_Condition, D.Error, "the bytes of a packet");
+               Item.Failure := Out_Of_Memory;
          end;
          exit when Item.Failure in Io_Error | Out_Of_Memory;
       end loop;

@@ -4,7 +4,6 @@ with Interfaces;
 with Audiolib.Internal.Codecs.ADPCM;
 with Audiolib.Internal.Codecs.ALAC;
 with Audiolib.Internal.PCM;
-with Audiolib.Internal.Reads;
 with Audiolib.Internal.Text;
 
 package body Audiolib.Internal.Containers.CAF is
@@ -139,21 +138,26 @@ package body Audiolib.Internal.Containers.CAF is
          else Item.Ends (Index - 1));
       Size  : constant Byte_Count :=
         (if Item.Packet_Bytes > 0 then Byte_Count (Item.Packet_Bytes) else Item.Ends (Index) - First);
-      Bytes : Byte_Array (0 .. Byte_Offset (Size) - 1);
+      Stop  : constant Byte_Offset := Byte_Offset (Size) - 1;
       Got   : Natural;
    begin
       if Item.Held < 0 or else Item.Held /= Index - 1 then
          Item.Core.Reset;
       end if;
       Item.Held := -1;
-      Read_Exact (Item.Source.all, Item.Data_Start + First, Bytes, Got, Diags, Status);
+      Item.Bytes.Reserve (Size);
+      Read_Exact (Item.Source.all, Item.Data_Start + First, Item.Bytes.Data (0 .. Stop), Got, Diags, Status);
       if Status /= Ok then
          return;
       end if;
-      Item.Core.Decode (Bytes, Item.Block, Diags, Status);
+      Item.Core.Decode (Item.Bytes.Data (0 .. Stop), Item.Block, Diags, Status);
       if Status = Ok then
          Item.Held := Index;
       end if;
+   exception
+      when Storage_Error =>
+         D.Add (Diags, D.Out_Of_Memory_Condition, D.Error, "the bytes of a packet");
+         Status := Out_Of_Memory;
    end Hold;
 
    overriding procedure Open
@@ -706,10 +710,11 @@ package body Audiolib.Internal.Containers.CAF is
       Diags  : in out Diagnostics.Diagnostic_List;
       Status : out Status_Code)
    is
-      Bytes : Byte_Array (0 .. Byte_Offset (Count * Item.Frame_Bytes) - 1);
+      Size  : constant Byte_Count := Byte_Count (Count * Item.Frame_Bytes);
       Got   : Natural;
       Whole : Natural;
    begin
+      Item.Bytes.Reserve (Size);
       Into.Prepare
         (Item.Channels, Count,
          (if Item.Layout.Kind = Audiolib.PCM_Layouts.IEEE_Float then Descriptions.Float_Samples
@@ -719,8 +724,8 @@ package body Audiolib.Internal.Containers.CAF is
          return;
       end if;
       Read_Exact (Item.Source.all,
-                  Item.Data_Start + Byte_Count (Item.Skipped + Item.Next) * Byte_Count (Item.Frame_Bytes), Bytes, Got,
-                  Diags, Status);
+                  Item.Data_Start + Byte_Count (Item.Skipped + Item.Next) * Byte_Count (Item.Frame_Bytes),
+                  Item.Bytes.Data (0 .. Byte_Offset (Size) - 1), Got, Diags, Status);
       if Status = Io_Error then
          return;
       end if;
@@ -729,11 +734,15 @@ package body Audiolib.Internal.Containers.CAF is
          Status := Truncated;
          return;
       end if;
-      Internal.PCM.Decode (Item.Layout, Item.Channels, Bytes (0 .. Byte_Offset (Whole * Item.Frame_Bytes) - 1), Into, 0,
-                           Diags);
+      Internal.PCM.Decode (Item.Layout, Item.Channels,
+                           Item.Bytes.Data (0 .. Byte_Offset (Whole * Item.Frame_Bytes) - 1), Into, 0, Diags);
       Into.Set_Frames (Whole);
       Item.Next := Item.Next + Frame_Count (Whole);
       Status := Ok;
+   exception
+      when Storage_Error =>
+         D.Add (Diags, D.Out_Of_Memory_Condition, D.Error, "the bytes of a block");
+         Status := Out_Of_Memory;
    end Read_PCM;
 
    overriding procedure Read

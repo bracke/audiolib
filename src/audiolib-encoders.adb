@@ -293,7 +293,8 @@ package body Audiolib.Encoders is
          Refuse (D.Generic_Limit, "the encoder would need more than Max_Decoder_Memory", Over_Limit);
          return;
       end if;
-      Item.Float := Lossy (Want.Codec)
+      Item.Lossy := Lossy (Want.Codec);
+      Item.Float := Item.Lossy
         or else (Want.Codec = Audiolib.PCM and then Want.Layout.Kind = PCM_Layouts.IEEE_Float);
       Item.Want := Plan;
       Item.Rooms := new Parts.Channel_Rooms (1 .. Want.Channels);
@@ -359,6 +360,10 @@ package body Audiolib.Encoders is
       Give_Rest (Item, Final => False, Receive => Receive);
    end Encode_Block;
 
+   --  What a lossy encoder gets for a sample: numbers far beyond full scale (16 is 24 dB above it) are no sound.
+   function Audible (Value : Long_Float) return Long_Float is
+     (Long_Float'Max (-16.0, Long_Float'Min (16.0, Value)));
+
    procedure Encode
      (Item    : in out Encoder;
       Sound   : Buffers.Buffer;
@@ -389,7 +394,10 @@ package body Audiolib.Encoders is
          for C in Item.Rooms'Range loop
             if Item.Float then
                for K in 0 .. Part - 1 loop
-                  Item.Rooms (C).Values (Item.Filled + K) := Sound.Normalised_Sample (Item.Order (C), Taken + K);
+                  Item.Rooms (C).Values (Item.Filled + K) :=
+                    (if not Sound.Is_Number (Item.Order (C), Taken + K) then 0.0
+                     elsif Item.Lossy then Audible (Sound.Normalised_Sample (Item.Order (C), Taken + K))
+                     else Sound.Normalised_Sample (Item.Order (C), Taken + K));
                end loop;
             else
                for K in 0 .. Part - 1 loop

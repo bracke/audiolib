@@ -358,6 +358,36 @@ package body Audiolib.Testing.Test_WMA is
       Assert (S = Truncated and then Has (D.Diagnostics, DG.Wma_Bad_Packet) and then B.Frames = 0, "a cut packet");
       D.Decode (List (2), B, S);
       Assert (S = Ok, "the next one is decoded: " & S'Image);
+      --  Packets of one byte, too small for their own header.
+      declare
+         Pro_Format : Byte_Array := WMA.Format_Of (File_Of (Case_Named ("wmapro/8ch_nolfe.wma")));
+      begin
+         Pro_Format (Pro_Format'First + 12 .. Pro_Format'First + 13) := [1, 0];
+         Decoders.From_Container ("A_MS/ACM", Pro_Format, 0, 0, 0, Config, Diags, S);
+      end;
+      if S = Ok then
+         D.Configure (Config, S);
+         Diags := D.Diagnostics;
+      end if;
+      Assert (S = Malformed and then Has (Diags, DG.Wma_Bad_Configuration), "packets of one byte");
+      --  A packet in which no frame ends belongs to the frame that began before it.
+      declare
+         Numbered : constant Byte_Array := File_Of (Case_Named ("wmv8/wmv8_x8intra.wmv"));
+         Parts    : constant WMA.Packet_Lists.Vector := WMA.Packets_In (Numbered);
+         Middle   : Byte_Array := Parts (4);
+      begin
+         Open (WMA.Format_Of (Numbered), D, "a packet without the end of a frame");
+         for K in 1 .. 3 loop
+            D.Decode (Parts (K), B, S);
+            Assert (S = Ok, "a packet before: " & S'Image);
+         end loop;
+         Assert (B.Frames > 0, "the packet before gives samples");
+         Middle (Middle'First) := Middle (Middle'First) and 16#F0#;
+         D.Decode (Middle, B, S);
+         Assert (S = Ok and then B.Frames = 0, "it gives no samples yet: " & S'Image & B.Frames'Image);
+         D.Decode (Parts (5), B, S);
+         Assert (S in Ok | Malformed | Truncated, "the packet after: " & S'Image);
+      end;
       --  Every version with bits changed: a status, samples in range, and never an exception.
       for Item of WMA.Cases loop
          declare

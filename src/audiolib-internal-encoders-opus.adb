@@ -150,7 +150,8 @@ package body Audiolib.Internal.Encoders.Opus is
       Attacks : array (Item.Channels'Range) of Boolean := [others => False];
       Quiet   : Boolean := True;
       Used    : Long_Float := 0.0;
-      Low, High, Middle, Sum, Due : Long_Float;
+      Low, High, Sum, Due : Long_Float;
+      Middle  : Long_Float := 0.0;
       Sudden  : Boolean;
    begin
       for C in Item.Channels'Range loop

@@ -1,5 +1,3 @@
-with Interfaces;
-
 package body Audiolib.Internal.Codecs.Flash is
 
    use type Byte_Offset;
@@ -102,18 +100,7 @@ package body Audiolib.Internal.Codecs.Flash is
             D.Add (Diags, D.Flash_Bad_Packet, D.Warning, "the packet ends inside a block");
          end if;
       else
-         declare
-            Sound : Flash_Sound.Sample_Array (0 .. Item.Channels * Frames - 1);
-            Ready : Buffers.Integer_Samples (0 .. Frames - 1);
-         begin
-            Flash_Sound.Decode_ADPCM (Packet, Item.Channels, Sound);
-            for C in 1 .. Item.Channels loop
-               for I in Ready'Range loop
-                  Ready (I) := Interfaces.Integer_32 (Sound ((C - 1) * Frames + I));
-               end loop;
-               Into.Put (C, 0, Ready);
-            end loop;
-         end;
+         Flash_Sound.Decode_ADPCM (Packet, Item.Channels, Frames, Into);
       end if;
       Into.Set_Frames (Frames);
    end Decode;

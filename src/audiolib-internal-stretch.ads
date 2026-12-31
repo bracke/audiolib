@@ -24,7 +24,8 @@ package Audiolib.Internal.Stretch is
    procedure Push (Item : in out Stretcher; Input : Buffers.Buffer)
      with Pre => Input.Channels = Channels (Item);
 
-   --  The end of the stream: what is held is given out by the next Pull.
+   --  The end of the stream: what is held is given out by the next Pull, so that all output together is as long as the
+   --  input over the speed.
    procedure Finish (Item : in out Stretcher);
 
    --  Give out every frame ready, at most Max_Frames, as float samples; none when Output.Frames is 0.
@@ -54,6 +55,8 @@ private
       Tail     : Channel_Access;          --  the windowed second half of the last frame
       Place    : Long_Float := 0.0;       --  where the next frame would start in Input, without moving it
       Previous : Integer := 0;            --  where the last frame started in Input (before it once dropped)
+      Taken    : Frame_Count := 0;        --  the input frames since the last reset
+      Made     : Frame_Count := 0;        --  the output frames since then, when the pitch is kept
       Started  : Boolean := False;        --  a frame has been made since the last reset
       Ended    : Boolean := False;
    end record;

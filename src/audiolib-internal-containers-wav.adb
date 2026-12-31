@@ -5,7 +5,6 @@ with Audiolib.Internal.Containers.DTS;
 with Audiolib.Internal.Containers.ADTS;
 with Audiolib.Internal.Containers.MPEG_Audio;
 with Audiolib.Internal.PCM;
-with Audiolib.Internal.Reads;
 with Audiolib.Internal.Text;
 
 package body Audiolib.Internal.Containers.WAV is
@@ -703,12 +702,13 @@ package body Audiolib.Internal.Containers.WAV is
          return;
       end if;
       declare
-         Data : Byte_Array (0 .. Byte_Offset (Count * Item.Frame_Bytes) - 1);
+         Size : constant Byte_Count := Byte_Count (Count * Item.Frame_Bytes);
          Got  : Natural;
          Read_Status : Status_Code;
       begin
+         Item.Bytes.Reserve (Size);
          Read_Exact (Item.Source.all, Item.Data_Start + Byte_Count (Item.Next) * Byte_Count (Item.Frame_Bytes),
-                     Data, Got, Diags, Read_Status);
+                     Item.Bytes.Data (0 .. Byte_Offset (Size) - 1), Got, Diags, Read_Status);
          if Read_Status = Io_Error then
             Status := Io_Error;
             return;
@@ -721,11 +721,15 @@ package body Audiolib.Internal.Containers.WAV is
                return;
             end if;
             Internal.PCM.Decode (Item.Format.Layout, Item.Format.Channels,
-                                 Data (0 .. Byte_Offset (Whole * Item.Frame_Bytes) - 1), Into, 0, Diags);
+                                 Item.Bytes.Data (0 .. Byte_Offset (Whole * Item.Frame_Bytes) - 1), Into, 0, Diags);
             Into.Set_Frames (Whole);
             Item.Next := Item.Next + Frame_Count (Whole);
             Status := Ok;
          end;
+      exception
+         when Storage_Error =>
+            Diagnostics.Add (Diags, Diagnostics.Out_Of_Memory_Condition, Diagnostics.Error, "the bytes of a block");
+            Status := Out_Of_Memory;
       end;
    end Read;
 

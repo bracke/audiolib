@@ -48,6 +48,8 @@ package body Audiolib.Internal.Stretch is
       end if;
       Item.Place := 0.0;
       Item.Previous := 0;
+      Item.Taken := 0;
+      Item.Made := 0;
       Item.Started := False;
       Item.Ended := False;
    end Reset;
@@ -56,15 +58,86 @@ package body Audiolib.Internal.Stretch is
    function Rise (Item : Stretcher; K : Natural) return Long_Float is
      (0.5 - 0.5 * Cos (2.0 * Ada.Numerics.Pi * Long_Float (K) / Long_Float (Item.Window)));
 
-   --  The sum of the channels at frame K of the input.
-   function Mixed (Item : Stretcher; K : Natural) return Long_Float is
-      Sum : Long_Float := 0.0;
+   --  The rate at which the first search for a moved frame is made.
+   Search_Rate : constant := 12_000;
+
+   type Plane is array (Natural range <>) of Long_Float;
+
+   --  The frame starting within Seek of Nominal that is most like where the last frame would naturally go on. It is
+   --  searched for at about Search_Rate first, then around the place found at the sound's own rate: the work for a
+   --  second of sound grows with the rate, not with its square.
+   function Best_Start (Item : Stretcher; Nominal : Natural) return Natural is
+      Next  : constant Natural := Item.Previous + Item.Half;
+      First : constant Natural := Integer'Max (0, Nominal - Item.Seek);
+      Room  : constant Natural := Nominal + Item.Seek - First;  --  the starts to choose from, less one
+      Every : constant Positive := Positive'Max (1, Item.Rate / Search_Rate);
+
+      --  The sum of the channels from frame From of the input on, each value made of Merge frames.
+      procedure Mix (From : Natural; Merge : Positive; Into : out Plane) is
+         Sum : Long_Float;
+      begin
+         Into := [others => 0.0];
+         for C in 1 .. Item.Count loop
+            for K in Into'Range loop
+               Sum := 0.0;
+               for M in 0 .. Merge - 1 loop
+                  Sum := Sum + Item.Input (C) (From + K * Merge + M);
+               end loop;
+               Into (K) := Into (K) + Sum;
+            end loop;
+         end loop;
+      end Mix;
+
+      --  How like Goal the values of Source from Start on are, judged by one value in Step.
+      function Likeness (Source, Goal : Plane; Start : Natural; Step : Positive) return Long_Float is
+         Sum, Energy : Long_Float := 0.0;
+         K : Natural := 0;
+      begin
+         while K <= Goal'Last loop
+            Sum := Sum + Source (Start + K) * Goal (K);
+            Energy := Energy + Source (Start + K) * Source (Start + K);
+            K := K + Step;
+         end loop;
+         return Sum / Sqrt (Energy + 1.0E-9);
+      end Likeness;
+
+      --  The best start of Low .. High.
+      function Search (Source, Goal : Plane; Low, High : Natural; Step : Positive) return Natural is
+         Score : Long_Float := Long_Float'First;
+         Here  : Long_Float;
+         Best  : Natural := Low;
+      begin
+         for Start in Low .. High loop
+            Here := Likeness (Source, Goal, Start, Step);
+            if Here > Score then
+               Score := Here;
+               Best := Start;
+            end if;
+         end loop;
+         return Best;
+      end Search;
+
+      Source : Plane (0 .. (Room + Item.Half) / Every - 1);
+      Goal   : Plane (0 .. Item.Half / Every - 1);
+      Best   : Natural;
    begin
-      for C in 1 .. Item.Count loop
-         Sum := Sum + Item.Input (C) (K);
-      end loop;
-      return Sum;
-   end Mixed;
+      Mix (First, Every, Source);
+      Mix (Next, Every, Goal);
+      Best := Search (Source, Goal, 0, Room / Every, 1) * Every;
+      if Every > 1 then
+         declare
+            Low  : constant Natural := Integer'Max (0, Best - Every);
+            High : constant Natural := Natural'Min (Room, Best + Every);
+            Near : Plane (0 .. High - Low + Item.Half - 1);
+            Full : Plane (0 .. Item.Half - 1);
+         begin
+            Mix (First + Low, 1, Near);
+            Mix (Next, 1, Full);
+            Best := Low + Search (Near, Full, 0, High - Low, 4);
+         end;
+      end if;
+      return First + Best;
+   end Best_Start;
 
    --  Make frames of output while the input holds a whole frame and the room to move it.
    procedure Process (Item : in out Stretcher) is
@@ -78,40 +151,19 @@ package body Audiolib.Internal.Stretch is
          begin
             exit when Nominal + Item.Seek + Item.Window > Held;
             if Item.Started then
-               --  Where the last frame would naturally go on, and the moved frame most like it.
-               declare
-                  Next  : constant Natural := Item.Previous + Item.Half;
-                  Score : Long_Float := Long_Float'First;
-                  Step  : constant := 4;
-               begin
-                  for Start in Integer'Max (0, Nominal - Item.Seek) .. Nominal + Item.Seek loop
-                     declare
-                        Sum, Energy : Long_Float := 0.0;
-                        K : Natural := 0;
-                        Here : Long_Float;
-                     begin
-                        while K < Item.Half loop
-                           Here := Mixed (Item, Start + K);
-                           Sum := Sum + Here * Mixed (Item, Next + K);
-                           Energy := Energy + Here * Here;
-                           K := K + Step;
-                        end loop;
-                        Here := Sum / Sqrt (Energy + 1.0E-9);
-                        if Here > Score then
-                           Score := Here;
-                           Best := Start;
-                        end if;
-                     end;
-                  end loop;
-               end;
+               Best := Best_Start (Item, Nominal);
             end if;
             for C in 1 .. Item.Count loop
                for K in 0 .. Item.Half - 1 loop
-                  Item.Ready (C).Append (Item.Tail (C) (K) + Rise (Item, K) * Item.Input (C) (Best + K));
+                  --  The very first frame has nothing to blend with and starts at its full level.
+                  Item.Ready (C).Append
+                    (Item.Tail (C) (K)
+                     + (if Item.Started then Rise (Item, K) else 1.0) * Item.Input (C) (Best + K));
                   Item.Tail (C).Replace_Element
                     (K, (1.0 - Rise (Item, K)) * Item.Input (C) (Best + Item.Half + K));
                end loop;
             end loop;
+            Item.Made := Item.Made + Frame_Count (Item.Half);
             Item.Previous := Best;
             Item.Started := True;
             Item.Place := Item.Place + Long_Float (Item.Half) * Item.Ratio;
@@ -168,6 +220,7 @@ package body Audiolib.Internal.Stretch is
             end if;
          end loop;
       end loop;
+      Item.Taken := Item.Taken + Frame_Count (Input.Frames);
       if Item.Ratio /= 1.0 then
          if Item.Preserve then
             Process (Item);
@@ -181,10 +234,21 @@ package body Audiolib.Internal.Stretch is
    begin
       if not Item.Ended and then not Item.Preserve and then Item.Ratio /= 1.0 then
          Resample (Item, True);
-      elsif not Item.Ended and then Item.Ratio /= 1.0 and then Item.Started then
+      elsif not Item.Ended and then Item.Ratio /= 1.0 and then Item.Taken > 0 then
+         --  Silence behind the end gives the last frames their room; what it adds to the length is cut off again.
          for C in 1 .. Item.Count loop
-            Item.Ready (C).Append_Vector (Item.Tail (C));
+            Item.Input (C).Append (0.0, Ada.Containers.Count_Type (Item.Seek + Item.Window));
          end loop;
+         Process (Item);
+         declare
+            Want  : constant Frame_Count := Frame_Count (Long_Float (Item.Taken) / Item.Ratio);
+            Extra : constant Frame_Count :=
+              (if Item.Made > Want then Frame_Count'Min (Item.Made - Want, Frame_Count (Item.Ready (1).Length)) else 0);
+         begin
+            for C in 1 .. Item.Count loop
+               Item.Ready (C).Delete_Last (Ada.Containers.Count_Type (Extra));
+            end loop;
+         end;
       end if;
       Item.Ended := True;
    end Finish;

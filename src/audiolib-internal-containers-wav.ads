@@ -1,5 +1,6 @@
 with Interfaces;
 with Audiolib.Internal.ADPCM;
+with Audiolib.Internal.Reads;
 with Audiolib.PCM_Layouts;
 
 --  RIFF WAVE files.
@@ -99,6 +100,7 @@ private
       Past        : Internal.ADPCM.State;
       Block       : Buffers.Buffer;
       Held        : Frame_Count'Base := -1;
+      Bytes       : Reads.Byte_Block;  --  room for the bytes of the samples read
    end record;
 
    overriding procedure Finalize (Item : in out WAV_Reader);
