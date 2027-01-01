@@ -22,7 +22,7 @@ procedure Check_Coverage is
    function A (Value : String) return Unbounded_String renames Processes.Argument;
 
    Root    : constant String := Audiolib_Tool_Support.Root;
-   Objects : constant String := Root & "/obj/coverage/static";
+   Objects : constant String := Root & "/obj/coverage/static/patented";
    Minimum : Natural := 9_440;
    Errors  : Natural := 0;
    Status  : Integer;

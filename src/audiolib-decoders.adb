@@ -24,6 +24,7 @@ with Audiolib.Internal.FLAC;
 with Audiolib.Internal.Opus.Multistream;
 with Audiolib.Internal.Vorbis;
 with Audiolib.Internal.Containers.WAV;
+with Audiolib.Internal.Optional_Formats;
 with Audiolib.Internal.Reads;
 
 package body Audiolib.Decoders is
@@ -65,7 +66,8 @@ package body Audiolib.Decoders is
      (Identifier in "A_MS/ACM" | "WAVEFORMATEX" and then Format'Length >= 16
       and then Format (Format'First) in 16#57# | 16#38# | 16#58# and then Format (Format'First + 1) = 0);
 
-   procedure From_Container
+   --  What From_Container does, for all codecs.
+   procedure Map_Container
      (Identifier   : String;
       Private_Data : Byte_Array;
       Sample_Rate  : Natural;
@@ -554,6 +556,23 @@ package body Audiolib.Decoders is
          D.Add (Diags, D.Pcm_Bad_Layout, D.Error, "PCM needs a sample rate and a channel count");
          Status := Invalid_Argument;
       end if;
+   end Map_Container;
+
+   procedure From_Container
+     (Identifier   : String;
+      Private_Data : Byte_Array;
+      Sample_Rate  : Natural;
+      Channels     : Natural;
+      Bits         : Natural;
+      Result       : out Configuration;
+      Diags        : out Audiolib.Diagnostics.Diagnostic_List;
+      Status       : out Status_Code) is
+   begin
+      Map_Container (Identifier, Private_Data, Sample_Rate, Channels, Bits, Result, Diags, Status);
+      if Internal.Optional_Formats.Left_Out (Result.Codec) then
+         Diags := Audiolib.Diagnostics.Empty;
+         Internal.Optional_Formats.Refuse (Result.Codec, Diags, Status);
+      end if;
    end From_Container;
 
    procedure Examine (Config : in out Configuration; Packet : Byte_Array) is
@@ -705,6 +724,11 @@ package body Audiolib.Decoders is
       if not Limits.Valid (Bounds) then
          D.Add (Item.Diags, D.Generic_Limit, D.Error, "the limit set is invalid");
          Status := Invalid_Argument;
+         return;
+      end if;
+      if Internal.Optional_Formats.Left_Out (Config.Codec) then
+         Item.Info.Codec := Config.Codec;
+         Internal.Optional_Formats.Refuse (Config.Codec, Item.Diags, Status);
          return;
       end if;
       if Config.Byte_Stream then

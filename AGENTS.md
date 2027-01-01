@@ -29,8 +29,8 @@ and `docs/FORMAT_SUPPORT.md` what is verified today.
 
 | Path | Content |
 |---|---|
-| `src/` | library: public packages `Audiolib.*`, private implementation `Audiolib.Internal.*` |
-| `tests/` | crate `audiolib_tests`: AUnit suite; test packages are `Audiolib.Testing.*` |
+| `src/` | library: public packages `Audiolib.*`, private implementation `Audiolib.Internal.*`; `src/patented/` (formats that patents may cover) or, by default (`MEDIA_PATENTED_FORMATS=disabled`), `src/patented_off/`, which refuses them |
+| `tests/` | crate `audiolib_tests`: AUnit suite; test packages are `Audiolib.Testing.*`. Built with every format into `bin/`, and with `-XMEDIA_PATENTED_FORMATS=disabled` into `bin/plain/` |
 | `tests/src/shared/` | fixture generators (`Audiolib_Fixtures`), shared with the tools |
 | `tests/fixtures/` | `MANIFEST.md`: size, SHA-256 and licence of every generated fixture |
 | `tools/` | crate `audiolib_tools`: `check_all`, `generate_fixtures`, `check_fixtures`, `check_support`, `fuzz_audio`, `check_coverage`, `fetch_vectors`, `make_vorbis_oracle` |

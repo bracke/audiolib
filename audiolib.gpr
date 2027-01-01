@@ -4,7 +4,20 @@ with "hostkit";
 --  (plan section 1.1); the release mode only raises the optimisation level.
 library project Audiolib is
    for Languages use ("Ada");
-   for Source_Dirs use ("src");
+   --  The formats that valid patents may cover: AAC, Opus, DTS-HD, Dolby TrueHD, AMR wideband and Windows Media Audio
+   --  Pro, Lossless and Voice (docs/STANDARDS.md). This library gives no licence for such patents, and so these formats
+   --  are left out unless they are asked for. videolib reads the same variable.
+   type Patented_Type is ("disabled", "enabled");
+   Patented_Formats : Patented_Type := external ("MEDIA_PATENTED_FORMATS", "disabled");
+
+   Variant := "";
+   case Patented_Formats is
+      when "enabled" =>
+         for Source_Dirs use ("src", "src/patented");
+         Variant := "/patented";
+      when "disabled" =>
+         for Source_Dirs use ("src", "src/patented_off");
+   end case;
 
    type Library_Kind_Type is ("static", "static-pic", "relocatable");
    Library_Kind : Library_Kind_Type := external ("AUDIOLIB_LIBRARY_KIND", "static");
@@ -12,8 +25,8 @@ library project Audiolib is
    type Build_Mode_Type is ("validation", "release", "coverage");
    Build_Mode : Build_Mode_Type := external ("AUDIOLIB_BUILD_MODE", "validation");
 
-   for Object_Dir use "obj/" & Build_Mode & "/" & Library_Kind;
-   for Library_Dir use "lib/" & Build_Mode & "/" & Library_Kind;
+   for Object_Dir use "obj/" & Build_Mode & "/" & Library_Kind & Variant;
+   for Library_Dir use "lib/" & Build_Mode & "/" & Library_Kind & Variant;
    for Library_Name use "audiolib";
    for Library_Kind use Library_Kind;
    for Create_Missing_Dirs use "True";

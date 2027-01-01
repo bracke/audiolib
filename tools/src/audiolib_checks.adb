@@ -136,13 +136,14 @@ package body Audiolib_Checks is
       for K in Container_Kind range Container_Kind'Succ (Unknown_Container) .. Container_Kind'Last loop
          Append (T, "| " & Container_Image (K) & " | " & Level_Image (Container_Support (K)) & " |" & LF);
       end loop;
-      Append (T, LF & "### Codecs" & LF & LF & "| Container | Codec | Support | Verified profile |" & LF
-              & "|---|---|---|---|" & LF);
+      Append (T, LF & "### Codecs" & LF & LF & "| Container | Codec | Support | Build | Verified profile |" & LF
+              & "|---|---|---|---|---|" & LF);
       for K in Container_Kind range Unknown_Container .. Supported_Container'Last loop
          for C in Supported_Codec loop
             if Binding_Support (K, C) /= Unsupported then
                Append (T, "| " & (if K = Unknown_Container then "packets" else Container_Image (K)) & " | "
                        & Codec_Image (C) & " | " & Level_Image (Binding_Support (K, C)) & " | "
+                       & (if Is_Patented_Format (C) then "patented" else "every") & " | "
                        & Verified_Profile (K, C) & " |" & LF);
             end if;
          end loop;

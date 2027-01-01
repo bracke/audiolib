@@ -356,7 +356,7 @@ package body Audiolib.Testing.Test_Lossless is
          end if;
       end loop;
       --  Coded sound in the data chunk.
-      for Item of Coded_Streams loop
+      for Item of Coded_Streams when Patented or else Item.Tag /= 16#FF# loop
          declare
             Wave : constant Byte_Array := Stream_Wave (Item);
          begin

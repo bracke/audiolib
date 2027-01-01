@@ -6,6 +6,7 @@ with Audiolib.Internal.Codecs.Vorbis;
 with Audiolib.Internal.FLAC;
 with Audiolib.Internal.Reads;
 with Audiolib.Internal.Opus.Multistream;
+with Audiolib.Internal.Optional_Formats;
 with Audiolib.Internal.Speex;
 with Audiolib.Internal.Vorbis;
 with Audiolib.Internal.Vorbis_Comments;
@@ -615,7 +616,9 @@ package body Audiolib.Internal.Containers.Ogg is
                   L.Codec := Audiolib.Vorbis;
                elsif L.Codec = Unknown_Codec and then Starts_With (Packet_Bytes, FLAC_Magic) then
                   L.Codec := Audiolib.FLAC;
-               elsif L.Codec = Unknown_Codec and then Starts_With (Packet_Bytes, Opus_Magic) then
+               elsif L.Codec = Unknown_Codec and then Starts_With (Packet_Bytes, Opus_Magic)
+                 and then not Optional_Formats.Left_Out (Audiolib.Opus)
+               then
                   L.Codec := Audiolib.Opus;
                elsif L.Codec = Unknown_Codec and then Codecs.Speex.Is_Header (Packet_Bytes) then
                   L.Codec := Audiolib.Speex;
@@ -644,7 +647,7 @@ package body Audiolib.Internal.Containers.Ogg is
       if L.Codec = Unknown_Codec then
          Fail (D.Ogg_No_Audio_Stream, Unsupported_Codec,
                (if Saw_Other = Unknown_Codec then "the link has no logical stream"
-                else "the link carries no Vorbis, Opus, FLAC or Speex stream (" & Codec_Image (Saw_Other) & ")"));
+                else "the link carries no stream that is decoded (" & Codec_Image (Saw_Other) & ")"));
          return;
       end if;
       --  The header packets of the decoded stream.

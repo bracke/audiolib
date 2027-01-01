@@ -137,3 +137,8 @@
   - Encoders take any float samples; `Buffers.Is_Number` tells which are none.
   - A new front cover of a FLAC file goes before its other pictures. `Pictures.Embedded` goes on to the next picture when one is not
     accepted, and reads pictures of up to 8 MiB.
+- M27: AAC in every form, Opus, DTS-HD and DTS Express, Dolby TrueHD, AMR-WB and Windows Media Audio Pro, Lossless and Voice are part of the
+  library only with the new build variable `MEDIA_PATENTED_FORMATS=enabled`; the default is `disabled`, because patents on them may be
+  valid. **This changes what the default build plays**: such files and packets are refused with `unsupported_codec`, and DTS-HD plays with
+  its core. New: `Capabilities.Patented_Formats` and `Capabilities.Is_Patented_Format`.
+- MLP packets of 16 and 20 bits whose depth the container does not state are decoded, as the upper bits of 24.

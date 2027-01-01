@@ -1,3 +1,4 @@
+with Audiolib.Internal.Build_Options;
 with Ada.Unchecked_Deallocation;
 
 package body Audiolib.Internal.Containers.DTS is
@@ -427,6 +428,18 @@ package body Audiolib.Internal.Containers.DTS is
          D.Add (Diags, D.Dts_Bad_Configuration, D.Error, "the stream has no complete DTS frame");
          Status := Truncated;
          return;
+      end if;
+      --  The file counts at the rate of all its sound, of which the core may have a part.
+      if not Build_Options.Patented_Formats and then Item.Length_Rate > Item.Stream.Sample_Rate
+        and then Item.Length_Rate mod Item.Stream.Sample_Rate = 0
+      then
+         declare
+            Times : constant Frame_Count := Frame_Count (Item.Length_Rate / Item.Stream.Sample_Rate);
+         begin
+            Item.Skip := Item.Skip / Times;
+            Item.Length := (Item.Length + Times - 1) / Times;
+            Item.Length_Rate := Item.Stream.Sample_Rate;
+         end;
       end if;
       if Item.Length_Rate = Item.Stream.Sample_Rate and then Item.Skip < Item.Total then
          Item.Total := Item.Total - Item.Skip;

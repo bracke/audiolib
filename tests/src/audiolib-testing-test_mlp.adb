@@ -111,7 +111,7 @@ package body Audiolib.Testing.Test_MLP is
       Config : Audiolib.Decoders.Configuration;
       Diags  : DG.Diagnostic_List;
    begin
-      for Item of Coded.Cases loop
+      for Item of Coded.Cases when Patented or else not Item.Item.TrueHD loop
          declare
             Shape  : Coded.Shape renames Item.Item;
             File   : constant Byte_Array := Coded.Stream (Shape, Item.Seed, Item.Units);
@@ -236,7 +236,7 @@ package body Audiolib.Testing.Test_MLP is
       Bad : constant String := X.Mismatches (Directory, X.Lossless_Files);
    begin
       Check (Bad = "", "the samples, fetched by fetch_vectors, are missing or differ: " & Bad);
-      for Item of Samples loop
+      for Item of Samples when Patented or else Item.Codec = MLP loop
          declare
             Sound : constant Sound_Access := new Sample_Array (0 .. Item.Frames * Item.Channels - 1);
             Done  : Natural := 0;
@@ -267,6 +267,9 @@ package body Audiolib.Testing.Test_MLP is
             end loop;
          end;
       end loop;
+      if not Patented then
+         return;
+      end if;
       R.Open_File (Directory & "/truehd/atmos.thd", S);
       Check (S = Ok and then R.Description.Positions (1) = Audiolib.Descriptions.Front_Left
              and then R.Description.Positions (4) = Audiolib.Descriptions.Low_Frequency
@@ -294,7 +297,9 @@ package body Audiolib.Testing.Test_MLP is
       Diags  : DG.Diagnostic_List;
 
       --  6 channels of 2 substreams, 40 samples a unit, 24 units.
-      Shape  : constant Coded.Shape := (Map => 16#0F#, Channels => 6, Substreams => 2, others => <>);
+      Shape  : constant Coded.Shape :=
+        (TrueHD => Patented, Map => 16#0F#, Arrangement => 12, Channels => 6, Substreams => 2, others => <>);
+      Id     : constant String := (if Patented then "A_TRUEHD" else "A_MLP");
       File   : constant Byte_Array := Coded.Stream (Shape, 77, 24);
       Frames : constant Positive := Coded.Frames (Shape, 24);
       Sound  : constant Sound_Access := new Sample_Array (0 .. 6 * Frames - 1);
@@ -381,12 +386,13 @@ package body Audiolib.Testing.Test_MLP is
       Check_Status (S, Over_Limit, "Max_Decoder_Memory");
 
       --  Packets.
-      Audiolib.Decoders.From_Container ("A_TRUEHD", [1 .. 0 => 0], 32_000, 2, 0, Config, Diags, S);
+      Audiolib.Decoders.From_Container (Id, [1 .. 0 => 0], 32_000, 2, 0, Config, Diags, S);
       Check_Status (S, Invalid_Argument, "a rate that TrueHD does not have");
-      Audiolib.Decoders.From_Container ("A_TRUEHD", [1 .. 0 => 0], 48_000, 9, 0, Config, Diags, S);
+      Audiolib.Decoders.From_Container (Id, [1 .. 0 => 0], 48_000, 9, 0, Config, Diags, S);
       Check_Status (S, Invalid_Argument, "nine channels");
-      Audiolib.Decoders.From_Container ("mlpa", [1 .. 0 => 0], 48_000, 6, 0, Config, Diags, S);
-      Check (S = Ok and then Config.Codec = TrueHD, "TrueHD in MP4");
+      Audiolib.Decoders.From_Container ((if Patented then "mlpa" else Id), [1 .. 0 => 0], 48_000, 6, 0, Config,
+                                        Diags, S);
+      Check (S = Ok and then Config.Codec = (if Patented then TrueHD else MLP), "TrueHD in MP4");
       D.Configure (Config, S, (Default with delta Max_Block_Frames => 79));
       Check_Status (S, Ok, "the packets");
       declare
@@ -406,8 +412,36 @@ package body Audiolib.Testing.Test_MLP is
          D.Decode ([1 .. 20 => 0], B, S);
          Check_Status (S, Malformed, "no unit");
       end;
+      --  Fewer bits than the 24 that are assumed when the container says nothing.
+      declare
+         Plain_Shape : constant Coded.Shape :=
+           (TrueHD => False, Arrangement => 12, Channels => 6, Substreams => 2, Depth => 0, others => <>);
+         Narrow : constant Byte_Array := Coded.Stream (Plain_Shape, 5, 8);
+         Plain  : Audiolib.Buffers.Buffer;
+         Unit   : constant Byte_Offset := Unit_Bytes (Narrow, 0);
+      begin
+         R.Open_Memory (Narrow, S);
+         Check (S = Ok and then R.Description.Bits_Per_Sample = 16, "a stream of 16 bits");
+         R.Read (Plain, 40, S);
+         Check_Status (S, Ok, "its samples");
+         Audiolib.Decoders.From_Container
+           ("A_MLP", [1 .. 0 => 0], Coded.Rate (Plain_Shape), Plain_Shape.Channels, 0, Config, Diags, S);
+         D.Configure (Config, S);
+         Check (S = Ok and then D.Description.Bits_Per_Sample = 24, "24 bits are assumed");
+         D.Decode (Narrow (0 .. Unit - 1), B, S);
+         Check (S = Ok and then B.Frames = Plain.Frames
+                and then (for all C in 1 .. B.Channels =>
+                            (for all N in 0 .. B.Frames - 1 =>
+                               Integer (B.Integer_Sample (C, N)) = 256 * Integer (Plain.Integer_Sample (C, N)))),
+                "16 bits are the upper ones of 24: " & S'Image);
+         Audiolib.Decoders.From_Container
+           ("A_MLP", [1 .. 0 => 0], Coded.Rate (Plain_Shape), Plain_Shape.Channels, 20, Config, Diags, S);
+         D.Configure (Config, S);
+         D.Decode (Narrow (0 .. Unit - 1), B, S);
+         Check_Status (S, Unsupported_Feature, "other bits than described");
+      end;
       --  Another stream than described.
-      Audiolib.Decoders.From_Container ("A_TRUEHD", [1 .. 0 => 0], 48_000, 2, 0, Config, Diags, S);
+      Audiolib.Decoders.From_Container (Id, [1 .. 0 => 0], 48_000, 2, 0, Config, Diags, S);
       D.Configure (Config, S);
       D.Decode (File (0 .. Place (File, 1) - 1), B, S);
       Check_Status (S, Unsupported_Feature, "other channels than described");
@@ -448,7 +482,7 @@ package body Audiolib.Testing.Test_MLP is
       B      : Audiolib.Buffers.Buffer;
       S      : Status_Code;
    begin
-      for Item of Coded.Cases loop
+      for Item of Coded.Cases when Patented or else not Item.Item.TrueHD loop
          declare
             --  Without checksums the damage reaches the decoder.
             Original : constant Byte_Array :=

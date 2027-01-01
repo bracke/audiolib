@@ -2,6 +2,7 @@ with Ada.Unchecked_Deallocation;
 with Audiolib.Container_Tags;
 with Interfaces;
 with Audiolib.Internal.Codecs.AAC;
+with Audiolib.Internal.Optional_Formats;
 with Audiolib.Internal.Codecs.AMR;
 with Audiolib.Internal.Reads;
 with Audiolib.Internal.USAC;
@@ -326,6 +327,9 @@ package body Audiolib.Internal.Containers.MP4 is
                elsif Format in "samr" | "sawb" then
                   Speech := (if Format = "sawb" then AMR_WB else AMR_NB);
                   Status := Ok;
+                  return;
+               elsif Format = "mp4a" and then Optional_Formats.Left_Out (Audiolib.AAC) then
+                  Optional_Formats.Refuse (Audiolib.AAC, Diags, Status);
                   return;
                elsif Format /= "mp4a" then
                   Fail (D.Generic_Unsupported, Unsupported_Codec, "only AAC and AMR are read from MP4 files, not "

@@ -168,7 +168,7 @@ package body Audiolib.Testing.Test_Lossy_Encoders is
    procedure Every_Form (T : in out AUnit.Test_Cases.Test_Case'Class) is
       pragma Unreferenced (T);
    begin
-      for Codec of Codecs loop
+      for Codec of Codecs when Enc.Can_Encode (Codec) loop
          for Channels in 1 .. 8 loop
             if Codec /= Audiolib.AAC or else Channels /= 7 then
                Check_Quality ((Codec => Codec, Channels => Channels, Bit_Rate => 96_000 * Channels, others => <>),
@@ -189,9 +189,13 @@ package body Audiolib.Testing.Test_Lossy_Encoders is
       Check_Quality ((Codec => Audiolib.Vorbis, Sample_Rate => 9_999, others => <>), 9_999, 8.0);
       Check_Quality ((Codec => Audiolib.Vorbis, Sample_Rate => 192_000, others => <>), 50_000, 8.0);
       --  High rates come close to the sound.
-      Check_Quality ((Codec => Audiolib.AAC, Bit_Rate => 320_000, others => <>), 40_000, 30.0);
+      if Patented then
+         Check_Quality ((Codec => Audiolib.AAC, Bit_Rate => 320_000, others => <>), 40_000, 30.0);
+      end if;
       Check_Quality ((Codec => Audiolib.Vorbis, Bit_Rate => 400_000, others => <>), 40_000, 30.0);
-      Check_Quality ((Codec => Audiolib.Opus, Bit_Rate => 400_000, others => <>), 40_000, 30.0);
+      if Patented then
+         Check_Quality ((Codec => Audiolib.Opus, Bit_Rate => 400_000, others => <>), 40_000, 30.0);
+      end if;
    end Every_Form;
 
    procedure Channel_Orders (T : in out AUnit.Test_Cases.Test_Case'Class) is
@@ -210,8 +214,10 @@ package body Audiolib.Testing.Test_Lossy_Encoders is
       Coder  : Enc.Encoder;
       Status : Status_Code;
    begin
-      Check_Quality ((Codec => Audiolib.AAC, Channels => 3, Positions => Three, others => <>), 20_000, 6.0);
-      for Codec of Codecs loop
+      if Patented then
+         Check_Quality ((Codec => Audiolib.AAC, Channels => 3, Positions => Three, others => <>), 20_000, 6.0);
+      end if;
+      for Codec of Codecs when Enc.Can_Encode (Codec) loop
          Check_Quality ((Codec => Codec, Channels => 7, Positions => Seven, Bit_Rate => 700_000, others => <>), 20_000,
                         8.0);
          Check_Quality ((Codec => Codec, Channels => 8, Positions => Eight, Bit_Rate => 800_000, others => <>), 20_000,
@@ -293,7 +299,7 @@ package body Audiolib.Testing.Test_Lossy_Encoders is
       Real    : Long_Float;
       Before  : Long_Float;
    begin
-      for Codec of Codecs loop
+      for Codec of Codecs when Enc.Can_Encode (Codec) loop
          Before := 0.0;
          for Rate of Rate_List'(48_000, 96_000, 160_000, 256_000) loop
             Round_Trip ((Codec => Codec, Bit_Rate => Rate, others => <>), Tones, Length, Quality, Bytes);
@@ -315,7 +321,7 @@ package body Audiolib.Testing.Test_Lossy_Encoders is
       Told        : Natural;
       First, Next : Packet_Lists.Vector;
    begin
-      for Codec of Codecs loop
+      for Codec of Codecs when Enc.Can_Encode (Codec) loop
          for Rate of Rate_List'(44_100, 48_000) loop
             Encode (Coder, (Codec => Codec, Sample_Rate => Rate, others => <>), Tones, 30_000, First, Told);
             for Part of Rate_List'(1_024, 30_000, 77) loop
@@ -331,7 +337,7 @@ package body Audiolib.Testing.Test_Lossy_Encoders is
       Quality : Quality_List;
       Bytes   : Natural;
    begin
-      for Codec of Codecs loop
+      for Codec of Codecs when Enc.Can_Encode (Codec) loop
          for Frames of Rate_List'(1, 2, 119, 120, 121, 839, 840, 841, 960, 1_023, 1_024, 1_025, 2_048, 2_049) loop
             Round_Trip ((Codec => Codec, others => <>), Tones, Frames, Quality, Bytes);
          end loop;
@@ -346,7 +352,7 @@ package body Audiolib.Testing.Test_Lossy_Encoders is
          end loop;
       end loop;
       --  Numbers far beyond full scale, and what is no number, do not stop an encoder.
-      for Codec of Codecs loop
+      for Codec of Codecs when Enc.Can_Encode (Codec) loop
          declare
             Coder   : Enc.Encoder;
             Sound   : Audiolib.Buffers.Buffer;
@@ -401,14 +407,25 @@ package body Audiolib.Testing.Test_Lossy_Encoders is
          Check (Coder.Diagnostics.Count = 1, What & ": a diagnostic");
       end Refused;
    begin
-      Refused ((Codec => Audiolib.AAC, Channels => 7, others => <>), Unsupported_Feature, "AAC of 7 channels");
-      Refused ((Codec => Audiolib.AAC, Sample_Rate => 12_345, others => <>), Unsupported_Feature, "AAC of an odd rate");
-      Refused ((Codec => Audiolib.AAC, Block_Frames => 960, others => <>), Unsupported_Feature, "AAC of 960 frames");
+      if Patented then
+         Refused ((Codec => Audiolib.AAC, Channels => 7, others => <>), Unsupported_Feature, "AAC of 7 channels");
+      end if;
+      if Patented then
+         Refused ((Codec => Audiolib.AAC, Sample_Rate => 12_345, others => <>), Unsupported_Feature,
+                  "AAC of an odd rate");
+      end if;
+      if Patented then
+         Refused ((Codec => Audiolib.AAC, Block_Frames => 960, others => <>), Unsupported_Feature, "AAC of 960 frames");
+      end if;
       Refused ((Codec => Audiolib.Vorbis, Sample_Rate => 7_999, others => <>), Unsupported_Feature, "a low rate");
       Refused ((Codec => Audiolib.Vorbis, Block_Frames => 2_048, others => <>), Unsupported_Feature, "Vorbis blocks");
-      Refused ((Codec => Audiolib.Opus, Sample_Rate => 200_000, others => <>), Unsupported_Feature, "a high rate");
-      Refused ((Codec => Audiolib.Opus, Block_Frames => 480, others => <>), Unsupported_Feature, "Opus of 10 ms");
-      for Codec of Codecs loop
+      if Patented then
+         Refused ((Codec => Audiolib.Opus, Sample_Rate => 200_000, others => <>), Unsupported_Feature, "a high rate");
+      end if;
+      if Patented then
+         Refused ((Codec => Audiolib.Opus, Block_Frames => 480, others => <>), Unsupported_Feature, "Opus of 10 ms");
+      end if;
+      for Codec of Codecs when Enc.Can_Encode (Codec) loop
          declare
             Bounds : Audiolib.Limits.Limits := Audiolib.Limits.Default;
          begin
@@ -425,7 +442,9 @@ package body Audiolib.Testing.Test_Lossy_Encoders is
    begin
       Register_Routine (T, Every_Form'Access, "M26-01 AAC, Vorbis and Opus come back at every rate and layout");
       Register_Routine (T, Channel_Orders'Access, "M26-01 channels are put into the order of the codec");
-      Register_Routine (T, Converted_Rates'Access, "M26-01 Opus converts sound of other rates");
+      if Patented then
+         Register_Routine (T, Converted_Rates'Access, "M26-01 Opus converts sound of other rates");
+      end if;
       Register_Routine (T, Rates'Access, "M26-02 the bit rate is kept, and more bits are better");
       Register_Routine (T, Buffers_Do_Not_Matter'Access, "M26-02 the size of the buffers does not change the stream");
       Register_Routine (T, Odd_Sound'Access, "M26-03 short, loud and strange sound");

@@ -55,6 +55,23 @@ packet-level decoder interface, and neither crate depends on the other.
 - **ALAC** (Apple Lossless) as ISO BMFF/QuickTime `alac` and Matroska `A_ALAC` packets: 16 to 32 bits, 1 to 8
   channels, exact.
 
+## Formats that patents may cover
+
+AAC in every form, Opus, DTS-HD and DTS Express, Dolby TrueHD, AMR-WB and Windows Media Audio Pro, Lossless and Voice are **left out of
+the default build**, because patents on them are valid in some countries or may be (`docs/STANDARDS.md`). Such files are then recognised and
+refused (`unsupported_codec`); of DTS-HD the core plays. Everything else is the same. To build with them, set the variable
+`MEDIA_PATENTED_FORMATS` in the `alire.toml` of your program (not of audiolib):
+
+```toml
+[gpr-set-externals]
+MEDIA_PATENTED_FORMATS = "enabled"
+```
+
+or for one build: `alr build -- -XMEDIA_PATENTED_FORMATS=enabled`.
+An environment variable of that name does the same for everything that is built on a computer. videolib reads the same variable, so that the two agree.
+`Audiolib.Capabilities.Patented_Formats` tells a program which build it has. audiolib comes with no patent licence in either case: who
+switches the formats on, or distributes a program that has them, must see to the licences in their countries.
+
 Sound is also played (`Audiolib.Playback`): a `Player` plays a file or bytes in memory on a task of its own,
 with pause, resume, seek, the position heard, and speed (half to twice, at the sound's own pitch) and volume, and an
 `Output` takes decoded buffers for a consumer that

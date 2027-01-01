@@ -60,9 +60,14 @@ The copies are not committed; the digests identify the editions read.
 
 ## Patents
 
-audiolib comes with no patent licence. The patents on AC-3 are described as expired by secondary sources, those
-on Enhanced AC-3 as expired or about to; sources disagree about AAC-LC, and its licensing programme names encoders as well. The patents
-on MP3 are generally considered expired since 2017, and MP2 is older. This project has not verified any of it
-for any country, the patents on DTS have not been looked at beyond the age of the core (1990s), nor those on Dolby TrueHD (2005) and Windows Media Audio (1999 to 2006) at all; Extended HE-AAC is of 2012, so that patents on it must be expected, and a licensing programme exists; and for AAC the 3GPP source carries its own notice about third-party rights. Whoever
-distributes a product with the decoders or the encoders must check their own countries. The Apache licence of Apple's ALAC source
-includes a patent licence for that source; whether it extends to an independent implementation is not established. This is a note, not legal advice.
+audiolib comes with no patent licence. By owner decision of 2027-01-01 the default build leaves out the decoders and encoders of the formats whose patents are
+probably valid in some country, or whose state could not be settled: Extended HE-AAC, DTS-HD, AAC and HE-AAC, Opus, Dolby TrueHD, Windows
+Media Audio Pro, Lossless and Voice, and AMR-WB. Files of these formats are then recognised and refused.
+They are part of a build with `MEDIA_PATENTED_FORMATS=enabled` (README); whoever chooses it must see to the licences in their countries. Extended
+HE-AAC is of 2012, and a licensing programme for it and for AAC exists, which names encoders as well.
+
+What every build has is judged by secondary sources or by the age of the format, not by the registers of patents. The patents on AC-3 and
+Enhanced AC-3 are described as expired (2017 and January 2026), those on MP3 and MP2 since about 2017. The core of DTS and MLP are of the 1990s,
+AMR of 1999, and Windows Media Audio 1 and 2 of 1999 and 2000. FLAC, Vorbis, Speex, WavPack, TTA and ALAC were published to be used freely; the
+Apache licence of Apple's ALAC source includes a patent licence for that source, and whether it extends to an independent implementation is not
+established. Whoever distributes a product with audiolib must check their own countries. This is a note, not legal advice.

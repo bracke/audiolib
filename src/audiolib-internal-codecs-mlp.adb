@@ -1,3 +1,5 @@
+with Audiolib.Internal.Optional_Formats;
+
 package body Audiolib.Internal.Codecs.MLP is
 
    package D renames Audiolib.Diagnostics;
@@ -126,6 +128,10 @@ package body Audiolib.Internal.Codecs.MLP is
    begin
       Info := (others => <>);
       Info.Codec := (if Stream.TrueHD then TrueHD else Audiolib.MLP);
+      if Optional_Formats.Left_Out (Info.Codec) then
+         Optional_Formats.Refuse (Info.Codec, Diags, Status);
+         return;
+      end if;
       Status := Over_Limit;
       if Stream.Channels > Bounds.Max_Channels then
          D.Add (Diags, D.Generic_Limit, D.Error, "the stream has more channels than Max_Channels");
@@ -162,6 +168,7 @@ package body Audiolib.Internal.Codecs.MLP is
          Describe (Item.Stream, Bounds, Info, Diags, Status);
       end if;
       Item.Guessed := Item.Stream.Substreams = 0;
+      Item.Assumed := Item.Guessed and then Item.Stream.Bits = 24;
       Item.Units.Reset;
       Item.Max_Packet := Bounds.Max_Packet_Bytes;
       Item.Max_Frames := Bounds.Max_Block_Frames;
@@ -181,6 +188,12 @@ package body Audiolib.Internal.Codecs.MLP is
       Units   : Natural := 0;
       Done    : Natural := 0;
       Problem : M.Failure;
+
+      --  Whether the decoder can give a stream as it was described.
+      function Fits (Info : Stream_Info) return Boolean is
+        (Same_Output (Info, Item.Stream)
+         or else (Item.Assumed and then Info.Bits in 16 | 20
+                  and then Same_Output ((Info with delta Bits => Item.Stream.Bits), Item.Stream)));
    begin
       Into.Clear;
       if not Item.Ready then
@@ -221,7 +234,7 @@ package body Audiolib.Internal.Codecs.MLP is
       for K in 1 .. Units loop
          M.Measure (Packet, From, Length, Major);
          Item.Units.Decode (Packet (From .. From + Byte_Offset (Length) - 1), Problem);
-         if Problem = M.Nothing and then not Same_Output (Item.Units.Info, Item.Stream) then
+         if Problem = M.Nothing and then not Fits (Item.Units.Info) then
             Problem := M.Unsupported;
             Report_Unit (Problem, "the rate, the bits or the channels differ from those described", Diags, Status);
          elsif Problem not in M.Nothing | M.Waiting then
@@ -246,11 +259,14 @@ package body Audiolib.Internal.Codecs.MLP is
             Count : constant Natural :=
               (if Problem = M.Waiting then Item.Stream.Unit_Frames else Item.Units.Frames);
             Plane : Buffers.Integer_Samples (0 .. Count - 1) := [others => 0];
+            --  Samples with fewer bits than assumed are the upper ones of those described.
+            Scale : constant Positive :=
+              (if Problem = M.Nothing then 2 ** (Item.Stream.Bits - Item.Units.Info.Bits) else 1);
          begin
             for C in 1 .. Item.Stream.Channels loop
                if Problem = M.Nothing then
                   for F in Plane'Range loop
-                     Plane (F) := Buffers.Sample_32 (Item.Units.Sample (C, F));
+                     Plane (F) := Buffers.Sample_32 (Item.Units.Sample (C, F) * Scale);
                   end loop;
                end if;
                Into.Put (C, Done, Plane);

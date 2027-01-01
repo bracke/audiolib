@@ -5,6 +5,7 @@ with Ada.Text_IO;
 with GNAT.SHA256;
 with Project_Tools.Processes;
 with Audiolib.Fixture_Codes;
+with Audiolib.Fixture_Express_Codes;
 with Audiolib_Fixtures.DTS_Express_Oracle;
 with Audiolib_Fixtures.DTS_Oracle;
 with Audiolib_Tool_Support;
@@ -88,7 +89,7 @@ begin
       begin
          if not Check then
             Audiolib_Tool_Support.Write_Bytes
-              (Target & "/" & Name, Express.Stream (Item, Audiolib.Fixture_Codes.Express_Code'Access));
+              (Target & "/" & Name, Express.Stream (Item, Audiolib.Fixture_Express_Codes.Express_Code'Access));
          end if;
          Verify_File (Name, Target & "/" & Name, Express.Stream_Size (Item), Item.Stream_Digest.all);
          Verify_File (Item.Name.all & ".f32", Target & "/" & Item.Name.all & ".f32", Express.PCM_Size (Item),

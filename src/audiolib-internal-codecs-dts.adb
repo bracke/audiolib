@@ -1,3 +1,4 @@
+with Audiolib.Internal.Build_Options;
 with Audiolib.Internal.DTS;
 with Audiolib.Internal.DTS_Speakers;
 
@@ -130,7 +131,8 @@ package body Audiolib.Internal.Codecs.DTS is
          Status := Invalid_Argument;
       else
          Info.Sample_Rate := Sample_Rate;
-         Info.Layout := Usual (Channels);
+         --  Eight channels are those of DTS-HD, whose core has six.
+         Info.Layout := Usual (if Channels = 8 and then not Build_Options.Patented_Formats then 6 else Channels);
       end if;
    end Parse_Setup;
 

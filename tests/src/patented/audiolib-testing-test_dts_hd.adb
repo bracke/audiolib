@@ -4,7 +4,7 @@ with Interfaces;
 with Audiolib.Buffers;
 with Audiolib.Decoders;
 with Audiolib.Descriptions;
-with Audiolib.Fixture_Codes;
+with Audiolib.Fixture_Express_Codes;
 with Audiolib.Internal.DTS;
 with Audiolib.Internal.DTS_Frames;
 with Audiolib.Limits;
@@ -152,7 +152,8 @@ package body Audiolib.Testing.Test_DTS_HD is
    end Start_Of;
 
    function Express_Stream (Item : E.Shape; Seed, Count : Positive) return Byte_Array is
-      Data : constant Byte_Array := E.Random_Stream (Item, Seed, Count, Audiolib.Fixture_Codes.Express_Code'Access);
+      Data : constant Byte_Array := E.Random_Stream (Item, Seed, Count,
+                                                       Audiolib.Fixture_Express_Codes.Express_Code'Access);
    begin
       return Result : constant Byte_Array (1 .. Data'Length) := Data;
    end Express_Stream;
@@ -271,7 +272,7 @@ package body Audiolib.Testing.Test_DTS_HD is
          begin
             Check (GNAT.SHA256.Digest (Stream) = Item.Stream_Digest.all, Item.Name.all & " stream digest");
             Check (GNAT.SHA256.Digest (PCM) = Item.PCM_Digest.all, Item.Name.all & " oracle digest");
-            Check (Stream = Oracle.Stream (Item, Audiolib.Fixture_Codes.Express_Code'Access),
+            Check (Stream = Oracle.Stream (Item, Audiolib.Fixture_Express_Codes.Express_Code'Access),
                    Item.Name.all & " is what the generator writes");
             R.Open_File (Base & Oracle.Stream_Name (Item), S);
             Check_Status (S, Ok, Item.Name.all & " opens");

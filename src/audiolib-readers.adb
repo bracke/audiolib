@@ -1,5 +1,6 @@
 with Ada.Unchecked_Deallocation;
 with Audiolib.Formats;
+with Audiolib.Internal.Optional_Formats;
 with Audiolib.Internal.Containers.AC3;
 with Audiolib.Internal.Containers.ADTS;
 with Audiolib.Internal.Containers.AMR;
@@ -91,6 +92,9 @@ package body Audiolib.Readers is
             Item.Impl := new Internal.Containers.WavPack.WavPack_Reader;
       end case;
       Item.Impl.Open (Source, Start, Bounds, Item.Info, Item.Diags, Status);
+      if Status = Ok and then Internal.Optional_Formats.Left_Out (Item.Info.Codec) then
+         Internal.Optional_Formats.Refuse (Item.Info.Codec, Item.Diags, Status);
+      end if;
       if Status = Ok then
          Item.Open_Now := True;
       end if;

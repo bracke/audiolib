@@ -1,4 +1,5 @@
 with Audiolib.Buffers;
+with Audiolib.Capabilities;
 with Audiolib.Diagnostics;
 with Audiolib.Sources;
 
@@ -10,6 +11,9 @@ package Audiolib.Testing.Support is
    type String_Access is access constant String;
 
    type String_Array is array (Positive range <>) of String_Access;
+
+   --  Whether the formats are there that valid patents may cover.
+   Patented : constant Boolean := Audiolib.Capabilities.Patented_Formats;
 
    procedure Check (Condition : Boolean; Message : String);
 

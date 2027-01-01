@@ -26,3 +26,8 @@ hostkit = { path = "../../hostkit" }
 
 [build-profiles]
 "*" = "development"
+
+#  These are built with every format, also those that valid patents may cover. -XMEDIA_PATENTED_FORMATS=disabled
+#  overrides it.
+[gpr-set-externals]
+MEDIA_PATENTED_FORMATS = "enabled"

@@ -73,6 +73,7 @@ private
       Units      : Internal.MLP.Decoder;
       Stream     : Stream_Info;
       Guessed    : Boolean := False;       --  whether the positions are only the usual ones of the channel count
+      Assumed    : Boolean := False;       --  whether 24 bits are described without having seen the stream
       Ready      : Boolean := False;
       Max_Packet : Natural := 0;
       Max_Frames : Natural := 0;

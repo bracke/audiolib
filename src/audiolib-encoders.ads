@@ -66,9 +66,8 @@ package Audiolib.Encoders is
 
    --  Whether sound can be encoded with a codec.
    --  @param Codec The codec.
-   --  @return True for PCM, FLAC, ALAC, AAC, Vorbis and Opus.
-   function Can_Encode (Codec : Codec_Id) return Boolean is
-     (Codec in Audiolib.PCM | Audiolib.FLAC | Audiolib.ALAC or else Lossy (Codec));
+   --  @return True for PCM, FLAC, ALAC and Vorbis, and in a build with the patented formats for AAC and Opus.
+   function Can_Encode (Codec : Codec_Id) return Boolean;
 
    --  An encoder of one stream.
    type Encoder is tagged limited private;

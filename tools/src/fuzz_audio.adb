@@ -11,6 +11,7 @@ with Audiolib.Buffers;
 with Audiolib.Decoders;
 with Audiolib.Diagnostics;
 with Audiolib.Fixture_Codes;
+with Audiolib.Fixture_Express_Codes;
 with Audiolib.Limits;
 with Audiolib_Fixtures.ADPCM;
 with Audiolib_Fixtures.DTS;
@@ -148,7 +149,7 @@ procedure Fuzz_Audio is
    --  A frame of DTS Express without a checksum, which describes its stream.
    Express_Frame : constant Byte_Array := Audiolib_Fixtures.DTS_Express.Random_Stream
      ((Centre => True, Surround => True, Low => True, Checked => False, others => <>), 1, 1,
-      Audiolib.Fixture_Codes.Express_Code'Access);
+      Audiolib.Fixture_Express_Codes.Express_Code'Access);
 
    --  A TrueHD unit of two substreams without checksums, which describes its stream.
    MLP_Unit : constant Byte_Array := Audiolib_Fixtures.MLP.Stream

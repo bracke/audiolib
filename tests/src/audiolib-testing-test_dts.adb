@@ -119,6 +119,9 @@ package body Audiolib.Testing.Test_DTS is
       Seven_One : constant Position_Array :=
         [Front_Left, Front_Right, Front_Center, Low_Frequency, Back_Left, Back_Right, Side_Left, Side_Right,
          others => Unassigned];
+      --  Eight channels are those of DTS-HD. Without it the core is played, which has six.
+      Eight       : constant Position_Array := (if Patented then Seven_One else Five_One);
+      Eight_Count : constant Positive := (if Patented then 8 else 6);
       type Rate_Table is array (1 .. 13) of Natural;
       type Rate_Row is array (Positive range <>) of Positive;
       type Id_Row is array (Positive range <>) of String (1 .. 16);
@@ -148,7 +151,8 @@ package body Audiolib.Testing.Test_DTS is
       end loop;
       for Channels in 6 .. 8 loop
          Layout ([0, 0, 16#BB#, 16#80#, 0, 23, 6, 1],
-                 (case Channels is when 6 => Five_One, when 7 => Six_One, when others => Seven_One), Channels,
+                 (case Channels is when 6 => Five_One, when 7 => Six_One, when others => Eight),
+                 (if Channels = 8 then Eight_Count else Channels),
                  "a ddts payload," & Channels'Image & " channels", Given => Channels, Id => "dtsh");
       end loop;
       Expect ("dtsc", No_Bytes, Invalid_Argument, DG.Config_Bad_Private, "nine channels", 48_000, 9);
@@ -156,7 +160,7 @@ package body Audiolib.Testing.Test_DTS is
       Expect ("dtsc", No_Bytes, Invalid_Argument, DG.Config_Bad_Private, "96001 Hz without a frame", 96_001, 6);
       --  The rate of the container is that of the whole DTS-HD stream.
       for Rate of Rate_Row'[64_000, 128_000, 88_200, 176_400, 96_000, 192_000] loop
-         Layout (No_Bytes, Seven_One, 8, "dtsh of" & Rate'Image & " Hz", Rate, 8, "dtsh");
+         Layout (No_Bytes, Eight, Eight_Count, "dtsh of" & Rate'Image & " Hz", Rate, 8, "dtsh");
       end loop;
       for Id of Id_Row'["A_DTS/EXPRESS   ", "dtse            "] loop
          Layout (No_Bytes, Plain (2), 2, "DTS Express without a setup", 48_000, 2,
@@ -231,6 +235,74 @@ package body Audiolib.Testing.Test_DTS is
          end loop;
       end;
    end Published_Streams;
+
+   --  The extensions within the core's frames, one channel more and the doubled rate, and what remains of DTS-HD.
+   procedure Extended_Files (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      type Text is access constant String;
+      type Published is record
+         Name     : Text;
+         Channels : Positive;
+         Rate     : Positive;
+      end record;
+      Files : constant array (Positive range <>) of Published :=
+        [(new String'("core_51_24_48_768_0"), 6, 48_000),
+         (new String'("core_51_24_48_768_1"), 6, 48_000),
+         (new String'("x96_51_24_96_1509"), 6, 96_000),
+         (new String'("xch_61_24_48_768"), 7, 48_000)];
+      Directory : constant String := In_Tests ("tests/fixtures/external/" & X.DTS_Directory);
+      Bad       : constant String := X.Mismatches (Directory, X.DTS_Files);
+      Place     : constant String := Directory & "/dcadec-suite/";
+      R         : Audiolib.Readers.Reader;
+      S         : Status_Code;
+      Diags     : DG.Diagnostic_List;
+   begin
+      Check (Bad = "", "the DTS samples are present (run fetch_vectors): " & Bad);
+      if Bad /= "" then
+         return;
+      end if;
+      for Item of Files loop
+         declare
+            PCM    : constant Byte_Array := Load (Place & Item.Name.all & ".f32");
+            Frames : constant Positive := 2_048 * (Item.Rate / 48_000);
+            Skip   : constant Positive := Frames / 2;      --  the reference has these more in front
+            Got    : Channel_Floats;
+            Worst  : Long_Float := 0.0;
+         begin
+            R.Open_File (Place & Item.Name.all & ".dtshd", S);
+            Check (S = Ok and then R.Diagnostics.Count = 0 and then R.Description.Codec = DTS
+                   and then R.Description.Channels = Item.Channels and then R.Description.Sample_Rate = Item.Rate
+                   and then R.Description.Total_Frames = Frame_Count (Frames), Item.Name.all & " description");
+            Diags := DG.Empty;
+            Drain (R, Got, S, Diags);
+            Check (S = End_Of_Stream and then Diags.Count = 0 and then Count (Got (1)) = Frames
+                   and then PCM'Length = 4 * Item.Channels * (Frames + Skip), Item.Name.all & " decodes: " & S'Image);
+            if Count (Got (1)) = Frames then
+               for K in 1 .. Item.Channels loop
+                  for N in 0 .. Frames - 1 loop
+                     Worst := Long_Float'Max
+                       (Worst, abs (Got (Mask_Order (R.Description, K)) (N)
+                                    - F32 (PCM, (N + Skip) * Item.Channels + K - 1)));
+                  end loop;
+               end loop;
+               Check (Worst <= 2.0 ** (-20), Item.Name.all & " differs from its reference by" & Image (Worst));
+            end if;
+         end;
+      end loop;
+      if Patented then
+         return;
+      end if;
+      --  Of a DTS-HD file the core is played, and its length is that of the file; one without a core is refused.
+      R.Open_File (Place & "x96_xch_61_24_96_3840.dtshd", S);
+      Check (S = Ok and then R.Description.Channels = 7 and then R.Description.Sample_Rate = 48_000
+             and then R.Description.Total_Frames = 2_048, "the core of a DTS-HD file of 96 kHz");
+      R.Open_File (Place & "xll_51_24_48_768.dtshd", S);
+      Check (S = Ok and then R.Description.Channels = 6 and then R.Description.Sample_Rate = 48_000
+             and then R.Description.Kind = Desc.Float_Samples, "the core of a lossless DTS-HD file");
+      R.Open_File (Place & "xll_51_24_48_none.dtshd", S);
+      Check_Status (S, Unsupported_Feature, "a DTS-HD file without a core");
+      Check_Diagnostic (R.Diagnostics, DG.Dts_Unsupported, "a DTS-HD file without a core");
+   end Extended_Files;
 
    ---------------------------------------------------------------------------------------------------------------
    --  M13-03
@@ -707,6 +779,7 @@ package body Audiolib.Testing.Test_DTS is
    begin
       Register_Routine (T, Configurations'Access, "M13-01 DTS configurations: rates, layouts, first frames");
       Register_Routine (T, Published_Streams'Access, "M13-02 a DTS-ES stream decodes as its reference");
+      Register_Routine (T, Extended_Files'Access, "M13-02 DTS with XCh and X96 equals its references");
       Register_Routine (T, Oracle_Cases'Access, "M13-03 random DTS frames equal the oracle");
       Register_Routine (T, Every_Tool'Access, "M13-03 every DTS arrangement, frame length, tool and storage decodes");
       Register_Routine (T, Framing'Access, "M13-04 DTS framing: tags, cut frames, lost and false synchronisation");

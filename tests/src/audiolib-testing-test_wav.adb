@@ -669,15 +669,18 @@ package body Audiolib.Testing.Test_WAV is
          Audiolib.Decoders.From_Container ("A_VORBIS", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
          Check (S = Malformed and then Config.Codec = Vorbis, "A_VORBIS without its headers (supported from M3)");
          Audiolib.Decoders.From_Container ("A_OPUS", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
-         Check (S = Malformed and then Config.Codec = Opus, "A_OPUS without its OpusHead (supported from M5)");
+         Check (S = (if Patented then Malformed else Unsupported_Codec) and then Config.Codec = Opus,
+                "A_OPUS without its OpusHead");
          Audiolib.Decoders.From_Container ("Opus", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
-         Check (S = Malformed and then Config.Codec = Opus, "Opus without its dOps (supported from M8)");
+         Check (S = (if Patented then Malformed else Unsupported_Codec) and then Config.Codec = Opus,
+                "Opus without its dOps");
          Audiolib.Decoders.From_Container ("ac-3", [1 .. 0 => 0], 0, 0, 0, Config, Diags, S);
          Check (S = Invalid_Argument and then Config.Codec = AC3, "ac-3 without any description (supported from M7)");
          Audiolib.Decoders.From_Container ("alac", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
          Check (S = Malformed and then Config.Codec = ALAC, "alac without its cookie (supported from M9)");
          Audiolib.Decoders.From_Container ("mp4a", [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);
-         Check (S = Malformed and then Config.Codec = AAC, "mp4a without its configuration (supported from M6)");
+         Check (S = (if Patented then Malformed else Unsupported_Codec) and then Config.Codec = AAC,
+                "mp4a without its configuration");
          for Id of String_Array'[new String'("A_MPC"), new String'("A_REAL/COOK")]
          loop
             Audiolib.Decoders.From_Container (Id.all, [1 .. 0 => 0], 48_000, 2, 16, Config, Diags, S);

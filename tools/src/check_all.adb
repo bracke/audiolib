@@ -37,7 +37,7 @@ procedure Check_All is
 
    --  The milestones whose acceptance criteria are implemented and evidenced by named tests or lanes.
    Completed : constant String := "M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 M22 "
-     & "M23 M24 M25 M26";
+     & "M23 M24 M25 M26 M27";
 
    --  The remaining milestones of the first release (docs/ROADMAP.md).
    Open_Milestones : constant array (Positive range <>) of Unbounded_String :=
@@ -161,16 +161,23 @@ procedure Check_All is
    procedure Check_Builds is
    begin
       Alr_Lane ("M0-01 library builds (validation, static) with zero warnings", Root,
-                [A ("-n"), A ("build"), A ("--"), A ("-XAUDIOLIB_BUILD_MODE=validation")]);
+                [A ("-n"), A ("build"), A ("--"), A ("-XAUDIOLIB_BUILD_MODE=validation"),
+                 A ("-XMEDIA_PATENTED_FORMATS=disabled")]);
       Alr_Lane ("M0-01 library builds (release, static)", Root,
-                [A ("-n"), A ("build"), A ("--"), A ("-XAUDIOLIB_BUILD_MODE=release")]);
+                [A ("-n"), A ("build"), A ("--"), A ("-XAUDIOLIB_BUILD_MODE=release"),
+                 A ("-XMEDIA_PATENTED_FORMATS=disabled")]);
       Alr_Lane ("M0-01 library builds (validation, static-pic)", Root,
                 [A ("-n"), A ("build"), A ("--"), A ("-XAUDIOLIB_LIBRARY_KIND=static-pic"),
-                 A ("-XHOSTKIT_LIBRARY_TYPE=static-pic")]);
+                 A ("-XHOSTKIT_LIBRARY_TYPE=static-pic"), A ("-XMEDIA_PATENTED_FORMATS=disabled")]);
       Alr_Lane ("M0-01 library builds (validation, relocatable)", Root,
                 [A ("-n"), A ("build"), A ("--"), A ("-XAUDIOLIB_LIBRARY_KIND=relocatable"),
-                 A ("-XHOSTKIT_LIBRARY_TYPE=relocatable")]);
+                 A ("-XHOSTKIT_LIBRARY_TYPE=relocatable"), A ("-XMEDIA_PATENTED_FORMATS=disabled")]);
+      Alr_Lane ("M27-01 library builds (release, static) with the patented formats", Root,
+                [A ("-n"), A ("build"), A ("--"), A ("-XAUDIOLIB_BUILD_MODE=release"),
+                 A ("-XMEDIA_PATENTED_FORMATS=enabled")]);
       Alr_Lane ("M0-01 test suite builds", Root & "/tests", [A ("-n"), A ("build")]);
+      Alr_Lane ("M27-01 test suite builds without the patented formats", Root & "/tests",
+                [A ("-n"), A ("build"), A ("--"), A ("-XMEDIA_PATENTED_FORMATS=disabled")]);
       Run_Lanes
         ([Lane ("M2-01 M5-02 M6-02 M7-02 M10-02 M13-02 M19-01 M20-02 M24-02 the FLAC, Opus, AAC, AC-3, DTS, "
                 & "TrueHD, WMA and MPEG files match their digests", Tool ("fetch_vectors"), [1 .. 0 => <>]),
@@ -198,7 +205,9 @@ procedure Check_All is
                 [A ("--check")])]);
       Run_Lanes
         ([Lane ("M0-01 test suite passes (a failure exits nonzero)", Exe (Root & "/tests/bin/audiolib_tests"),
-                [1 .. 0 => <>], Stamp => "tests")],
+                [1 .. 0 => <>], Stamp => "tests"),
+          Lane ("M27-01 M27-02 test suite passes without the patented formats",
+                Exe (Root & "/tests/bin/plain/audiolib_tests"), [1 .. 0 => <>], Stamp => "tests-plain")],
          Print => Test_Print, Dir => Root & "/tests");
       Alr_Lane ("M0-01 public API smoke crate builds", Root & "/public_api_smoke", [A ("-n"), A ("build")]);
       if Wanted ("M0-01 public API smoke run passes") then

@@ -1,10 +1,9 @@
 with Ada.Unchecked_Deallocation;
 with Audiolib.Internal.MDCT;
+with Audiolib.Internal.Optional_Formats;
 with Audiolib.Internal.Reads;
-with Audiolib.Internal.WMA_Lossless;
-with Audiolib.Internal.WMA_Pro;
+with Audiolib.Internal.WMA_Extended;
 with Audiolib.Internal.WMA_Standard;
-with Audiolib.Internal.WMA_Voice;
 with Interfaces;
 
 package body Audiolib.Internal.Codecs.WMA is
@@ -101,6 +100,7 @@ package body Audiolib.Internal.Codecs.WMA is
       Status : out Status_Code)
    is
       use type Interfaces.Unsigned_32;
+      use type WMA_Sound.Core_Access;
       Stream : WMA_Sound.Format;
       Known  : Boolean;
       Fault  : WMA_Sound.Problem;
@@ -125,13 +125,13 @@ package body Audiolib.Internal.Codecs.WMA is
       case Stream.Version is
          when Version_1 | Version_2 =>
             Item.Core := new WMA_Standard.Standard_Core;
-         when Pro =>
-            Item.Core := new WMA_Pro.Pro_Core;
-         when Lossless =>
-            Item.Core := new WMA_Lossless.Lossless_Core;
-         when Voice =>
-            Item.Core := new WMA_Voice.Voice_Core;
+         when Pro | Lossless | Voice =>
+            Item.Core := WMA_Extended.New_Core (Stream.Version);
       end case;
+      if Item.Core = null then
+         Optional_Formats.Refuse (Config.Codec, Diags, Status);
+         return;
+      end if;
       Item.Core.Configure (Stream, Fault);
       if Fault /= No_Problem then
          Free (Item.Core);

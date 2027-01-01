@@ -1,3 +1,4 @@
+with Audiolib.Internal.Build_Options;
 with Audiolib.Internal.DTS_Assets;
 
 package body Audiolib.Internal.DTS_Frames is
@@ -285,6 +286,11 @@ package body Audiolib.Internal.DTS_Frames is
                              "a substream with several programmes, which are not supported, is left out",
                            when others                    => "the sizes in an extension substream are wrong"));
          end if;
+      end if;
+
+      if not Build_Options.Patented_Formats and then Where.Has_Core then
+         --  The core is played without what DTS-HD adds to it.
+         Asset := (others => <>);
       end if;
 
       if Has (DTS_Assets.Lossless) then

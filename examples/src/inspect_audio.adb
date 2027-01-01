@@ -5,6 +5,7 @@ with Ada.Strings.Unbounded;
 with Ada.Text_IO;
 with Audiolib;
 with Audiolib.Buffers;
+with Audiolib.Capabilities;
 with Audiolib.Descriptions;
 with Audiolib.Diagnostics;
 with Audiolib.Readers;
@@ -13,7 +14,8 @@ with Audiolib.Readers;
 --
 --     inspect_audio FILE
 --     inspect_audio --self-test [ORACLE_DIR]   write a small WAV file and inspect it, then inspect the
---                                              Vorbis, Opus and AAC oracle streams (ORACLE_DIR:
+--                                              Vorbis oracle streams, and those of Opus and AAC where
+--                                              audiolib was built with them (ORACLE_DIR:
 --                                              tests/fixtures/oracle), checking descriptions and frame counts
 procedure Inspect_Audio is
    use type Audiolib.Status_Code;
@@ -132,7 +134,10 @@ procedure Inspect_Audio is
             Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
             return;
          end if;
-         for C of Cases loop
+         for C of Cases
+           when Audiolib.Capabilities.Patented_Formats
+             or else not Audiolib.Capabilities.Is_Patented_Format (C.Codec)
+         loop
             declare
                Name   : constant String := Oracle & "/" & C.Name.all;
                Reader : Audiolib.Readers.Reader;

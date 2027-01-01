@@ -26,6 +26,14 @@ alr --chdir=tools exec -- ./bin/make_amr_oracle --check    # the same for the AM
 examples/bin/inspect_audio --self-test && examples/bin/decode_audio --self-test   # M4-01, from examples/
 ```
 
+The tests and the tools are built with every format (`[gpr-set-externals]` in their `alire.toml`). The suite also runs as the library is by
+default, without the formats that patents may cover; `check_all` runs both:
+
+```sh
+alr --chdir=tests build -- -XMEDIA_PATENTED_FORMATS=disabled
+alr --chdir=tests exec -- ./bin/plain/audiolib_tests
+```
+
 Each test routine and gate lane is named by the acceptance IDs (M<n>-<k>) it evidences; `check_all` checks
 that every ID of a completed milestone is named.
 

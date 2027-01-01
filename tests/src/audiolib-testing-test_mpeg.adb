@@ -457,20 +457,22 @@ package body Audiolib.Testing.Test_MPEG is
                 "reader returns inserted title");
          Expect (Bytes (To_String (Header)) & Stream, "MPEG frames after metadata editing");
          R.Close;
-         declare
-            AAC : constant Byte_Array := Load (Oracle_Directory & "/aac_stereo_44100.aac");
-            With_Tag : constant Byte_Array := Bytes (To_String (Header)) & AAC;
-            Plain, Edited : Channel_Floats;
-         begin
-            R.Open_Memory (With_Tag, S);
-            Check (S = Ok and then R.Description.Container = ADTS
-                   and then (for some Item of R.Description.Tags => Desc.Value (Item) = "Test"),
-                   "ADTS exposes its leading ID3 title");
-            Decode (AAC, Plain, S, Diags);
-            Check (S = End_Of_Stream, "original ADTS frames");
-            Decode (With_Tag, Edited, S, Diags);
-            Check (S = End_Of_Stream and then Same (Plain, Edited, 2), "ID3 preserves ADTS samples");
-         end;
+         if Patented then
+            declare
+               AAC : constant Byte_Array := Load (Oracle_Directory & "/aac_stereo_44100.aac");
+               With_Tag : constant Byte_Array := Bytes (To_String (Header)) & AAC;
+               Plain, Edited : Channel_Floats;
+            begin
+               R.Open_Memory (With_Tag, S);
+               Check (S = Ok and then R.Description.Container = ADTS
+                      and then (for some Item of R.Description.Tags => Desc.Value (Item) = "Test"),
+                      "ADTS exposes its leading ID3 title");
+               Decode (AAC, Plain, S, Diags);
+               Check (S = End_Of_Stream, "original ADTS frames");
+               Decode (With_Tag, Edited, S, Diags);
+               Check (S = End_Of_Stream and then Same (Plain, Edited, 2), "ID3 preserves ADTS samples");
+            end;
+         end if;
       end;
       Expect (ID3v2 & Noise (300) & Stream, "a stream after an ID3v2 tag and other bytes", DG.Mpeg_Lost_Sync);
       Expect (Noise (700) & Stream, "a stream after other bytes");
@@ -987,7 +989,7 @@ package body Audiolib.Testing.Test_MPEG is
          Check_Status (S, Ok, What & ": configure");
       end Set_Up;
    begin
-      for Item of Stream_Cases loop
+      for Item of Stream_Cases when Patented or else Item.Tag not in 16#FF# | 16#1600# loop
          declare
             Data : constant Byte_Array := Data_Of (Item);
             Want : Channel_Floats;
@@ -1078,25 +1080,27 @@ package body Audiolib.Testing.Test_MPEG is
       end;
 
       --  Raw AAC blocks, one in each piece, with their configuration in the format.
-      declare
-         Data   : constant Byte_Array := Load (Oracle_Directory & "/aac_stereo_44100.aac");
-         Want   : Channel_Floats;
-         Got    : Channel_Floats;
-         From   : Byte_Offset := Data'First;
-         Length : Byte_Offset;
-      begin
-         Decode (Data, Want, S, Diags);
-         Set_Up (Wave_Format (16#FF#, 2, 44_100, [16#12#, 16#10#]), "raw AAC");
-         while From + 6 <= Data'Last loop
-            Length := Byte_Offset (Data (From + 3) mod 4) * 2_048 + Byte_Offset (Data (From + 4)) * 8
-              + Byte_Offset (Data (From + 5) / 32);
-            Dec.Decode (Data (From + (if Data (From + 1) mod 2 = 1 then 7 else 9) .. From + Length - 1), B, S);
-            Check_Status (S, Ok, "raw AAC");
-            Append (B, Got);
-            From := From + Length;
-         end loop;
-         Check (Same (Got, Want, 2), "raw AAC blocks decode as the stream");
-      end;
+      if Patented then
+         declare
+            Data   : constant Byte_Array := Load (Oracle_Directory & "/aac_stereo_44100.aac");
+            Want   : Channel_Floats;
+            Got    : Channel_Floats;
+            From   : Byte_Offset := Data'First;
+            Length : Byte_Offset;
+         begin
+            Decode (Data, Want, S, Diags);
+            Set_Up (Wave_Format (16#FF#, 2, 44_100, [16#12#, 16#10#]), "raw AAC");
+            while From + 6 <= Data'Last loop
+               Length := Byte_Offset (Data (From + 3) mod 4) * 2_048 + Byte_Offset (Data (From + 4)) * 8
+                 + Byte_Offset (Data (From + 5) / 32);
+               Dec.Decode (Data (From + (if Data (From + 1) mod 2 = 1 then 7 else 9) .. From + Length - 1), B, S);
+               Check_Status (S, Ok, "raw AAC");
+               Append (B, Got);
+               From := From + Length;
+            end loop;
+            Check (Same (Got, Want, 2), "raw AAC blocks decode as the stream");
+         end;
+      end if;
    end Cut_Streams;
 
    procedure ID3_Edits (T : in out AUnit.Test_Cases.Test_Case'Class) is

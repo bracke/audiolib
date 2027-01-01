@@ -29,6 +29,7 @@
 | M24 Windows Media Audio | complete |
 | M25 Sound encoders (PCM, FLAC, ALAC) | complete |
 | M26 Lossy sound encoders (AAC, Vorbis, Opus) | complete |
+| M27 The formats that patents may cover, behind a build option | complete |
 
 ## Known limits
 

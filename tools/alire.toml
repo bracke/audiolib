@@ -29,3 +29,8 @@ project_tools = { path = "../../project_tools" }
 
 [[pins]]
 hostkit = { path = "../../hostkit" }
+
+#  These are built with every format, also those that valid patents may cover. -XMEDIA_PATENTED_FORMATS=disabled
+#  overrides it.
+[gpr-set-externals]
+MEDIA_PATENTED_FORMATS = "enabled"

@@ -1,6 +1,5 @@
 with AUnit.Test_Cases;
-with Audiolib.Testing.Test_AAC;
-with Audiolib.Testing.Test_HE_AAC;
+with Audiolib.Testing.Optional_Tests;
 with Audiolib.Testing.Test_AC3;
 with Audiolib.Testing.Test_MPEG;
 with Audiolib.Testing.Test_ADPCM;
@@ -9,7 +8,6 @@ with Audiolib.Testing.Test_WMA;
 with Audiolib.Testing.Test_DTS;
 with Audiolib.Testing.Test_Encoders;
 with Audiolib.Testing.Test_Lossy_Encoders;
-with Audiolib.Testing.Test_DTS_HD;
 with Audiolib.Testing.Test_ALAC;
 with Audiolib.Testing.Test_Lossless;
 with Audiolib.Testing.Test_MLP;
@@ -21,9 +19,7 @@ with Audiolib.Testing.Test_MP4;
 with Audiolib.Testing.Test_FLAC;
 with Audiolib.Testing.Test_Foundation;
 with Audiolib.Testing.Test_Ogg;
-with Audiolib.Testing.Test_Opus;
 with Audiolib.Testing.Test_Playback;
-with Audiolib.Testing.Test_USAC;
 with Audiolib.Testing.Test_Vorbis;
 with Audiolib.Testing.Test_WAV;
 
@@ -42,10 +38,6 @@ package body Audiolib.Testing.Suite is
       Add (Result, new Audiolib.Testing.Test_FLAC.Test);
       Add (Result, new Audiolib.Testing.Test_Ogg.Test);
       Add (Result, new Audiolib.Testing.Test_Vorbis.Test);
-      Add (Result, new Audiolib.Testing.Test_Opus.Test);
-      Add (Result, new Audiolib.Testing.Test_AAC.Test);
-      Add (Result, new Audiolib.Testing.Test_HE_AAC.Test);
-      Add (Result, new Audiolib.Testing.Test_USAC.Test);
       Add (Result, new Audiolib.Testing.Test_AC3.Test);
       Add (Result, new Audiolib.Testing.Test_MPEG.Test);
       Add (Result, new Audiolib.Testing.Test_ALAC.Test);
@@ -54,7 +46,6 @@ package body Audiolib.Testing.Suite is
       Add (Result, new Audiolib.Testing.Test_Playback.Test);
       Add (Result, new Audiolib.Testing.Test_ADPCM.Test);
       Add (Result, new Audiolib.Testing.Test_DTS.Test);
-      Add (Result, new Audiolib.Testing.Test_DTS_HD.Test);
       Add (Result, new Audiolib.Testing.Test_Lossless.Test);
       Add (Result, new Audiolib.Testing.Test_MLP.Test);
       Add (Result, new Audiolib.Testing.Test_Mixing.Test);
@@ -64,6 +55,7 @@ package body Audiolib.Testing.Suite is
       Add (Result, new Audiolib.Testing.Test_WMA.Test);
       Add (Result, new Audiolib.Testing.Test_Encoders.Test);
       Add (Result, new Audiolib.Testing.Test_Lossy_Encoders.Test);
+      Optional_Tests.Add_To (Result);
       return Result;
    end All_Tests;
 

@@ -10,6 +10,7 @@ with Audiolib.Internal.Codecs.Vorbis;
 with Audiolib.Internal.Encoders.Opus;
 with Audiolib.Internal.Encoders.PCM;
 with Audiolib.Internal.Encoders.Vorbis;
+with Audiolib.Internal.Optional_Formats;
 
 package body Audiolib.Encoders is
 
@@ -22,6 +23,10 @@ package body Audiolib.Encoders is
    use type Parts.Samples_Access;
 
    Usual_Block : constant := 4_096;
+
+   function Can_Encode (Codec : Codec_Id) return Boolean is
+     ((Codec in Audiolib.PCM | Audiolib.FLAC | Audiolib.ALAC or else Lossy (Codec))
+      and then not Internal.Optional_Formats.Left_Out (Codec));
 
    procedure Free is new Ada.Unchecked_Deallocation (Parts.Channel_Rooms, Rooms_Access);
    procedure Free is new Ada.Unchecked_Deallocation (Buffers.Integer_Samples, Parts.Samples_Access);

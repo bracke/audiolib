@@ -24,6 +24,17 @@ is
    --  @enum Encoding Encoding PCM, FLAC and Apple Lossless (Audiolib.Encoders.Can_Encode tells which).
    type Feature is (Exact_Seeking, Packet_Decoding, Tags, Integrity_Checks, Interleaving, Encoding);
 
+   --  Whether this audiolib was built with the formats that valid patents may cover: MEDIA_PATENTED_FORMATS=enabled.
+   --  Without them their support is Unsupported, and of DTS-HD only the DTS core is decoded.
+   --  @return True with these formats.
+   function Patented_Formats return Boolean;
+
+   --  Whether a codec is one of these formats: AAC, Opus, Dolby TrueHD, AMR wideband and Windows Media Audio Pro,
+   --  Lossless and Voice.
+   --  @param Codec The codec.
+   --  @return True when it is decoded and encoded only in a build with them.
+   function Is_Patented_Format (Codec : Codec_Id) return Boolean;
+
    --  The support of a container by Audiolib.Readers.
    --  @param Kind The container.
    --  @return Its level.

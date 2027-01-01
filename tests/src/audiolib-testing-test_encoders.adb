@@ -312,7 +312,8 @@ package body Audiolib.Testing.Test_Encoders is
       Check (Audiolib.Capabilities.Feature_Support (Audiolib.Capabilities.Encoding) = Audiolib.Capabilities.Verified,
              "the capability table");
       Check ((for all C in Codec_Id =>
-                Enc.Can_Encode (C) = (Enc.Lossy (C) or else C in Audiolib.PCM | Audiolib.FLAC | Audiolib.ALAC)),
+                Enc.Can_Encode (C) = ((Enc.Lossy (C) and then (Patented or else C = Audiolib.Vorbis))
+                                      or else C in Audiolib.PCM | Audiolib.FLAC | Audiolib.ALAC)),
              "what can be encoded");
       for Wrong in 1 .. 3 loop
          case Wrong is

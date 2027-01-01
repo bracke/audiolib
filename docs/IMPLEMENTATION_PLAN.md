@@ -618,6 +618,16 @@ that all three share, average bit rates, every rate and layout that the codecs h
   same settings give the same stream whatever the buffers.
 - M26-03: sound of 0 to 2049 frames, noise, extremes and silence with clicks; what cannot be encoded is refused.
 
+### M27 — Formats that patents may cover
+
+Tasks: AAC in every form, Opus, DTS-HD and DTS Express, Dolby TrueHD, AMR wideband and Windows Media Audio Pro, Lossless and Voice are
+part of audiolib only when it is built with `MEDIA_PATENTED_FORMATS=enabled`; the default is `disabled` (owner decision 2027-01-01).
+Their code is in `src/patented`; `src/patented_off` holds packages of the same names that refuse. videolib reads the same variable.
+
+- M27-01: both builds compile without warnings and pass their tests. Without the formats their files and packets are recognised and
+  refused, DTS-HD plays with its core, and everything else is as in the other build.
+- M27-02: `Audiolib.Capabilities` and `Encoders.Can_Encode` tell what the build has.
+
 ## 10. Definition of done
 
 A milestone is complete when each of its acceptance IDs is named by a passing test or gate lane, the

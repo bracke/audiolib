@@ -27,6 +27,10 @@ stays normative; this file records how its open points were read.
 - 2026-12-28: the owner asked for the formats left out before, HE-AAC included, and allowed open decoders to be read where a
   format has no freely available specification; nothing is copied. TTA and WavPack (M16) and Speex (M17), left out on
   2026-12-27, follow from it, as do AMR (M18), TrueHD (M20), Extended HE-AAC (M21), Nellymoser (M23) and Windows Media Audio (M24).
+- 2027-01-01: the formats whose patents are valid or whose state is unclear are behind the build variable `MEDIA_PATENTED_FORMATS`, off by
+  default (M27). The owner first asked to remove them, and then for all of them back behind a switch. A codec that is left out is refused
+  where a stream is opened (`Audiolib.Internal.Optional_Formats`), before its setup is looked at; eight channels of a `dtsh` track
+  without a first frame are described as the six of the core, and the length of a DTS-HD file counts at the core's rate.
 
 ## WAV (M1)
 
@@ -498,7 +502,8 @@ There is no freely available description of the whole format: it was learnt from
 - **Major syncs**: decoding can only start at one. A packet decoder gives silence for the units before the first after `Reset`, so that
   the times of the packets stay right; there are at most 128 units between two, 107 ms.
 - **Without a first unit** as the setup the rate and the number of channels are the container's, with the usual positions of that number.
-  A stream with other positions gives a `config_mismatch` warning, one with other channels, bits or rate `unsupported_feature`.
+  A stream with other positions gives a `config_mismatch` warning, one with other channels or rate `unsupported_feature`. When neither
+  16 nor 20 bits are stated, 24 are described, and a stream with fewer gives the upper ones of them.
 - **Raw streams** are walked through when they open, which gives the length and an index of the major syncs. The mark at the end of a stream
   can shorten its last unit. The parity of a unit's header and the header behind it decide whether something is a unit; elsewhere only a
   major sync, with its checksum, is trusted.

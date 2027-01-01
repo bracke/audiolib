@@ -1,15 +1,23 @@
 with Ada.Characters.Handling;
+with Audiolib.Internal.Build_Options;
+with Audiolib.Internal.Optional_Formats;
 
 package body Audiolib.Capabilities is
 
+   function Patented_Formats return Boolean is (Internal.Build_Options.Patented_Formats);
+
+   function Is_Patented_Format (Codec : Codec_Id) return Boolean is (Internal.Optional_Formats.Is_Optional (Codec));
+
    function Container_Support (Kind : Container_Kind) return Support_Level is
      (case Kind is
-         when WAV | FLAC_Stream | Ogg | ADTS | AC3_Stream | MP3_Stream | CAF | DTS_Stream
+         when ADTS => (if Internal.Optional_Formats.Left_Out (AAC) then Unsupported else Verified),
+         when WAV | FLAC_Stream | Ogg | AC3_Stream | MP3_Stream | CAF | DTS_Stream
             | MP4_File | RF64 | Wave64 | AIFF | AU | TTA_File | WavPack_File | AMR_File
             | MLP_Stream => Verified,
          when Unknown_Container           => Unsupported);
 
-   function Binding_Support (Kind : Container_Kind; Codec : Codec_Id) return Support_Level is
+   --  The same with the patented formats.
+   function Whole_Support (Kind : Container_Kind; Codec : Codec_Id) return Support_Level is
      (case Kind is
          when WAV | RF64 | Wave64 | Unknown_Container =>
            (case Codec is
@@ -34,6 +42,9 @@ package body Audiolib.Capabilities is
          when MLP_Stream  => (if Codec in TrueHD | MLP then Verified else Unsupported),
          when TTA_File    => (if Codec = TTA then Verified else Unsupported),
          when WavPack_File => (if Codec = WavPack then Verified else Unsupported));
+
+   function Binding_Support (Kind : Container_Kind; Codec : Codec_Id) return Support_Level is
+     (if Internal.Optional_Formats.Left_Out (Codec) then Unsupported else Whole_Support (Kind, Codec));
 
    function Feature_Support (Item : Feature) return Support_Level is
      (case Item is

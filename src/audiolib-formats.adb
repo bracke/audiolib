@@ -1,5 +1,4 @@
 with Audiolib.Diagnostics;
-with Audiolib.Internal.AAC;
 with Audiolib.Internal.AC3;
 with Audiolib.Internal.DTS;
 with Audiolib.Internal.DTS_Frames;
@@ -65,13 +64,14 @@ package body Audiolib.Formats is
    end FLAC_Frame;
 
    --  Whether an ADTS frame header (AAC) starts at Prefix'First.
+   --  It has the twelve bits of its sync word, layer 0, one of 13 sampling rates and a length beyond its own.
    function ADTS_Header (Prefix : Byte_Array) return Boolean is
-      Header : Internal.AAC.ADTS_Header;
-      Valid  : Boolean;
-   begin
-      Internal.AAC.Parse_ADTS (Prefix, Prefix'First, Header, Valid);
-      return Valid;
-   end ADTS_Header;
+     (Prefix'Length >= 7
+      and then Prefix (Prefix'First) = 16#FF#
+      and then (Prefix (Prefix'First + 1) and 16#F6#) = 16#F0#
+      and then (Prefix (Prefix'First + 2) / 4 and 15) <= 12
+      and then Natural (Prefix (Prefix'First + 3) and 3) * 2_048 + Natural (Prefix (Prefix'First + 4)) * 8
+               + Natural (Prefix (Prefix'First + 5)) / 32 > 7);
 
    --  Whether an AC-3 or Enhanced AC-3 frame header that starts an access unit is at Prefix'First.
    function AC3_Header (Prefix : Byte_Array) return Boolean is

@@ -11,7 +11,7 @@ with Audiolib.Readers;
 --  Encode any supported input to a FLAC file (without loss, from integer samples) or an AAC file.
 --
 --     encode_audio INPUT OUTPUT.flac [fast|normal|best]
---     encode_audio INPUT OUTPUT.aac [fast|normal|best]
+--     encode_audio INPUT OUTPUT.aac [fast|normal|best]   only where audiolib was built with AAC
 --     encode_audio --self-test               encode a generated sound, read the file back and compare
 procedure Encode_Audio is
    use Ada.Text_IO;
@@ -201,19 +201,21 @@ procedure Encode_Audio is
       Reader.Close;
       Equal := Equal and then Status = Audiolib.End_Of_Stream;
       Ada.Directories.Delete_File (Path);
-      Convert (Again, Small, Encoders.Normal, Frames, Status);
-      Equal := Equal and then Status = Audiolib.Ok and then Frames = Length;
-      Reader.Open_File (Small, Status);
-      Frames := 0;
-      while Status = Audiolib.Ok loop
-         Reader.Read (Buffer, 4_096, Status);
-         exit when Status /= Audiolib.Ok;
-         Frames := Frames + Audiolib.Frame_Count (Buffer.Frames);
-      end loop;
-      Reader.Close;
-      --  Packets of 1024 frames, one of them before the sound.
-      Equal := Equal and then Frames >= Length + 1_024 and then Frames < Length + 3 * 1_024;
-      Ada.Directories.Delete_File (Small);
+      if Encoders.Can_Encode (Audiolib.AAC) then
+         Convert (Again, Small, Encoders.Normal, Frames, Status);
+         Equal := Equal and then Status = Audiolib.Ok and then Frames = Length;
+         Reader.Open_File (Small, Status);
+         Frames := 0;
+         while Status = Audiolib.Ok loop
+            Reader.Read (Buffer, 4_096, Status);
+            exit when Status /= Audiolib.Ok;
+            Frames := Frames + Audiolib.Frame_Count (Buffer.Frames);
+         end loop;
+         Reader.Close;
+         --  Packets of 1024 frames, one of them before the sound.
+         Equal := Equal and then Frames >= Length + 1_024 and then Frames < Length + 3 * 1_024;
+         Ada.Directories.Delete_File (Small);
+      end if;
       Ada.Directories.Delete_File (Again);
       if Equal and then Status = Audiolib.End_Of_Stream and then Seen = Length then
          Put_Line ("encode_audio: self-test passed");

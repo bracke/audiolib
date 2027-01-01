@@ -9,10 +9,13 @@ with Audiolib.Decoders;
 with Audiolib.Descriptions;
 with Audiolib.Diagnostics;
 with Audiolib.Limits;
+with Audiolib.Testing.Support;
 with Audiolib_Fixtures.External;
 with Audiolib_Fixtures.WMA;
 
 package body Audiolib.Testing.Test_WMA is
+
+   Patented : Boolean renames Audiolib.Testing.Support.Patented;
 
    use AUnit.Assertions;
    use Interfaces;
@@ -71,6 +74,14 @@ package body Audiolib.Testing.Test_WMA is
       end loop;
       raise Program_Error with Name;
    end Case_Named;
+
+   --  Whether this audiolib decodes a case: Windows Media Audio 1 and 2 have the format tags 16#160# and 16#161#.
+   function Is_Included (Item : WMA.Case_Info) return Boolean is
+     (Patented
+      or else (declare
+                 Format : constant Byte_Array := WMA.Format_Of (File_Of (Item));
+               begin
+                 Format (Format'First) in 16#60# | 16#61# and then Format (Format'First + 1) = 1));
 
    function Has (List : DG.Diagnostic_List; Code : DG.Diagnostic_Code) return Boolean is
      (for some K in 1 .. List.Count => DG."=" (List.Items (K).Code, Code));
@@ -282,9 +293,13 @@ package body Audiolib.Testing.Test_WMA is
          Try ("wma1_stereo_22050.wma", 6, 8, Missing, Counted => False);
          Try ("wma2_stereo_44100.wma", 6, 8, Missing, Counted => False);
          Try ("wmv8/wmv8_x8intra.wmv", 6, 8, Missing, Near => 0.06);
-         Try ("wmapro/8ch_nolfe.wma", 5, 7, Missing);
+         if Patented then
+            Try ("wmapro/8ch_nolfe.wma", 5, 7, Missing);
+         end if;
       end loop;
-      Try ("lossless-audio/luckynight-partial.wma", 20, 26, Missing => False);
+      if Patented then
+         Try ("lossless-audio/luckynight-partial.wma", 20, 26, Missing => False);
+      end if;
    end Starts;
 
    ---------------------------------------------------------------------------------------------------------------
@@ -326,7 +341,8 @@ package body Audiolib.Testing.Test_WMA is
    begin
       Have_Samples;
       for Codec in Audiolib.WMA .. WMA_Voice loop
-         Assert (Audiolib.Capabilities.Binding_Support (Unknown_Container, Codec) = Audiolib.Capabilities.Verified,
+         Assert ((Audiolib.Capabilities.Binding_Support (Unknown_Container, Codec) = Audiolib.Capabilities.Verified)
+                 = (Patented or else Codec = Audiolib.WMA),
                  Codec'Image & " is advertised for packets");
       end loop;
       Assert (Changed (8, 0) = Ok, "a slightly different bit rate");
@@ -358,18 +374,20 @@ package body Audiolib.Testing.Test_WMA is
       Assert (S = Truncated and then Has (D.Diagnostics, DG.Wma_Bad_Packet) and then B.Frames = 0, "a cut packet");
       D.Decode (List (2), B, S);
       Assert (S = Ok, "the next one is decoded: " & S'Image);
-      --  Packets of one byte, too small for their own header.
-      declare
-         Pro_Format : Byte_Array := WMA.Format_Of (File_Of (Case_Named ("wmapro/8ch_nolfe.wma")));
-      begin
-         Pro_Format (Pro_Format'First + 12 .. Pro_Format'First + 13) := [1, 0];
-         Decoders.From_Container ("A_MS/ACM", Pro_Format, 0, 0, 0, Config, Diags, S);
-      end;
-      if S = Ok then
-         D.Configure (Config, S);
-         Diags := D.Diagnostics;
+      if Patented then
+         --  Packets of one byte, too small for their own header.
+         declare
+            Pro_Format : Byte_Array := WMA.Format_Of (File_Of (Case_Named ("wmapro/8ch_nolfe.wma")));
+         begin
+            Pro_Format (Pro_Format'First + 12 .. Pro_Format'First + 13) := [1, 0];
+            Decoders.From_Container ("A_MS/ACM", Pro_Format, 0, 0, 0, Config, Diags, S);
+         end;
+         if S = Ok then
+            D.Configure (Config, S);
+            Diags := D.Diagnostics;
+         end if;
+         Assert (S = Malformed and then Has (Diags, DG.Wma_Bad_Configuration), "packets of one byte");
       end if;
-      Assert (S = Malformed and then Has (Diags, DG.Wma_Bad_Configuration), "packets of one byte");
       --  A packet in which no frame ends belongs to the frame that began before it.
       declare
          Numbered : constant Byte_Array := File_Of (Case_Named ("wmv8/wmv8_x8intra.wmv"));
@@ -389,7 +407,7 @@ package body Audiolib.Testing.Test_WMA is
          Assert (S in Ok | Malformed | Truncated, "the packet after: " & S'Image);
       end;
       --  Every version with bits changed: a status, samples in range, and never an exception.
-      for Item of WMA.Cases loop
+      for Item of WMA.Cases when Is_Included (Item) loop
          declare
             Whole : constant Byte_Array := File_Of (Item);
             All_Of_Them : constant WMA.Packet_Lists.Vector := WMA.Packets_In (Whole);
@@ -436,9 +454,15 @@ package body Audiolib.Testing.Test_WMA is
       use AUnit.Test_Cases.Registration;
    begin
       Register_Routine (T, Standard'Access, "M24-01 Windows Media Audio 1 and 2 equals FFmpeg");
-      Register_Routine (T, Pro'Access, "M24-02 Windows Media Audio Pro equals FFmpeg");
-      Register_Routine (T, Lossless'Access, "M24-03 Windows Media Audio Lossless equals FFmpeg bit for bit");
-      Register_Routine (T, Voice'Access, "M24-04 Windows Media Audio Voice equals FFmpeg before the last filter");
+      if Patented then
+         Register_Routine (T, Pro'Access, "M24-02 Windows Media Audio Pro equals FFmpeg");
+      end if;
+      if Patented then
+         Register_Routine (T, Lossless'Access, "M24-03 Windows Media Audio Lossless equals FFmpeg bit for bit");
+      end if;
+      if Patented then
+         Register_Routine (T, Voice'Access, "M24-04 Windows Media Audio Voice equals FFmpeg before the last filter");
+      end if;
       Register_Routine (T, Starts'Access, "M24-05 decoding Windows Media Audio from a later packet, and across a gap");
       Register_Routine (T, Damage'Access, "M24-06 damaged packets and configurations of Windows Media Audio");
    end Register_Tests;

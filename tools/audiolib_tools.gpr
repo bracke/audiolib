@@ -3,7 +3,8 @@ with "project_tools";
 
 project Audiolib_Tools is
    for Languages use ("Ada");
-   for Source_Dirs use ("src", "../tests/src/shared");
+   --  The tools are for work on audiolib, and know every format: they need MEDIA_PATENTED_FORMATS=enabled.
+   for Source_Dirs use ("src", "../tests/src/shared", "../tests/src/shared/patented");
    for Main use ("check_all.adb", "generate_fixtures.adb", "check_fixtures.adb", "check_support.adb",
                  "fuzz_audio.adb", "check_coverage.adb", "fetch_vectors.adb",
                  "make_vorbis_oracle.adb", "make_opus_oracle.adb",

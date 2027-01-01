@@ -4,6 +4,8 @@ What audiolib verifies today. The block between the markers is written by
 `alr --chdir=tools exec -- ./bin/check_support --write` from `Audiolib.Capabilities`; `check_all` fails when
 it differs, so this page cannot claim more than the library reports. `verified` means passing tests name it;
 `planned` means a milestone of `docs/IMPLEMENTATION_PLAN.md` covers it and nothing is advertised yet.
+The table is that of a build with every format. Those marked `patented` are only there with `MEDIA_PATENTED_FORMATS=enabled`, and so are,
+of DTS, DTS-HD beyond its core and DTS Express (README).
 
 <!-- support:begin -->
 
@@ -31,74 +33,74 @@ it differs, so this page cannot claim more than the library reports. `verified` 
 
 ### Codecs
 
-| Container | Codec | Support | Verified profile |
-|---|---|---|---|
-| packets | pcm | verified | Matroska A_PCM and A_MS/ACM, ISO BMFF and QuickTime sowt, twos, raw, in24, in32, fl32, fl64, lpcm, ipcm, fpcm, alaw, ulaw, and WAVEFORMATEX |
-| packets | flac | verified | Matroska A_FLAC and ISO BMFF fLaC (dfLa): one FLAC frame per packet |
-| packets | vorbis | verified | Matroska A_VORBIS (Xiph-laced headers): one Vorbis audio packet per packet |
-| packets | opus | verified | Matroska A_OPUS (an OpusHead) and ISO BMFF Opus (a dOps payload): one Opus packet per packet, every sample returned |
-| packets | aac | verified | ISO BMFF and QuickTime mp4a and Matroska A_AAC (an AudioSpecificConfig): AAC-LC, Main, SSR, LTP, HE-AAC, HE-AAC v2 and xHE-AAC, 7.35 (xHE-AAC: 6) to 96 kHz, 1 to 8 channels, coupling channels, blocks of 1024 or 960 samples, doubled by band replication, and of 768 to 4096 in xHE-AAC |
-| packets | ac3 | verified | ISO BMFF and QuickTime ac-3 (dac3) and Matroska A_AC3: AC-3 with 1 to 5.1 channels |
-| packets | eac3 | verified | ISO BMFF and QuickTime ec-3 (dec3) and Matroska A_EAC3: Enhanced AC-3 with up to 16 channels |
-| packets | alac | verified | ISO BMFF and QuickTime alac and Matroska A_ALAC (a magic cookie): 16, 20, 24 and 32 bits, 1 to 8 channels, lossless |
-| packets | mpeg-audio | verified | Matroska A_MPEG/L1, A_MPEG/L2 and A_MPEG/L3 and QuickTime .mp3: whole MPEG audio frames |
-| packets | adpcm | verified | QuickTime ima4 (IMA ADPCM), and Microsoft and IMA ADPCM with a WAVEFORMATEX: Matroska A_MS/ACM and the like; Flash ADPCM with codes of 2 to 5 bits |
-| packets | dts | verified | Matroska A_DTS and ISO BMFF dtsc, dtsh, dtsl and dtse: DTS and its extensions, DTS-HD Master Audio (lossless) and DTS Express, 1 to 12 channels |
-| packets | tta | verified | Matroska A_TTA1: 8 to 24 bits, checksums |
-| packets | wavpack | verified | 8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction file; checksums; Matroska A_WAVPACK4; no one-bit sound (DSD) |
-| packets | speex | verified | narrowband, wideband and ultra-wideband, every bit rate and variable ones, silence, intensity stereo |
-| packets | amr-nb | verified | 8 kHz, 4.75 to 12.2 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; ISO BMFF samr, and WAVEFORMATEX with tag 0x0057 |
-| packets | amr-wb | verified | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; ISO BMFF sawb, and WAVEFORMATEX with tag 0x0058 |
-| packets | truehd | verified | lossless, 44.1 to 192 kHz, 24 bits, 1 to 8 channels of the fullest presentation; of Dolby Atmos the channels, not the sound objects; checksums; Matroska A_TRUEHD and ISO BMFF mlpa |
-| packets | mlp | verified | lossless, 44.1 to 192 kHz, 16, 20 and 24 bits, 1 to 6 channels, two substreams; checksums; Matroska A_MLP |
-| packets | nellymoser | verified | Nellymoser Asao of Flash video: one channel, any rate |
-| packets | wma | verified | WAVEFORMATEX with tags 0x0160 and 0x0161: versions 1 and 2, one and two channels, 8 to 48 kHz |
-| packets | wma-pro | verified | WAVEFORMATEX with tag 0x0162: 1 to 8 channels, up to 96 kHz; verified with 2, 6 and 8 channels |
-| packets | wma-lossless | verified | WAVEFORMATEX with tag 0x0163: 16 and 24 bits, 1 to 8 channels, without arithmetic coding; bit-exact, verified with 2 channels |
-| packets | wma-voice | verified | WAVEFORMATEX with tag 0x000A: speech, one channel, 8 to 22.05 kHz; the last filter is close to that of Microsoft's decoder, not equal; verified at 8 and 16 kHz |
-| wav | pcm | verified | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit; A-law and mu-law |
-| wav | aac | verified | format tags 0x00FF, 0x1600 and their like: AAC-LC, Main, SSR, LTP and HE-AAC in ADTS frames in the data chunk, exact seeking |
-| wav | ac3 | verified | format tag 0x2000: AC-3 frames in the data chunk, exact seeking |
-| wav | mpeg-audio | verified | format tags 0x0050 and 0x0055: MPEG audio frames in the data chunk, exact seeking |
-| wav | adpcm | verified | format tags 0x0002 (Microsoft, 1 and 2 channels) and 0x0011 (IMA): 4-bit codes, the length of the fact chunk, exact seeking |
-| wav | dts | verified | format tag 0x2001: DTS frames in the data chunk |
-| flac | flac | verified | RFC 9639 streamable and non-subset streams: 4 to 32 bits, 1 to 8 channels, fixed and variable blocks, CRC and MD5 checked, seek tables, Vorbis comments, streams without metadata |
-| ogg | flac | verified | the Ogg FLAC mapping 1.0: one FLAC frame per packet, CRC and MD5 checked, exact seeking |
-| ogg | vorbis | verified | Vorbis I in Ogg (RFC 3533): every floor, residue, mapping and codebook type, 1 to 8 channels, page CRC checked, granule trimming, multiplexed and chained streams, exact seeking |
-| ogg | opus | verified | Opus (RFC 6716, RFC 8251) in Ogg (RFC 7845): SILK, CELT and hybrid, mapping families 0, 1 and 255, 1 to 8 channels by default (at most 255), pre-skip, output gain and end trimming, exact seeking with 80 ms pre-roll |
-| ogg | speex | verified | narrowband, wideband and ultra-wideband, every bit rate and variable ones, silence, intensity stereo; exact length and seeking, comments |
-| adts | aac | verified | AAC-LC, Main, SSR, LTP, HE-AAC and HE-AAC v2 in ADTS frames: 7.35 to 96 kHz, 1 to 8 channels, one to four blocks per frame, exact seeking; checksums are not checked |
-| ac3 | ac3 | verified | AC-3 (bsid 0 to 8) frames: 32, 44.1 and 48 kHz, 1 to 5.1 channels, every coding tool, the dynamic range words applied, frame checksums checked, exact seeking |
-| ac3 | eac3 | verified | Enhanced AC-3 (bsid 11 to 16) frames: 32, 44.1 and 48 kHz, up to 16 channels from independent substream 0 and two dependent substreams, the adaptive hybrid transform, spectral extension and enhanced coupling; exact seeking |
-| mpeg-audio | mpeg-audio | verified | MPEG-1 and MPEG-2 Layers I, II (MP2) and III (MP3) and MPEG-2.5 Layer III: 8 to 48 kHz, 1 and 2 channels, constant, variable and free bit rates, plain ID3v2.3/4 text, APE skipped, encoder delay removed, exact seeking; checksums are not checked |
-| caf | pcm | verified | linear PCM of either byte order: signed 1 to 32-bit integers, float 32 and 64-bit; A-law and mu-law |
-| caf | alac | verified | ALAC with its packet table: 16, 20, 24 and 32 bits, 1 to 8 channels, exact length and seeking |
-| caf | adpcm | verified | ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768 |
-| dts | dts | verified | DTS, DTS-ES, DTS 96/24, DTS-HD High Resolution, DTS-HD Master Audio (lossless) and DTS Express, also without a core: 8 to 192 kHz, 1 to 12 channels (more than 8 with Max_Channels), words of 16 and 14 bits in either byte order; .dtshd files; exact length and seeking |
-| mp4 | aac | verified | the first sound track's mp4a sample entry (ISO BMFF and QuickTime versions 0 to 2): AAC-LC, Main, SSR, LTP, HE-AAC, HE-AAC v2 and xHE-AAC, 7.35 (xHE-AAC: 6) to 96 kHz, 1 to 8 channels, the first edit with media of the edit list applied, exact seeking; not movie fragments |
-| mp4 | amr-nb | verified | 8 kHz, 4.75 to 12.2 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; samr tracks, one channel |
-| mp4 | amr-wb | verified | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; sawb tracks, one channel |
-| rf64 | pcm | verified | PCM and IEEE float as in WAV, with 64-bit sizes; RF64 and BW64 |
-| rf64 | aac | verified | as in WAV |
-| rf64 | ac3 | verified | as in WAV |
-| rf64 | mpeg-audio | verified | as in WAV |
-| rf64 | adpcm | verified | as in WAV |
-| rf64 | dts | verified | as in WAV |
-| w64 | pcm | verified | PCM and IEEE float as in WAV, with 64-bit sizes |
-| w64 | aac | verified | as in WAV |
-| w64 | ac3 | verified | as in WAV |
-| w64 | mpeg-audio | verified | as in WAV |
-| w64 | adpcm | verified | as in WAV |
-| w64 | dts | verified | as in WAV |
-| aiff | pcm | verified | AIFF and AIFF-C: signed 1 to 32-bit integers of either byte order (NONE, twos, sowt, in24, in32), unsigned (raw), float 32 and 64-bit, A-law and mu-law; text chunks |
-| aiff | adpcm | verified | AIFF-C ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768 |
-| au | pcm | verified | signed 8, 16, 24 and 32-bit integers, float 32 and 64-bit, A-law and mu-law |
-| tta | tta | verified | 8 to 24 bits, exact length and seeking, checksums; APE and ID3v1 tags |
-| wavpack | wavpack | verified | 8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction file; checksums; exact seeking; APE and ID3v1 tags; no one-bit sound (DSD) |
-| amr | amr-nb | verified | 8 kHz, 4.75 to 12.2 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; 1 to 6 channels, exact length and seeking |
-| amr | amr-wb | verified | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; 1 to 6 channels, exact length and seeking |
-| mlp | truehd | verified | lossless, 44.1 to 192 kHz, 24 bits, 1 to 8 channels of the fullest presentation; of Dolby Atmos the channels, not the sound objects; checksums; exact length and seeking |
-| mlp | mlp | verified | lossless, 44.1 to 192 kHz, 16, 20 and 24 bits, 1 to 6 channels, two substreams; checksums; exact length and seeking |
+| Container | Codec | Support | Build | Verified profile |
+|---|---|---|---|---|
+| packets | pcm | verified | every | Matroska A_PCM and A_MS/ACM, ISO BMFF and QuickTime sowt, twos, raw, in24, in32, fl32, fl64, lpcm, ipcm, fpcm, alaw, ulaw, and WAVEFORMATEX |
+| packets | flac | verified | every | Matroska A_FLAC and ISO BMFF fLaC (dfLa): one FLAC frame per packet |
+| packets | vorbis | verified | every | Matroska A_VORBIS (Xiph-laced headers): one Vorbis audio packet per packet |
+| packets | opus | verified | patented | Matroska A_OPUS (an OpusHead) and ISO BMFF Opus (a dOps payload): one Opus packet per packet, every sample returned |
+| packets | aac | verified | patented | ISO BMFF and QuickTime mp4a and Matroska A_AAC (an AudioSpecificConfig): AAC-LC, Main, SSR, LTP, HE-AAC, HE-AAC v2 and xHE-AAC, 7.35 (xHE-AAC: 6) to 96 kHz, 1 to 8 channels, coupling channels, blocks of 1024 or 960 samples, doubled by band replication, and of 768 to 4096 in xHE-AAC |
+| packets | ac3 | verified | every | ISO BMFF and QuickTime ac-3 (dac3) and Matroska A_AC3: AC-3 with 1 to 5.1 channels |
+| packets | eac3 | verified | every | ISO BMFF and QuickTime ec-3 (dec3) and Matroska A_EAC3: Enhanced AC-3 with up to 16 channels |
+| packets | alac | verified | every | ISO BMFF and QuickTime alac and Matroska A_ALAC (a magic cookie): 16, 20, 24 and 32 bits, 1 to 8 channels, lossless |
+| packets | mpeg-audio | verified | every | Matroska A_MPEG/L1, A_MPEG/L2 and A_MPEG/L3 and QuickTime .mp3: whole MPEG audio frames |
+| packets | adpcm | verified | every | QuickTime ima4 (IMA ADPCM), and Microsoft and IMA ADPCM with a WAVEFORMATEX: Matroska A_MS/ACM and the like; Flash ADPCM with codes of 2 to 5 bits |
+| packets | dts | verified | every | Matroska A_DTS and ISO BMFF dtsc, dtsh, dtsl and dtse: DTS and its extensions, DTS-HD Master Audio (lossless) and DTS Express, 1 to 12 channels |
+| packets | tta | verified | every | Matroska A_TTA1: 8 to 24 bits, checksums |
+| packets | wavpack | verified | every | 8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction file; checksums; Matroska A_WAVPACK4; no one-bit sound (DSD) |
+| packets | speex | verified | every | narrowband, wideband and ultra-wideband, every bit rate and variable ones, silence, intensity stereo |
+| packets | amr-nb | verified | every | 8 kHz, 4.75 to 12.2 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; ISO BMFF samr, and WAVEFORMATEX with tag 0x0057 |
+| packets | amr-wb | verified | patented | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; ISO BMFF sawb, and WAVEFORMATEX with tag 0x0058 |
+| packets | truehd | verified | patented | lossless, 44.1 to 192 kHz, 24 bits, 1 to 8 channels of the fullest presentation; of Dolby Atmos the channels, not the sound objects; checksums; Matroska A_TRUEHD and ISO BMFF mlpa |
+| packets | mlp | verified | every | lossless, 44.1 to 192 kHz, 16, 20 and 24 bits, 1 to 6 channels, two substreams; checksums; Matroska A_MLP |
+| packets | nellymoser | verified | every | Nellymoser Asao of Flash video: one channel, any rate |
+| packets | wma | verified | every | WAVEFORMATEX with tags 0x0160 and 0x0161: versions 1 and 2, one and two channels, 8 to 48 kHz |
+| packets | wma-pro | verified | patented | WAVEFORMATEX with tag 0x0162: 1 to 8 channels, up to 96 kHz; verified with 2, 6 and 8 channels |
+| packets | wma-lossless | verified | patented | WAVEFORMATEX with tag 0x0163: 16 and 24 bits, 1 to 8 channels, without arithmetic coding; bit-exact, verified with 2 channels |
+| packets | wma-voice | verified | patented | WAVEFORMATEX with tag 0x000A: speech, one channel, 8 to 22.05 kHz; the last filter is close to that of Microsoft's decoder, not equal; verified at 8 and 16 kHz |
+| wav | pcm | verified | every | PCM and IEEE float, plain and extensible: unsigned 8-bit, signed 9 to 32-bit, float 32 and 64-bit; A-law and mu-law |
+| wav | aac | verified | patented | format tags 0x00FF, 0x1600 and their like: AAC-LC, Main, SSR, LTP and HE-AAC in ADTS frames in the data chunk, exact seeking |
+| wav | ac3 | verified | every | format tag 0x2000: AC-3 frames in the data chunk, exact seeking |
+| wav | mpeg-audio | verified | every | format tags 0x0050 and 0x0055: MPEG audio frames in the data chunk, exact seeking |
+| wav | adpcm | verified | every | format tags 0x0002 (Microsoft, 1 and 2 channels) and 0x0011 (IMA): 4-bit codes, the length of the fact chunk, exact seeking |
+| wav | dts | verified | every | format tag 0x2001: DTS frames in the data chunk |
+| flac | flac | verified | every | RFC 9639 streamable and non-subset streams: 4 to 32 bits, 1 to 8 channels, fixed and variable blocks, CRC and MD5 checked, seek tables, Vorbis comments, streams without metadata |
+| ogg | flac | verified | every | the Ogg FLAC mapping 1.0: one FLAC frame per packet, CRC and MD5 checked, exact seeking |
+| ogg | vorbis | verified | every | Vorbis I in Ogg (RFC 3533): every floor, residue, mapping and codebook type, 1 to 8 channels, page CRC checked, granule trimming, multiplexed and chained streams, exact seeking |
+| ogg | opus | verified | patented | Opus (RFC 6716, RFC 8251) in Ogg (RFC 7845): SILK, CELT and hybrid, mapping families 0, 1 and 255, 1 to 8 channels by default (at most 255), pre-skip, output gain and end trimming, exact seeking with 80 ms pre-roll |
+| ogg | speex | verified | every | narrowband, wideband and ultra-wideband, every bit rate and variable ones, silence, intensity stereo; exact length and seeking, comments |
+| adts | aac | verified | patented | AAC-LC, Main, SSR, LTP, HE-AAC and HE-AAC v2 in ADTS frames: 7.35 to 96 kHz, 1 to 8 channels, one to four blocks per frame, exact seeking; checksums are not checked |
+| ac3 | ac3 | verified | every | AC-3 (bsid 0 to 8) frames: 32, 44.1 and 48 kHz, 1 to 5.1 channels, every coding tool, the dynamic range words applied, frame checksums checked, exact seeking |
+| ac3 | eac3 | verified | every | Enhanced AC-3 (bsid 11 to 16) frames: 32, 44.1 and 48 kHz, up to 16 channels from independent substream 0 and two dependent substreams, the adaptive hybrid transform, spectral extension and enhanced coupling; exact seeking |
+| mpeg-audio | mpeg-audio | verified | every | MPEG-1 and MPEG-2 Layers I, II (MP2) and III (MP3) and MPEG-2.5 Layer III: 8 to 48 kHz, 1 and 2 channels, constant, variable and free bit rates, plain ID3v2.3/4 text, APE skipped, encoder delay removed, exact seeking; checksums are not checked |
+| caf | pcm | verified | every | linear PCM of either byte order: signed 1 to 32-bit integers, float 32 and 64-bit; A-law and mu-law |
+| caf | alac | verified | every | ALAC with its packet table: 16, 20, 24 and 32 bits, 1 to 8 channels, exact length and seeking |
+| caf | adpcm | verified | every | ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768 |
+| dts | dts | verified | every | DTS, DTS-ES, DTS 96/24, DTS-HD High Resolution, DTS-HD Master Audio (lossless) and DTS Express, also without a core: 8 to 192 kHz, 1 to 12 channels (more than 8 with Max_Channels), words of 16 and 14 bits in either byte order; .dtshd files; exact length and seeking |
+| mp4 | aac | verified | patented | the first sound track's mp4a sample entry (ISO BMFF and QuickTime versions 0 to 2): AAC-LC, Main, SSR, LTP, HE-AAC, HE-AAC v2 and xHE-AAC, 7.35 (xHE-AAC: 6) to 96 kHz, 1 to 8 channels, the first edit with media of the edit list applied, exact seeking; not movie fragments |
+| mp4 | amr-nb | verified | every | 8 kHz, 4.75 to 12.2 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; samr tracks, one channel |
+| mp4 | amr-wb | verified | patented | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; sawb tracks, one channel |
+| rf64 | pcm | verified | every | PCM and IEEE float as in WAV, with 64-bit sizes; RF64 and BW64 |
+| rf64 | aac | verified | patented | as in WAV |
+| rf64 | ac3 | verified | every | as in WAV |
+| rf64 | mpeg-audio | verified | every | as in WAV |
+| rf64 | adpcm | verified | every | as in WAV |
+| rf64 | dts | verified | every | as in WAV |
+| w64 | pcm | verified | every | PCM and IEEE float as in WAV, with 64-bit sizes |
+| w64 | aac | verified | patented | as in WAV |
+| w64 | ac3 | verified | every | as in WAV |
+| w64 | mpeg-audio | verified | every | as in WAV |
+| w64 | adpcm | verified | every | as in WAV |
+| w64 | dts | verified | every | as in WAV |
+| aiff | pcm | verified | every | AIFF and AIFF-C: signed 1 to 32-bit integers of either byte order (NONE, twos, sowt, in24, in32), unsigned (raw), float 32 and 64-bit, A-law and mu-law; text chunks |
+| aiff | adpcm | verified | every | AIFF-C ima4: IMA ADPCM in packets of 64 frames; after a seek a sample may differ by up to 127 of 32768 |
+| au | pcm | verified | every | signed 8, 16, 24 and 32-bit integers, float 32 and 64-bit, A-law and mu-law |
+| tta | tta | verified | every | 8 to 24 bits, exact length and seeking, checksums; APE and ID3v1 tags |
+| wavpack | wavpack | verified | every | 8 to 32-bit integers and 32-bit float, mono to multichannel, lossless, and lossy without the correction file; checksums; exact seeking; APE and ID3v1 tags; no one-bit sound (DSD) |
+| amr | amr-nb | verified | every | 8 kHz, 4.75 to 12.2 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; 1 to 6 channels, exact length and seeking |
+| amr | amr-wb | verified | patented | 16 kHz, 6.6 to 23.85 kbit/s, comfort noise, concealment of damaged and lost frames, bit-exact with the 3GPP decoder; 1 to 6 channels, exact length and seeking |
+| mlp | truehd | verified | patented | lossless, 44.1 to 192 kHz, 24 bits, 1 to 8 channels of the fullest presentation; of Dolby Atmos the channels, not the sound objects; checksums; exact length and seeking |
+| mlp | mlp | verified | every | lossless, 44.1 to 192 kHz, 16, 20 and 24 bits, 1 to 6 channels, two substreams; checksums; exact length and seeking |
 
 ### Features
 

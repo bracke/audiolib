@@ -23,6 +23,7 @@ hostkit = { path = "../hostkit" }
 [gpr-externals]
 AUDIOLIB_LIBRARY_KIND = ["static", "static-pic", "relocatable"]
 AUDIOLIB_BUILD_MODE = ["validation", "release", "coverage"]
+MEDIA_PATENTED_FORMATS = ["disabled", "enabled"]
 
 [build-profiles]
 "*" = "development"

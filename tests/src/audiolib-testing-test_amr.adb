@@ -189,7 +189,7 @@ package body Audiolib.Testing.Test_AMR is
    procedure Oracle_Cases (T : in out AUnit.Test_Cases.Test_Case'Class) is
       pragma Unreferenced (T);
    begin
-      for Item of Oracle.Cases loop
+      for Item of Oracle.Cases when Patented or else not Item.Wide loop
          declare
             Label  : String renames Item.Name.all;
             Stream : constant Byte_Array := Load (Oracle.Stream_Name (Item));
@@ -231,7 +231,8 @@ package body Audiolib.Testing.Test_AMR is
       for Codec in AMR_NB .. AMR_WB loop
          for Kind in Container_Kind loop
             Check (Audiolib.Capabilities.Binding_Support (Kind, Codec) =
-                     (if Kind in AMR_File | MP4_File | Unknown_Container then Audiolib.Capabilities.Verified
+                     (if Kind in AMR_File | MP4_File | Unknown_Container and then (Patented or else Codec = AMR_NB) then
+                        Audiolib.Capabilities.Verified
                       else Audiolib.Capabilities.Unsupported), "the capability table");
          end loop;
       end loop;
@@ -252,7 +253,7 @@ package body Audiolib.Testing.Test_AMR is
       pragma Unreferenced (T);
       B : Audiolib.Buffers.Buffer;
    begin
-      for Item of Oracle.Cases loop
+      for Item of Oracle.Cases when Patented or else not Item.Wide loop
          declare
             Stream : constant Byte_Array := Long_Stream (Load (Oracle.Stream_Name (Item)), Item.Wide);
             Full   : Channel_Samples;
@@ -349,12 +350,18 @@ package body Audiolib.Testing.Test_AMR is
       --  A 3GP sample entry says two channels whatever the track holds.
       Compare ("samr", "samr", False, "amr_nb_7", No_Bytes, 2, 1);
       Compare ("samr with ten frames in a packet", "samr", False, "amr_nb_dtx", Byte_Array'[1, 2, 3], 2, 10);
-      Compare ("sawb", "sawb", True, "amr_wb_8", No_Bytes, 2, 1);
-      Compare ("sawb with three frames in a packet", "sawb", True, "amr_wb_dtx", No_Bytes, 1, 3);
+      if Patented then
+         Compare ("sawb", "sawb", True, "amr_wb_8", No_Bytes, 2, 1);
+      end if;
+      if Patented then
+         Compare ("sawb with three frames in a packet", "sawb", True, "amr_wb_dtx", No_Bytes, 1, 3);
+      end if;
       Compare ("a wave format of AMR", "A_MS/ACM", False, "amr_nb_4", Wave_Format (False, 1), 1, 1);
       Compare ("a wave format of AMR, FFmpeg's tag", "A_MS/ACM", False, "amr_nb_4",
                Byte_Array'[16#38#] & Tail_Of (Wave_Format (False, 1)), 1, 1);
-      Compare ("a wave format of AMR-WB", "WAVEFORMATEX", True, "amr_wb_2", Wave_Format (True, 1), 1, 2);
+      if Patented then
+         Compare ("a wave format of AMR-WB", "WAVEFORMATEX", True, "amr_wb_2", Wave_Format (True, 1), 1, 2);
+      end if;
       Audiolib.Decoders.From_Container ("A_MS/ACM", Wave_Format (False, 7), 0, 0, 0, Config, Diags, S);
       Check_Status (S, Malformed, "seven channels");
       Check_Diagnostic (Diags, DG.Amr_Bad_Header, "seven channels");
@@ -444,7 +451,9 @@ package body Audiolib.Testing.Test_AMR is
    begin
       for Channels in 1 .. 6 loop
          Channels_Together (False, Channels);
-         Channels_Together (True, Channels);
+         if Patented then
+            Channels_Together (True, Channels);
+         end if;
       end loop;
       Refuse (Text ("#!AMR-XX" & Character'Val (10)) & Join (Frames), Malformed, DG.Amr_Bad_Header, "another mark");
       Refuse (Mark (False), Truncated, DG.Amr_Bad_Header, "no frames");
@@ -454,8 +463,9 @@ package body Audiolib.Testing.Test_AMR is
       Refuse (Channel_Mark (False, 7) & Join (Frames), Malformed, DG.Amr_Bad_Header, "seven channels");
       Refuse (Channel_Mark (False, 2) & Join (Frames), Over_Limit, DG.Generic_Limit, "channels over the limit",
               (Audiolib.Limits.Default with delta Max_Channels => 1));
-      Refuse (Load ("amr_wb_0.awb"), Over_Limit, DG.Generic_Limit, "a rate over the limit",
-              (Audiolib.Limits.Default with delta Max_Sample_Rate => 8_000));
+      Refuse (Load (if Patented then "amr_wb_0.awb" else "amr_nb_7.amr"), Over_Limit, DG.Generic_Limit,
+              "a rate over the limit",
+              (Audiolib.Limits.Default with delta Max_Sample_Rate => (if Patented then 8_000 else 7_999)));
       --  A last frame that is cut is left out.
       Decode (Stream (Stream'First .. Stream'Last - 3), Got, S, Diags);
       Check_Diagnostic (Diags, DG.Amr_Truncated_Frame, "a cut frame");
@@ -594,8 +604,12 @@ package body Audiolib.Testing.Test_AMR is
       Compare ("amr_nb_7", False, 1);
       Compare ("amr_nb_5", False, 10);
       Compare ("amr_nb_dtx", False, 4);
-      Compare ("amr_wb_8", True, 1);
-      Compare ("amr_wb_dtx", True, 7);
+      if Patented then
+         Compare ("amr_wb_8", True, 1);
+      end if;
+      if Patented then
+         Compare ("amr_wb_dtx", True, 7);
+      end if;
       --  A damaged packet is silence; the time after it is kept.
       declare
          Frames : Frame_Vectors.Vector := Frames_Of (Load ("amr_nb_7.amr"), False);
@@ -643,7 +657,7 @@ package body Audiolib.Testing.Test_AMR is
          end if;
       end Run;
    begin
-      for Item of Oracle.Cases loop
+      for Item of Oracle.Cases when Patented or else not Item.Wide loop
          declare
             Source : constant Byte_Array := Load (Oracle.Stream_Name (Item));
          begin
